@@ -1,0 +1,12 @@
+{
+  "display_name": "蓝信 · QQ 风格",
+  "author": "gutake520",
+  "version": "1.0.0",
+  "loading_order": 95,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "css": "style.css",
+  "auto_update": false,
+  "homePage": "https://github.com/gutake520/QQ-Tavern"
+}
