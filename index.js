@@ -3,6 +3,7 @@
   const $ = (s) => document.querySelector(s),
     ctx = () => window.SillyTavern?.getContext?.();
   const shapes = {
+    bond: "M12 20 4 12C-2 5 7 0 12 7C17 0 26 5 20 12Z",
     shirt: "M8 3a4 4 0 0 0 8 0l6 3-2 5-3-1v11H7V10l-3 1-2-5Z",
     id: "M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM8 8a2 2 0 1 0 .1 0M5 16q3-5 6 0M15 9h4m-4 5h4",
     plus: "M12 3a9 9 0 1 1-.01 0M7.5 12h9M12 7.5v9",
@@ -1274,7 +1275,7 @@
       }
       box.append(hero, milestones);
       const stats = [
-        ["相识天数", (r ? Math.max(1, today - r.first + 1) : 0) + " 天"],
+        ["火花记录天数", (r ? Math.max(1, today - r.first + 1) : 0) + " 天"],
         ["累计聊天楼层", (r?.floors || 0) + " 楼"],
         ["当前连续", days + " 天"],
         ["最长连续", (r?.best || 0) + " 天"],
@@ -1288,7 +1289,7 @@
         el(
           "small",
           "",
-          "从本版首次发消息起统计。同一好友的不同聊天合并计算，按本地日期，每天至少完成一轮对话。断签保留历史纪录。",
+          "从 3.2 起首次发消息开始统计。同一好友的不同聊天合并计算，按本地日期，每天至少完成一轮对话。断签保留历史纪录。",
         ),
       );
     }
@@ -3306,9 +3307,266 @@
         notice("当前无法打开聊天记录");
       }
     }
+    // Keep native reply swiping on the last message and ignore horizontal widgets.
+    function relationshipSwipe(root, direction, run) {
+      let start;
+      root.addEventListener(
+        "touchstart",
+        (e) => {
+          start = null;
+          if (
+            e.touches.length !== 1 ||
+            e.target.closest(
+              "a,button:not(.b-title),input,textarea,select,[contenteditable],pre,code,iframe,video,details,summary,.qs-badge,.swipe_left,.swipe_right,.swipes-counter,.last_mes",
+            )
+          )
+            return;
+          for (let n = e.target; n && n !== root; n = n.parentElement)
+            if (
+              n.scrollWidth > n.clientWidth + 2 &&
+              /auto|scroll/.test(getComputedStyle(n).overflowX)
+            )
+              return;
+          const t = e.touches[0];
+          start = {
+            x: t.clientX,
+            y: t.clientY,
+            time: e.timeStamp,
+            key: child(),
+          };
+        },
+        { passive: true },
+      );
+      root.addEventListener("touchcancel", () => (start = null), {
+        passive: true,
+      });
+      root.addEventListener(
+        "touchmove",
+        (e) => {
+          if (
+            start &&
+            (e.touches.length !== 1 ||
+              Math.abs(e.touches[0].clientY - start.y) > 38)
+          )
+            start = null;
+        },
+        { passive: true },
+      );
+      root.addEventListener(
+        "touchend",
+        (e) => {
+          const s = start,
+            t = e.changedTouches[0];
+          start = null;
+          if (
+            !s ||
+            !t ||
+            e.touches.length ||
+            e.timeStamp - s.time > 700 ||
+            child() !== s.key ||
+            window.getSelection()?.isCollapsed === false
+          )
+            return;
+          if (
+            (t.clientX - s.x) * direction >=
+            Math.max(60, 2 * Math.abs(t.clientY - s.y))
+          )
+            run();
+        },
+        { passive: true },
+      );
+    }
+    function relationshipStats(chat) {
+      const days = new Map(),
+        today = localDay();
+      let count = 0,
+        first,
+        opening = "",
+        peak;
+      for (const m of chat) {
+        if (
+          !m ||
+          m.is_system ||
+          ["narrator", "comment", "tool"].includes(m.extra?.type)
+        )
+          continue;
+        const text = String(m.mes ?? "").trim();
+        if (
+          !text &&
+          !m.extra?.image &&
+          !m.extra?.file &&
+          !m.extra?.media?.length
+        )
+          continue;
+        if (!count && !m.is_user) opening = text;
+        count++;
+        const raw = m.send_date;
+        const legacy =
+          typeof raw === "string" &&
+          raw.match(
+            /^(\d{4})-(\d\d?)-(\d\d?)\s+@(\d\d?)h\s*(\d\d?)m\s*(\d\d?)s/,
+          );
+        const ms = legacy
+          ? +new Date(
+              +legacy[1],
+              legacy[2] - 1,
+              +legacy[3],
+              +legacy[4],
+              +legacy[5],
+              +legacy[6],
+            )
+          : millis(raw);
+        if (!Number.isFinite(ms) || ms < 1e12 || ms > 8640000000000000)
+          continue;
+        const day = localDay(new Date(ms));
+        if (day > today) continue;
+        first = Math.min(first ?? day, day);
+        if (!days.has(day)) days.set(day, []);
+        days.get(day).push(ms);
+      }
+      for (const [day, times] of days) {
+        times.sort((a, b) => a - b);
+        let duration = 0;
+        for (let k = 1; k < times.length; k++) {
+          const delta = times[k] - times[k - 1];
+          if (delta <= 1800000) duration += delta;
+        }
+        if (duration > 0 && (!peak || duration > peak.duration))
+          peak = { day, duration, count: times.length };
+      }
+      return { first, count, peak, opening };
+    }
+    function relationship(i) {
+      if (!i || i.group || i.key !== current() || $("dialog.qr-bond[open]"))
+        return;
+      const { r, days, today } = sparkInfo(i.key),
+        stats = relationshipStats(ctx().chat || []);
+      data.met ??= {};
+      const first = Math.min(
+        data.met[i.key] ?? Infinity,
+        stats.first ?? Infinity,
+        r?.first ?? Infinity,
+      );
+      const known = Number.isFinite(first) && first <= today;
+      if (known && data.met[i.key] !== first) {
+        data.met[i.key] = first;
+        put();
+      }
+      const date = (day) =>
+        new Date(day * 86400000)
+          .toISOString()
+          .slice(0, 10)
+          .replaceAll("-", " · ");
+      const { d, box, top } = modal("好友关系", "qr-bond");
+      relationshipSwipe(d, 1, () => d.close());
+      const back = btn("返回聊天", () => d.close(), "back");
+      top.replaceChildren(back, el("strong", "", "好友关系"), el("span"));
+      back.focus();
+      const hero = el("div", "qr-hero"),
+        pair = el("div", "qr-pair"),
+        name = data.profiles[i.key]?.alias || i.name;
+      pair.append(
+        personaImage(personas?.user_avatar, ctx().name1),
+        icon("bond"),
+        avatar(i),
+      );
+      const headline = el("div", "qr-since");
+      if (known)
+        headline.append("我们相识的第 ", el("b", "", today - first + 1), " 天");
+      else headline.textContent = "我们的初遇";
+      hero.append(
+        pair,
+        el("div", "qr-names", (ctx().name1 || "我") + "  ×  " + name),
+        headline,
+        el("small", "", known ? date(first) + "  初遇" : "还没有可用的日期"),
+      );
+      const row = btn("查看火花纪录", () => sparkSheet(i), "", "qr-metrics");
+      row.replaceChildren();
+      for (const [label, n] of [
+        ["累计楼层", r?.floors || 0],
+        ["连续聊天", days + " 天"],
+        ["最长连续", (r?.best || 0) + " 天"],
+      ]) {
+        const cell = el("span"),
+          value = el("b", "", n);
+        if (label === "连续聊天") value.prepend(flame(sparkInfo(i.key)));
+        cell.append(value, el("small", "", label));
+        row.append(cell);
+      }
+      box.append(
+        hero,
+        row,
+        el("small", "qr-caption", "当前聊天 · " + stats.count + " 条消息"),
+      );
+      const record = el("div", "qr-record"),
+        peak = stats.peak;
+      record.append(icon("clock"), el("strong", "", "聊得最久的一天"));
+      if (peak) {
+        const min = Math.floor(peak.duration / 60000);
+        record.append(
+          el("div", "", date(peak.day) + "  ·  " + peak.count + " 条"),
+          el("small", "", min ? "约 " + min + " 分钟" : "不到 1 分钟"),
+        );
+      } else record.append(el("div", "", "暂无足够的时间记录"));
+      const note = el("div", "qr-record");
+      note.append(icon("list"), el("strong", "", "第一句开场白"));
+      const clean = stats.opening
+        .replace(
+          /<(style|script|think|thinking|reasoning)\b[^>]*>[\s\S]*?<\/\1>/gi,
+          "",
+        )
+        .replace(/<[^>]+>/g, "")
+        .replace(/\{\{user\}\}/gi, () => ctx().name1 || "我")
+        .replace(/\{\{char\}\}/gi, () => i.name)
+        .replace(/\s+/g, " ")
+        .trim();
+      const excerpt = el("div", "qr-quote", clean || "没有可显示的文字开场白");
+      note.append(excerpt);
+      box.append(record, note);
+      if (excerpt.scrollHeight > excerpt.clientHeight + 1) {
+        const expand = btn(
+          "展开全文",
+          () => {
+            expand.textContent = excerpt.classList.toggle("qr-full")
+              ? "收起"
+              : "展开全文";
+            expand.setAttribute(
+              "aria-expanded",
+              String(excerpt.classList.contains("qr-full")),
+            );
+            expand.setAttribute("aria-label", expand.textContent);
+          },
+          "",
+          "qr-expand",
+        );
+        note.append(expand);
+      }
+      const help = el("details", "qr-info");
+      help.append(
+        el("summary", "", "统计说明"),
+        el(
+          "small",
+          "qr-help",
+          "初遇取已查看的关系页和火花记录中最早的日期。累计楼层和连续天数来自好友火花。聊天时长按同一天相邻消息的间隔估算，超过 30 分钟的间隔不计。",
+        ),
+      );
+      box.append(help);
+    }
+    const slideOpen = () => {
+      if (
+        body.matches(".blue-on:not(.q-host)") &&
+        (wide.matches || body.classList.contains("blue-chat")) &&
+        !$("dialog[open]") &&
+        !home.querySelector(".q-card")
+      )
+        relationship(active());
+    };
+    relationshipSwipe(chatRoot, -1, slideOpen);
+    relationshipSwipe(bar, -1, slideOpen);
     function menu(i) {
       tray.hidden = true;
       sheet("会话选项", [
+        ...(i && !i.group ? [["好友关系", "bond", () => relationship(i)]] : []),
         ...(i ? [["查看资料", "people", () => profile(i)]] : []),
         [
           "聊天装扮",
@@ -3545,7 +3803,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.2 · QQ-Tavern"),
+        el("small", "", "蓝信 3.3 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
