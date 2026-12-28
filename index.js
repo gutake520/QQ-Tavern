@@ -535,6 +535,19 @@
         set(k + "-ink", ink(p[k]));
       }
       set("size", p.size + "px");
+      const tint = (hex, base, amount) =>
+        "#" +
+        hex
+          .slice(1)
+          .match(/../g)
+          .map((v, i) =>
+            Math.round(parseInt(v, 16) * amount + base[i] * (1 - amount))
+              .toString(16)
+              .padStart(2, "0"),
+          )
+          .join("");
+      set("q-peer", tint(p.theirs, [24, 25, 28], 0.075));
+      set("q-me", tint(p.mine, [24, 25, 28], 0.56));
       set("scale", p.scale + "%");
       for (const k of ["selfFrame", "botFrame"])
         set(k, p[k] ? 'url("' + p[k] + '")' : "none");
@@ -989,6 +1002,7 @@
           draft.mine = draft.theme = v;
           refreshLook();
         });
+        b.textContent = "";
         b.style.background = v;
         chips.append(b);
       }
@@ -1105,7 +1119,7 @@
       }
       body.classList.toggle("blue-on", on);
       night();
-      $("#bd-return")?.remove();
+      dismissPanel?.();
       if (!on)
         document
           .querySelectorAll("dialog.blue[open]")
@@ -1123,6 +1137,28 @@
     }
     function refresh() {
       const i = active();
+      const name = data.profiles[i?.key]?.alias || i?.name || "选择一个会话";
+      const title = btn(name, () => i && profile(i), "", "b-title");
+      title.replaceChildren(el("span", "", name));
+      const sign = data.profiles[i?.key]?.sign?.trim();
+      if (sign) {
+        const chars =
+          typeof Intl.Segmenter === "function"
+            ? Array.from(
+                new Intl.Segmenter("zh", { granularity: "grapheme" }).segment(
+                  sign,
+                ),
+                (x) => x.segment,
+              )
+            : Array.from(sign);
+        title.append(
+          el(
+            "small",
+            "",
+            chars.slice(0, 15).join("") + (chars.length > 15 ? "…" : ""),
+          ),
+        );
+      }
       bar.replaceChildren(
         btn(
           "返回消息",
@@ -1135,12 +1171,7 @@
           },
           "back",
         ),
-        btn(
-          data.profiles[i?.key]?.alias || i?.name || "选择一个会话",
-          () => i && profile(i),
-          "",
-          "b-title",
-        ),
+        title,
         ...(origin?.key === conversation()
           ? [btn("返回原位", () => jump(0, true), "", "bx-return")]
           : []),
@@ -1196,8 +1227,7 @@
       const title = home.querySelector(".bd-title");
       if (title) {
         title.firstChild.textContent = name;
-        title.lastChild.textContent = statusText();
-        title.classList.toggle("online", connected());
+        paintStatus(title.lastChild);
       }
       $(".bd-me[open]")?.redraw?.();
       node.replaceChildren(personaImage(id, name));
@@ -1438,54 +1468,49 @@
       char: "rightNavHolder",
       user: "user-settings-button",
     };
+    let dismissPanel;
     function nativePanel(key, after) {
       const holder = document.getElementById(panels[key]),
         toggle = holder?.querySelector(
           ".drawer-toggle .drawer-icon,.drawer-toggle",
-        );
-      if (!toggle) return notice("当前版本找不到这个酒馆入口");
-      const chat = body.classList.contains("blue-chat"),
-        oldTab = tab,
-        oldFilter = filter,
-        oldQuery = query;
-      enable(false);
-      const panelNode = holder.querySelector(".drawer-content");
-      if (panelNode) {
-        body.classList.add("q-host");
-        holder.classList.add("q-active");
-        panelNode.classList.add("q-page");
-      }
-      const ret = btn(
-        "返回蓝信",
-        () => {
-          ret.remove();
-          if (holder.querySelector(".openDrawer")) toggle.click();
-          enable(true);
-          tab = oldTab;
-          filter = oldFilter;
-          query = oldQuery;
-          show();
-          if (chat) body.classList.add("blue-chat");
-        },
-        "",
-        "blue bd-return",
-      );
+        ),
+        panel = holder?.querySelector(".drawer-content");
+      if (!toggle || !panel) return notice("当前版本找不到这个酒馆入口");
+      dismissPanel?.();
+      const title = baseLinks.find((x) => x[0] === key)?.[1] || "角色管理";
+      const ret = btn("返回蓝信", () => close(true), "", "blue bd-return");
       ret.id = "bd-return";
-      if (panelNode) {
-        const title = baseLinks.find((a) => a[0] === key)?.[1] || "角色管理";
-        ret.replaceChildren(icon("back"), el("span", "", title));
-        const clean = new MutationObserver(() => {
-          if (!ret.isConnected) {
-            clean.disconnect();
-            body.classList.remove("q-host");
-            holder.classList.remove("q-active");
-            panelNode.classList.remove("q-page");
-          }
-        });
-        clean.observe(body, { childList: true });
+      ret.replaceChildren(icon("back"), el("span", "", title));
+      const opener = document.activeElement;
+      const observer = new MutationObserver(() => {
+        if (panel.classList.contains("openDrawer")) opened = true;
+        else if (opened && panel.classList.contains("closedDrawer"))
+          close(false);
+      });
+      let opened = panel.classList.contains("openDrawer"),
+        closed = false;
+      function close(click = true) {
+        if (closed) return;
+        closed = true;
+        observer.disconnect();
+        dismissPanel = null;
+        if (click && panel.classList.contains("openDrawer")) toggle.click();
+        ret.remove();
+        body.classList.remove("q-host");
+        holder.classList.remove("q-active");
+        panel.classList.remove("q-page");
+        if (opener?.isConnected) opener.focus?.({ preventScroll: true });
+        home.querySelector(".q-lore-link")?.reload?.();
+        updateStatus();
       }
+      dismissPanel = close;
+      body.classList.add("q-host");
+      holder.classList.add("q-active");
+      panel.classList.add("q-page");
       body.append(ret);
-      if (!holder.querySelector(".openDrawer")) toggle.click();
+      observer.observe(panel, { attributes: true, attributeFilter: ["class"] });
+      if (!opened) toggle.click();
+      opened = opened || panel.classList.contains("openDrawer");
       after?.();
     }
     function newFriend() {
@@ -1907,16 +1932,95 @@
     function cardKey() {
       return "p:" + (personas?.user_avatar || ctx().name1);
     }
-    function statusText() {
-      return data.cards[cardKey()]?.status || "在线";
+    function connection() {
+      const spinner = $(".api_loading:not(.displayNone):not([hidden])");
+      if (
+        $(".api_button[aria-busy=true]") ||
+        ($(".api_button.disabled") &&
+          spinner &&
+          getComputedStyle(spinner).display !== "none")
+      )
+        return ["wait", "连接中"];
+      const raw = String(
+        ctx().onlineStatus ?? $(".online_status_text")?.textContent ?? "",
+      ).trim();
+      if (/connecting|正在连接|连接中|检测中|checking status/i.test(raw))
+        return ["wait", "连接中"];
+      if (
+        /error|fail|invalid|unauthori|forbidden|失败|错误|无效|异常|超时|拒绝/i.test(
+          raw,
+        )
+      )
+        return ["fail", "连接失败"];
+      if (
+        !raw ||
+        /^(no[_ ]?connection|not connected|disconnected|offline|false|0|null|undefined|未连接|未連接|离线|斷線|没有连接)[.!！。]?$/i.test(
+          raw,
+        )
+      )
+        return ["off", "未连接"];
+      // The host can signal success when it only stored a key or skipped validation.
+      if (
+        /bypass|not checked|test message|key saved|unverified|未验证|绕过|跳过|测试消息|未检查|略過|繞過|測試訊息|密[钥鑰]已保/i.test(
+          raw,
+        )
+      )
+        return ["unknown", "未验证"];
+      const indicator = $(".online_status_indicator");
+      if (indicator && !indicator.classList.contains("success"))
+        return ["off", "未连接"];
+      if (
+        !/^(valid|connected|online|ok|true|在线|有效|已连接|已連接|连接成功|連接成功)$/i.test(
+          raw,
+        ) &&
+        (!indicator || ctx().mainApi === "openai")
+      )
+        return ["unknown", "未验证"];
+      return ["on", "在线"];
     }
-    function connected() {
-      return ![undefined, null, "", "no_connection"].includes(
-        ctx().onlineStatus ??
-          $("#online_status_text")
-            ?.textContent?.trim()
-            ?.replace(/^(未连接|No connection)$/i, ""),
-      );
+    function paintStatus(node) {
+      const [code, label] = connection(),
+        custom = data.cards[cardKey()]?.status?.trim();
+      node.dataset.state = code;
+      node.textContent = label;
+      if (
+        custom &&
+        ![
+          "在线",
+          "已连接",
+          "未连接",
+          "连接失败",
+          "连接中",
+          "未验证",
+          "离线",
+        ].includes(custom)
+      ) {
+        node.append(el("span", "q-custom", custom));
+      }
+    }
+    function statusLine() {
+      const n = el("small", "q-status");
+      paintStatus(n);
+      return n;
+    }
+    function updateStatus() {
+      document
+        .querySelectorAll("#blue-home .q-status,dialog.bd-me .q-status")
+        .forEach(paintStatus);
+    }
+    const statusWatcher = new MutationObserver(updateStatus);
+    function watchStatus() {
+      statusWatcher.disconnect();
+      for (const n of document.querySelectorAll(
+        ".api_button,.api_loading,.online_status_indicator,.online_status_text",
+      )) {
+        statusWatcher.observe(n, {
+          attributes: true,
+          attributeFilter: ["class", "style", "aria-busy"],
+          childList: true,
+        });
+      }
+      updateStatus();
     }
     function personal() {
       const { box, d, top } = modal("个人主页", "bd-me");
@@ -1931,14 +2035,7 @@
         const face = btn("切换身份", pickPersona, "", "bd-face");
         face.replaceChildren(personaImage(personas?.user_avatar, ctx().name1));
         const text = el("div", "bd-name");
-        text.append(
-          el("strong", "", ctx().name1),
-          el(
-            "small",
-            "",
-            (connected() ? "● 已连接" : "○ 未连接") + " · " + statusText(),
-          ),
-        );
+        text.append(el("strong", "", ctx().name1), statusLine());
         const edit = () => {
           const sub = modal("编辑个人资料");
           const fields = [
@@ -2053,11 +2150,8 @@
       let h = el("div", "b-head");
       if (back) h.append(btn("返回", show, "back"), el("strong", "", title));
       else {
-        const t = el("strong", "bd-title" + (connected() ? " online" : ""));
-        t.append(
-          el("span", "", ctx().name1 || title),
-          el("small", "", statusText()),
-        );
+        const t = el("strong", "bd-title");
+        t.append(el("span", "", ctx().name1 || title), statusLine());
         h.append(
           meButton(),
           tab ? el("strong", "", title) : t,
@@ -2286,6 +2380,179 @@
         busy = false;
       }
     }
+    async function characterBooks(i) {
+      const index = ctx().characters.findIndex((a) => a?.avatar === i.a.avatar);
+      if (index < 0) throw Error("missing character");
+      await ctx().unshallowCharacter?.(index);
+      const a = ctx().characters.find((x) => x?.avatar === i.a.avatar);
+      if (!a) throw Error("missing character");
+      const api = await import("/scripts/world-info.js");
+      const main = a.data?.extensions?.world,
+        filename = a.avatar.replace(/\.[^/.]+$/, "");
+      const extras = api.world_info?.charLore?.find(
+        (row) => row.name === filename,
+      )?.extraBooks;
+      return {
+        api,
+        main,
+        names: [
+          ...new Set(
+            [main, ...(Array.isArray(extras) ? extras : [])].filter(
+              (x) => typeof x === "string" && x.trim(),
+            ),
+          ),
+        ],
+      };
+    }
+    function loreLink(i) {
+      const b = line("关联世界书", "book", openList, "读取中"),
+        hint = b.querySelector("small");
+      b.classList.add("q-lore-link");
+      let pending;
+      b.reload = () => {
+        pending = characterBooks(i)
+          .then((result) => {
+            hint.textContent = result.names.length
+              ? result.names.length + " 本"
+              : "暂无关联世界书";
+            return result;
+          })
+          .catch(() => {
+            hint.textContent = "点击重试";
+            return null;
+          });
+      };
+      async function openList() {
+        const { box, d } = modal("关联世界书");
+        box.textContent = "正在读取…";
+        const books = await pending;
+        if (!d.open) return;
+        if (!books) {
+          box.replaceChildren(
+            btn("读取失败，点此重试", () => {
+              d.close();
+              b.reload();
+              openList();
+            }),
+          );
+          return;
+        }
+        const { api, main, names } = books;
+        box.replaceChildren();
+        if (!names.length) box.append(el("small", "", "暂无关联世界书"));
+        for (const name of names)
+          box.append(
+            line(
+              name,
+              "book",
+              () => browse(name, api, d),
+              name === main ? "主世界书" : "附加世界书",
+            ),
+          );
+      }
+      b.reload();
+      return b;
+    }
+    async function browse(name, api, listDialog) {
+      const { box, d } = modal(name, "q-lore"),
+        search = el("input"),
+        out = el("div", "q-entries"),
+        count = el("small", "", "正在读取…");
+      search.placeholder = "搜索条目、关键词或正文";
+      search.type = "search";
+      search.setAttribute("aria-label", search.placeholder);
+      const edit = btn(
+        "在酒馆中编辑",
+        () => {
+          d.close();
+          listDialog.close();
+          nativePanel("world", async () => {
+            for (let j = 0; j < 30; j++) {
+              if (!body.classList.contains("q-host")) return;
+              const panel = $("#WI-SP-button .q-page");
+              if (
+                panel?.classList.contains("openDrawer") &&
+                panel.getClientRects().length
+              ) {
+                if (api.openWorldInfoEditor) api.openWorldInfoEditor(name);
+                else notice("请在世界书列表中选择 " + name);
+                return;
+              }
+              await nextPaint();
+            }
+            notice("请在世界书列表中选择 " + name);
+          });
+        },
+        "",
+        "bx-ok",
+      );
+      box.append(search, count, out);
+      search.disabled = true;
+      try {
+        const book = await api.loadWorldInfo(name);
+        if (!d.open) return;
+        if (!book?.entries) throw Error("unavailable");
+        const items = Object.values(book.entries)
+          .filter(Boolean)
+          .map((e) => {
+            const keys = [e.key, e.keysecondary]
+              .flat()
+              .filter(Boolean)
+              .join(" · ");
+            const label = e.comment || keys || "条目 " + (e.uid ?? "");
+            return {
+              label,
+              keys,
+              e,
+              match: [label, keys, e.content].join(" ").toLowerCase(),
+            };
+          });
+        search.disabled = false;
+        box.insertBefore(edit, out);
+        function draw() {
+          const q = search.value.trim().toLowerCase(),
+            matches = items.filter((x) => x.match.includes(q));
+          count.textContent = matches.length + " / " + items.length + " 条";
+          out.replaceChildren();
+          let cursor = 0;
+          function more() {
+            for (const { label, keys, e } of matches.slice(
+              cursor,
+              cursor + 60,
+            )) {
+              const details = el("details"),
+                summary = el(
+                  "summary",
+                  "",
+                  (e.disable ? "已停用 · " : "") + label,
+                );
+              details.append(summary);
+              details.ontoggle = () => {
+                if (details.open && details.childElementCount === 1)
+                  details.append(
+                    el("small", "", keys),
+                    el("div", "", e.content || "暂无正文"),
+                  );
+              };
+              out.append(details);
+            }
+            cursor += 60;
+            if (cursor < matches.length) {
+              const next = btn("显示更多", () => {
+                next.remove();
+                more();
+              });
+              out.append(next);
+            }
+          }
+          more();
+        }
+        search.oninput = draw;
+        draw();
+      } catch {
+        count.textContent = "无法读取这本世界书，请检查文件是否存在或已改名。";
+      }
+    }
     function profile(i, fromChat = body.classList.contains("blue-chat")) {
       home.dataset.fromChat = String(fromChat);
       view = null;
@@ -2473,6 +2740,11 @@
         line("聊天记录", "clock", () => inChat(historyList)),
         line(i.group ? "群成员" : "查看角色卡", "id", details),
       );
+      if (!i.group) sheetBody.append(loreLink(i));
+      const scroll = el("div", "q-scroll");
+      while (sheetBody.children.length > 3)
+        scroll.append(sheetBody.children[3]);
+      sheetBody.append(scroll);
       card.append(sheetBody);
       foot.append(btn("发消息", () => open(i), "", "q-primary"));
       home.replaceChildren(hero, header, card, foot);
@@ -2965,7 +3237,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.0 · QQ-Tavern"),
+        el("small", "", "蓝信 3.1 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -3056,6 +3328,7 @@
     installTools();
     initSkin();
     enable(defaultOn);
+    watchStatus();
     if (defaultOn) startupArt();
     for (const name of [
       "CHAT_CHANGED",
@@ -3082,10 +3355,15 @@
             origin = null;
             $("#blue-look[open]")?.close();
           }
-          if (name === "APP_READY") installEntries();
-          updateMe(
-            name.startsWith("PERSONA_") || name === "ONLINE_STATUS_CHANGED",
-          );
+          if (name === "ONLINE_STATUS_CHANGED") {
+            updateStatus();
+            return;
+          }
+          if (name === "APP_READY") {
+            installEntries();
+            watchStatus();
+          }
+          updateMe(name.startsWith("PERSONA_"));
           if (
             ["MESSAGE_SENT", "MESSAGE_RECEIVED"].includes(name) &&
             current()
