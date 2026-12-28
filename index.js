@@ -1118,6 +1118,7 @@
           });
       }
       body.classList.toggle("blue-on", on);
+      alignActions();
       night();
       dismissPanel?.();
       if (!on)
@@ -1135,11 +1136,258 @@
         sync();
       }
     }
+    // Day numbers use local calendar dates, including 23/25-hour DST days.
+    function localDay(date = new Date()) {
+      return (
+        Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000
+      );
+    }
+    const levels = [
+      [365, "鎏金", "#eeb32d", "#fff2a9"],
+      [100, "紫焰", "#9555ee", "#dfb1ff"],
+      [30, "桃粉", "#f54e88", "#ffb6c7"],
+      [7, "暖橙", "#ff711a", "#ffcb5c"],
+      [3, "初燃", "#ef6044", "#ffa579"],
+      [0, "未点亮", "#939cab", "#c2c9d4"],
+    ];
+    function sparkInfo(key) {
+      const r = data.sparks[key],
+        today = localDay(),
+        days = r && today - r.last <= 1 ? r.run : 0;
+      return {
+        days,
+        r,
+        today,
+        level: levels.find((l) => days >= l[0]),
+        due:
+          days >= 3 &&
+          r.last === today - 1 &&
+          new Date().getHours() >= 20 &&
+          !data.silent.includes(key),
+      };
+    }
+    function trackSpark(name, id, type) {
+      const key = current(),
+        c = ctx();
+      if (!key.startsWith("c:") || !Array.isArray(c.chat)) return;
+      const day = localDay(),
+        index = Number.isInteger(id) ? id : c.chat.length - 1,
+        m = c.chat[index];
+      if (
+        !m ||
+        m.is_system ||
+        m.extra?.type === "narrator" ||
+        m.extra?.type === "comment" ||
+        (!String(m.mes ?? "").trim() &&
+          !m.extra?.media?.length &&
+          !m.extra?.image &&
+          !m.extra?.file)
+      )
+        return;
+      const chat = "id:" + chatKey(),
+        user = name === "MESSAGE_SENT";
+      if (user !== !!m.is_user) return;
+      if (user) {
+        const r = (data.sparks[key] ??= {
+          first: day,
+          last: null,
+          run: 0,
+          best: 0,
+          floors: 0,
+          waiting: {},
+        });
+        const stamp = String(m.send_date ?? "");
+        if (r.waiting[chat]?.index === index && r.waiting[chat].stamp === stamp)
+          return;
+        r.floors++;
+        r.waiting[chat] = { index, stamp };
+        return;
+      }
+      const r = data.sparks[key],
+        pending = r?.waiting[chat];
+      if (
+        !pending ||
+        index <= pending.index ||
+        [
+          "first_message",
+          "swipe",
+          "impersonate",
+          "continue",
+          "quiet",
+          "regenerate",
+        ].includes(type)
+      )
+        return;
+      const sent = c.chat[pending.index];
+      if (
+        !sent?.is_user ||
+        sent.is_system ||
+        String(sent.send_date ?? "") !== pending.stamp
+      )
+        return;
+      delete r.waiting[chat];
+      r.floors++;
+      if (r.last === day) return;
+      r.run = r.last === day - 1 ? r.run + 1 : 1;
+      r.last = day;
+      r.best = Math.max(r.run, r.best);
+    }
+    function flame(info) {
+      const n = el("i", "qs-flame");
+      n.style.setProperty("--fire", info.level[2]);
+      n.style.setProperty("--ember", info.level[3]);
+      n.innerHTML =
+        '<svg viewBox="0 0 24 28" aria-hidden="true"><path fill="var(--fire)" d="M11 1c1 6-7 8-5 14-2-1-2-3-2-4C-4 24 11 32 19 24c5-5 3-12-2-16 1 3 0 5-1 5C18 8 14 3 11 1Z"/><path fill="var(--ember)" d="M12 12c1 4-5 6-5 10 0 6 10 6 10-1 0-3-3-6-5-9Z"/><path fill="#fff" opacity=".85" d="M12 19c0 2-2 3-2 5a2 2 0 0 0 4 0c0-2-1-3-2-5Z"/></svg>';
+      return n;
+    }
+    function sparkSheet(i) {
+      const { box } = modal("好友火花", "qs-dialog"),
+        info = sparkInfo(i.key),
+        { r, days, today } = info;
+      const hero = el("section", "qs-hero");
+      hero.append(
+        flame(info),
+        el(
+          "strong",
+          "",
+          days >= 3
+            ? info.level[1] + " · 连续 " + days + " 天"
+            : days
+              ? "再聊 " + (3 - days) + " 天点亮火花"
+              : r?.best >= 3
+                ? "火花已熄灭"
+                : "等待点亮",
+        ),
+      );
+      const status =
+        r?.last === today
+          ? "今天已经聊过啦"
+          : days >= 3
+            ? "今天还没完成对话，午夜前聊一轮就能续上"
+            : "每天互发消息，连续 3 天点亮";
+      hero.append(el("small", "", status));
+      const milestones = el("div", "qs-milestones");
+      for (const level of levels.slice(0, 5).reverse()) {
+        const item = el("div", days < level[0] ? "qs-locked" : "");
+        item.append(flame({ level }), el("small", "", level[0] + " 天"));
+        milestones.append(item);
+      }
+      box.append(hero, milestones);
+      const stats = [
+        ["相识天数", (r ? Math.max(1, today - r.first + 1) : 0) + " 天"],
+        ["累计聊天楼层", (r?.floors || 0) + " 楼"],
+        ["当前连续", days + " 天"],
+        ["最长连续", (r?.best || 0) + " 天"],
+      ];
+      for (const [label, value] of stats) {
+        const row = el("div", "bx-flex qs-stat");
+        row.append(el("span", "", label), el("strong", "", value));
+        box.append(row);
+      }
+      box.append(
+        el(
+          "small",
+          "",
+          "从本版首次发消息起统计。同一好友的不同聊天合并计算，按本地日期，每天至少完成一轮对话。断签保留历史纪录。",
+        ),
+      );
+    }
+    function addSpark(target, i) {
+      if (!i || i.group) return;
+      const info = sparkInfo(i.key);
+      if (info.days < 3) return;
+      const badge = el("span", "qs-badge");
+      badge.title = "好友火花 · " + info.days + " 天";
+      badge.append(flame(info), el("b", "", String(info.days)));
+      if (info.due) {
+        badge.classList.add("qs-due");
+        badge.append(el("i", "qs-warn", "即将熄灭"));
+      }
+      badge.tabIndex = 0;
+      badge.setAttribute("role", "button");
+      badge.setAttribute("aria-label", badge.title);
+      badge.onclick = (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        sparkSheet(i);
+      };
+      badge.onkeydown = (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          e.stopPropagation();
+          badge.click();
+        }
+      };
+      target.classList.add("qs-name");
+      const name = el("span", "qs-label", target.textContent);
+      target.replaceChildren(name, badge);
+    }
+    function sparkRow(i) {
+      const info = sparkInfo(i.key);
+      const row = line(
+        "好友火花",
+        "feed",
+        () => sparkSheet(i),
+        info.due
+          ? "即将熄灭"
+          : info.days
+            ? "连续 " + info.days + " 天"
+            : "未点亮",
+      );
+      row.firstChild.replaceChildren(flame(info));
+      return row;
+    }
+    let sparkClock = "";
+    function tickSpark() {
+      const key = localDay() + ":" + (new Date().getHours() >= 20);
+      if (
+        key === sparkClock ||
+        !body.classList.contains("blue-on") ||
+        document.hidden
+      )
+        return;
+      sparkClock = key;
+      refresh();
+      rows();
+      const card = home.querySelector(".q-card");
+      if (card?.syncSpark) card.syncSpark();
+    }
+    // Move the actual controls so plugin listeners, hotkeys and native actions survive.
+    const moved = new Map();
+    function alignActions() {
+      const left = $("#leftSendForm"),
+        right = $("#rightSendForm");
+      if (!left || !right) return;
+      if (!body.classList.contains("blue-on")) {
+        for (const [node, anchor] of moved) {
+          if (node.parentNode === left) anchor.replaceWith(node);
+          else anchor.remove();
+          node.classList.remove("qs-extra");
+        }
+        moved.clear();
+        return;
+      }
+      for (const node of Array.from(right.children)) {
+        if (
+          !node.matches("div,button") ||
+          node.matches(
+            "#send_but,#mes_stop,.stscript_btn,[id^=stscript_],.mes_send,.mes_stop",
+          )
+        )
+          continue;
+        const anchor = document.createComment("blue-action");
+        node.before(anchor);
+        moved.set(node, anchor);
+        node.classList.add("qs-extra");
+        left.append(node);
+      }
+    }
     function refresh() {
       const i = active();
       const name = data.profiles[i?.key]?.alias || i?.name || "选择一个会话";
       const title = btn(name, () => i && profile(i), "", "b-title");
       title.replaceChildren(el("span", "", name));
+      addSpark(title.firstChild, i);
       const sign = data.profiles[i?.key]?.sign?.trim();
       if (sign) {
         const chars =
@@ -1370,6 +1618,7 @@
     data.members ??= {};
     data.cards ??= {};
     data.profiles ??= {};
+    data.sparks ??= {};
     put();
     const days = () => Math.floor((Date.now() - data.born) / 86400000) + 1;
     function flip(key, value) {
@@ -1469,7 +1718,7 @@
       user: "user-settings-button",
     };
     let dismissPanel;
-    function nativePanel(key, after) {
+    function nativePanel(key, after, onReturn) {
       const holder = document.getElementById(panels[key]),
         toggle = holder?.querySelector(
           ".drawer-toggle .drawer-icon,.drawer-toggle",
@@ -1500,7 +1749,8 @@
         holder.classList.remove("q-active");
         panel.classList.remove("q-page");
         if (opener?.isConnected) opener.focus?.({ preventScroll: true });
-        home.querySelector(".q-lore-link")?.reload?.();
+        if (onReturn) onReturn();
+        else home.querySelector(".q-lore-link")?.reload?.();
         updateStatus();
       }
       dismissPanel = close;
@@ -2312,6 +2562,7 @@
               time(stamp(i)) || (tab ? (i.group ? "群聊" : "好友") : ""),
             ),
           );
+          addSpark(top.firstChild, i);
           const tags = i.a.tags || i.a.data?.tags;
           const desc = i.group
             ? (i.a.members?.length || 0) + " 位群成员"
@@ -2585,6 +2836,35 @@
         );
         input.focus();
       };
+      async function editNative() {
+        if (busy) return;
+        busy = true;
+        try {
+          const index = ctx().characters.findIndex(
+            (a) => a?.avatar === i.a.avatar,
+          );
+          if (index < 0) throw Error();
+          if (current() !== i.key)
+            await ctx().selectCharacterById(index, { switchMenu: false });
+          if (current() !== i.key || !$("#rm_button_selected_ch"))
+            throw Error();
+          nativePanel(
+            "char",
+            () => $("#rm_button_selected_ch").click(),
+            () => {
+              if (!body.classList.contains("blue-on")) return;
+              const next = entries().find((a) => a.key === i.key);
+              if (next) profile(next, fromChat);
+              else show();
+              sync();
+            },
+          );
+        } catch {
+          notice("无法打开角色编辑，请等当前生成或保存结束后重试。");
+        } finally {
+          busy = false;
+        }
+      }
       const details = async () => {
         const { box, d } = modal(i.group ? "群成员" : "角色卡原文");
         box.classList.add("q-original");
@@ -2602,8 +2882,8 @@
           await ctx().unshallowCharacter?.(i.id);
         } catch {}
         const a = ctx().characters.find((a) => a?.avatar === i.a.avatar) || i.a;
-        if (d.open)
-          box.textContent =
+        if (d.open) {
+          const text =
             [
               a.data?.creator_notes,
               a.description || a.data?.description,
@@ -2611,6 +2891,19 @@
             ]
               .filter(Boolean)
               .join("\n\n") || "暂无个人简介";
+          box.replaceChildren(
+            btn(
+              "在酒馆中编辑",
+              () => {
+                d.close();
+                editNative();
+              },
+              "",
+              "bx-ok",
+            ),
+            el("div", "qs-cardtext", text),
+          );
+        }
       };
       const move = () => {
         const { box, d } = modal("好友分组");
@@ -2673,12 +2966,14 @@
               [
                 i.group ? "群管理" : "角色管理",
                 "people",
-                () =>
-                  inChat(() =>
-                    nativePanel("char", () =>
-                      $("#rm_button_selected_ch")?.click(),
-                    ),
-                  ),
+                !i.group
+                  ? editNative
+                  : () =>
+                      inChat(() =>
+                        nativePanel("char", () =>
+                          $("#rm_button_selected_ch")?.click(),
+                        ),
+                      ),
               ],
               ["设置封面", "image", () => appearance(i.key, "背景设置", i)],
               [
@@ -2740,7 +3035,20 @@
         line("聊天记录", "clock", () => inChat(historyList)),
         line(i.group ? "群成员" : "查看角色卡", "id", details),
       );
-      if (!i.group) sheetBody.append(loreLink(i));
+      if (!i.group) {
+        const h = sheetBody.querySelector("h2");
+        addSpark(h, i);
+        let spark = sparkRow(i);
+        sheetBody.append(spark, loreLink(i));
+        card.syncSpark = () => {
+          h.classList.remove("qs-name");
+          h.textContent = info.alias || i.name;
+          addSpark(h, i);
+          const next = sparkRow(i);
+          spark.replaceWith(next);
+          spark = next;
+        };
+      }
       const scroll = el("div", "q-scroll");
       while (sheetBody.children.length > 3)
         scroll.append(sheetBody.children[3]);
@@ -3237,7 +3545,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.1 · QQ-Tavern"),
+        el("small", "", "蓝信 3.2 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -3327,7 +3635,18 @@
     }
     installTools();
     initSkin();
+    const rightActions = $("#rightSendForm");
+    if (rightActions)
+      new MutationObserver(alignActions).observe(rightActions, {
+        childList: true,
+      });
     enable(defaultOn);
+    setInterval(() => {
+      if (!document.hidden) tickSpark();
+    }, 60000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) tickSpark();
+    });
     watchStatus();
     if (defaultOn) startupArt();
     for (const name of [
@@ -3350,7 +3669,7 @@
     ]) {
       const ev = C.eventTypes?.[name];
       if (ev)
-        C.eventSource.on(ev, () => {
+        C.eventSource.on(ev, (id, type) => {
           if (name === "CHAT_CHANGED") {
             origin = null;
             $("#blue-look[open]")?.close();
@@ -3375,7 +3694,9 @@
               !data.unread.includes(current())
             )
               data.unread.push(current());
+            trackSpark(name, id, type);
             data.floors++;
+            home.querySelector(".q-card")?.syncSpark?.();
             put();
             recent[current()] = Date.now();
             save("activity", recent);
