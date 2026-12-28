@@ -176,7 +176,12 @@
     const watching = new Set();
     let scheduled = false;
     function decorate(m) {
-      if (!chatRoot.contains(m) || m.getAttribute("is_system") === "true")
+      if (
+        !chatRoot.contains(m) ||
+        m.matches(
+          '.smallSysMes,[ch_name="SillyTavern System"],[data-message-role="tool"]',
+        )
+      )
         return;
       const box = m.querySelector(":scope > .mes_block"),
         text = box?.querySelector(":scope > .mes_text");
@@ -262,7 +267,9 @@
       )
         return;
       const a = e.target.closest(".mesAvatarWrapper > .avatar"),
-        m = a?.closest('.mes:not([is_system="true"])');
+        m = a?.closest(
+          '.mes:not(.smallSysMes,[ch_name="SillyTavern System"],[data-message-role="tool"])',
+        );
       if (!m || !chatRoot.contains(m)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -562,7 +569,13 @@
           childList: true,
           characterData: true,
           attributes: true,
-          attributeFilter: ["mesid", "is_user", "is_system"],
+          attributeFilter: [
+            "mesid",
+            "is_user",
+            "is_system",
+            "ch_name",
+            "data-message-role",
+          ],
         });
         chatRoot.querySelectorAll(".mes").forEach(queue);
       } else {
@@ -614,12 +627,144 @@
         btn("会话选项", () => menu(i), "more"),
       );
     }
+    // Use the host's live export; a chat/character lock can change it on navigation.
+    let personas, loadingPersonas;
+    function getPersonas() {
+      if (!loadingPersonas)
+        loadingPersonas = import("/scripts/personas.js")
+          .then((mod) => (personas = mod))
+          .catch((err) => {
+            loadingPersonas = null;
+            throw err;
+          });
+      return loadingPersonas;
+    }
+    function personaImage(id, name) {
+      const circle = el("span", "bp-image", Array.from(name || "我")[0]);
+      if (!id) return circle;
+      const img = el("img");
+      img.alt = "";
+      img.loading = "lazy";
+      img.onerror = () => {
+        if (!img.dataset.retry) {
+          img.dataset.retry = "1";
+          img.src = "/User%20Avatars/" + encodeURIComponent(id);
+        } else img.remove();
+      };
+      img.src =
+        ctx().getThumbnailUrl?.("persona", id) || personas.getUserAvatar(id);
+      circle.append(img);
+      return circle;
+    }
+    function updateMe(force = false) {
+      const node = home.querySelector(".b-me");
+      if (!node) return;
+      if (!personas) {
+        getPersonas()
+          .then(() => updateMe())
+          .catch(() => {});
+        return;
+      }
+      const id = personas.user_avatar || "",
+        name = ctx().name1 || "我";
+      if (!force && node.dataset.file === id && node.dataset.name === name)
+        return;
+      node.dataset.file = id;
+      node.dataset.name = name;
+      node.title = name + " · 切换身份";
+      node.replaceChildren(personaImage(id, name));
+    }
+    function meButton() {
+      const b = btn("切换身份", pickPersona, "", "b-me");
+      b.replaceChildren(personaImage(personas?.user_avatar, ctx().name1));
+      return b;
+    }
+    async function pickPersona() {
+      if ($("#blue-personas")) return;
+      const dlg = el("dialog", "blue"),
+        header = el("div", "bp-head"),
+        list = el("div", "bp-list"),
+        status = el("p", "bp-notice", "正在读取人设…");
+      dlg.id = "blue-personas";
+      dlg.setAttribute("aria-label", "切换身份");
+      header.append(
+        el("strong", "", "切换身份"),
+        btn("关闭", () => dlg.close(), "close"),
+      );
+      dlg.append(header, list, status);
+      dlg.onclose = () => dlg.remove();
+      document.body.append(dlg);
+      dlg.showModal();
+      let api;
+      try {
+        api = await getPersonas();
+      } catch {
+        status.textContent = "暂时无法读取酒馆人设，请重新加载酒馆。";
+        return;
+      }
+      const settings = () => ctx().powerUserSettings || {};
+      let ids = Object.keys(settings().personas || {});
+      if (!ids.length) {
+        try {
+          ids = (await api.getUserAvatars(false)) || [];
+        } catch {
+          status.textContent = "无法载入头像，请稍后再试。";
+          return;
+        }
+      }
+      if (!dlg.open) return;
+      const currentId = api.user_avatar;
+      const choices = [...new Set([currentId, ...ids])].filter(
+        (id) => typeof id === "string" && id,
+      );
+      status.textContent = choices.length
+        ? "沿用酒馆的人设绑定和自动锁定设置。"
+        : "还没有人设，请先在酒馆中创建。";
+      let choosing = false;
+      const names = settings().personas || {};
+      for (const id of choices) {
+        const active = id === currentId,
+          name = names[id] || (active ? ctx().name1 : "") || id;
+        const title = settings().persona_descriptions?.[id]?.title || id;
+        const row = btn(
+          name,
+          async () => {
+            if (choosing) return;
+            if (id === api.user_avatar) {
+              dlg.close();
+              return;
+            }
+            choosing = true;
+            list.setAttribute("aria-busy", "true");
+            try {
+              await api.setUserAvatar(id);
+              if (api.user_avatar !== id) throw Error();
+              updateMe(true);
+              dlg.close();
+            } catch {
+              updateMe(true);
+              status.textContent = "切换未完成，请检查酒馆中的当前人设。";
+            } finally {
+              choosing = false;
+              list.removeAttribute("aria-busy");
+            }
+          },
+          "",
+          "bp-choice",
+        );
+        row.setAttribute("aria-pressed", String(active));
+        const info = el("span", "bp-info");
+        info.append(el("strong", "", name), el("small", "", title));
+        row.replaceChildren(personaImage(id, name), info);
+        if (active) row.append(el("span", "bp-check", "当前"));
+        list.append(row);
+      }
+    }
+
     function head(title, back) {
       let h = el("div", "b-head");
       h.append(
-        back
-          ? btn("返回", () => show(), "back")
-          : el("span", "b-me", Array.from(ctx().name1 || "我")[0]),
+        back ? btn("返回", () => show(), "back") : meButton(),
         el("strong", "", title),
         btn("外观设置", appearance, "tune"),
         btn("返回原酒馆", () => enable(false), "exit"),
@@ -631,6 +776,7 @@
       const box = el("div", "b-scroll"),
         nav = el("nav");
       home.replaceChildren(head(["消息", "联系人", "动态"][tab]), box, nav);
+      updateMe();
       ["list", "people", "feed"].forEach((k, j) => {
         let name = ["消息", "联系人", "动态"][j],
           b = btn(
@@ -970,6 +1116,10 @@
     $("#extensions_settings")?.append(setting);
     for (const name of [
       "CHAT_CHANGED",
+      "PERSONA_CHANGED",
+      "PERSONA_UPDATED",
+      "PERSONA_RENAMED",
+      "PERSONA_DELETED",
       "MESSAGE_RECEIVED",
       "MESSAGE_SENT",
       "MESSAGE_EDITED",
@@ -981,6 +1131,7 @@
       const ev = C.eventTypes?.[name];
       if (ev)
         C.eventSource.on(ev, () => {
+          updateMe(name.startsWith("PERSONA_"));
           if (
             ["MESSAGE_SENT", "MESSAGE_RECEIVED"].includes(name) &&
             current()
