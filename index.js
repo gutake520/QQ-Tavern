@@ -3,6 +3,17 @@
   const $ = (s) => document.querySelector(s),
     ctx = () => window.SillyTavern?.getContext?.();
   const shapes = {
+    floor:"M4 8h16M3 16h16M10 3 6 21M18 3l-4 18",
+    clock:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2",
+    palette:"M12 3a9 9 0 0 0 0 18c4 0-2-7 4-7h2c6 0 3-11-6-11ZM7 11h.5M10 7h.5M15 8h.5",
+    edit:"M15 5l4 4M4 20l5-1L21 7l-4-4L5 15z",
+    right:"m9 5 7 7-7 7",moon:"M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z",
+    book:"M4 4h6l2 2 2-2h6v15h-6l-2 2-2-2H4zM12 6v14",
+    plug:"M8 3v6m8-6v6M5 9h14v2a7 7 0 0 1-14 0ZM12 18v4",
+    grid:"M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+    text:"M4 19 11 4h2l7 15M7 14h10",
+    image:"M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M15 8h1",
+    
     tune: "M3 6h4m4 0h10M3 18h10m4 0h4M9 4a2 2 0 1 0 .001 4A2 2 0 0 0 9 4M15 16a2 2 0 1 0 .001 4A2 2 0 0 0 15 16",
     list: "M21 11a9 8 0 0 1-9 8H5l-3 2 1.5-6A8 8 0 1 1 21 11Z M8 10h8 M8 14h5",
     people:
@@ -620,6 +631,7 @@
           "back",
         ),
         btn(i?.name || "选择一个会话", () => i && profile(i), "", "b-title"),
+        ...(origin?.key===conversation()?[btn("返回原位",()=>jump(0,true),"","bx-return")]:[]),
         btn("表情和贴图", stickers, "smile"),
         btn("会话选项", () => menu(i), "more"),
       );
@@ -1075,10 +1087,91 @@
       tray.replaceChildren(btn("关闭", () => (tray.hidden = true), "close"));
       return true;
     }
-    function menu(i) {
-      if (!panel("menu")) return;
-      if (i) tray.append(btn("查看资料", () => profile(i)));
-      tray.append(btn("外观设置", appearance), btn("蓝信设置", controls));
+    const nextPaint=()=>new Promise(r=>requestAnimationFrame(r));
+    const conversation=()=>JSON.stringify([current(),ctx().chatId??ctx().getCurrentChatId?.()??""]);
+    const notice=t=>window.toastr?.info?window.toastr.info(t):window.alert(t);
+    function modal(title,kind=""){
+      const d=el("dialog","blue bx "+kind),top=el("header"),box=el("section","bx-body");
+      top.append(el("strong","",title),btn("关闭",()=>d.close(),"close"));
+      d.append(top,box);d.setAttribute("aria-label",title);
+      d.addEventListener("close",()=>d.remove());
+      d.onclick=e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)d.close()}};
+      body.append(d);d.showModal();return {d,box,top}
+    }
+    function action(name,key,cb){
+      const b=btn(name,cb,key,"bx-action");b.append(el("span","",name));return b
+    }
+    function sheet(title,items){
+      const {d,box}=modal(title,"bx-sheet");
+      box.append(...items.map(([name,key,fn])=>action(name,key,()=>{d.close();fn()})));
+      return d
+    }
+    let origin=null,jumping=false;
+    const floorRow=id=>chatRoot.querySelector('.mes[mesid="'+id+'"]');
+    function position(){
+      const top=chatRoot.getBoundingClientRect().top;
+      const first=[...chatRoot.querySelectorAll(".mes[mesid]")].find(n=>n.getBoundingClientRect().bottom>top+1);
+      return {key:conversation(),id:first?Number(first.getAttribute("mesid")):Math.max(0,ctx().chat.length-1),offset:first?first.getBoundingClientRect().top-top:0}
+    }
+    async function jump(id,restore=false){
+      if(jumping)return;
+      const before=position(),dest=restore?origin:{key:before.key,id,offset:8};
+      if(!dest||dest.key!==before.key||!Number.isInteger(dest.id)||dest.id<0||dest.id>=ctx().chat.length)return notice("楼层不在当前聊天范围内");
+      jumping=true;
+      try{
+        if(!floorRow(dest.id)){
+          const host=await import("/script.js");
+          if(conversation()!==dest.key)return;
+          if(host.isBoundedChatSurfaceView?.())await host.jumpBoundedChatSurfaceToMessage(dest.id);
+          else {
+            let start=Number(chatRoot.querySelector(".mes[mesid]")?.getAttribute("mesid")??ctx().chat.length);
+            while(start>dest.id && conversation()===dest.key){
+              await host.showMoreMessages(Math.min(start-dest.id,100));
+              await nextPaint();
+              const first=Number(chatRoot.querySelector(".mes[mesid]")?.getAttribute("mesid")??start);
+              if(first>=start)break;
+              start=first;
+            }
+          }
+        }
+        for(let n=0;n<45&&!floorRow(dest.id);n++)await nextPaint();
+        await nextPaint();await nextPaint();
+        if(conversation()!==dest.key)return;
+        const target=floorRow(dest.id);if(!target)throw Error();
+        chatRoot.scrollBy({top:target.getBoundingClientRect().top-chatRoot.getBoundingClientRect().top-dest.offset,behavior:"instant"});
+        const mark=target.querySelector(".mes_text")||target;
+        mark.animate?.([{outline:"3px solid var(--b-theme)"},{outline:"3px solid transparent"}],{duration:1550});
+        origin=restore?null:before;
+        refresh()
+      }catch{notice("该楼层还没载入，请稍后重试")}finally{jumping=false}
+    }
+    function floorPicker(){
+      const count=ctx().chat.length;
+      if(!count)return notice("当前聊天还没有楼层");
+      const {box,d}=modal("楼层跳转"),input=el("input"),msg=el("small","","沿用酒馆楼层编号，首楼为 0。");
+      input.type="number";input.inputMode="numeric";input.min="0";input.max=String(count-1);input.placeholder="输入楼层号";input.setAttribute("aria-label","楼层号");
+      function go(id){
+        if(!Number.isInteger(id)||id<0||id>=count){msg.textContent="请输入 0 至 "+(count-1)+" 之间的整数";return}
+        d.close();jump(id)
+      }
+      input.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go(input.valueAsNumber)}};
+      const group=el("div","bx-flex");group.append(btn("首楼",()=>go(0)),btn("末楼",()=>go(count-1)),btn("跳转",()=>go(input.valueAsNumber),"","bx-ok"));
+      box.append(el("div","","当前 #"+position().id+"  /  末楼 #"+(count-1)),input,msg,group);
+      if(origin?.key===conversation())box.append(btn("返回跳转前",()=>{d.close();jump(0,true)}));input.focus()
+    }
+    async function historyList(){
+      try{const host=await import("/script.js");if(host.setChatHistoryOpen)await host.setChatHistoryOpen(true);
+        else if($("#option_select_chat"))$("#option_select_chat").click();else await host.displayPastChats()
+      }catch{notice("当前无法打开聊天记录")}
+    }
+    function menu(i){
+      tray.hidden=true;
+      sheet("会话选项",[
+        ...(i?[["查看资料","people",()=>profile(i)]]:[]),
+        ["聊天装扮","palette",appearance],["聊天记录","clock",historyList],["楼层跳转","floor",floorPicker],
+        ["蓝信设置","tune",controls],
+        ...(origin?.key===conversation()?[["返回原位","back",()=>jump(0,true)]]:[])
+      ])
     }
     function stickers() {
       if (!panel("faces")) return;
@@ -1345,6 +1438,7 @@
       const ev = C.eventTypes?.[name];
       if (ev)
         C.eventSource.on(ev, () => {
+          if(name==="CHAT_CHANGED")origin=null;
           if (name === "APP_READY") installEntries();
           updateMe(name.startsWith("PERSONA_"));
           if (
