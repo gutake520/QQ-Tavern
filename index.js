@@ -64,13 +64,11 @@
     }
     const home = el("aside", "blue"),
       bar = el("header", "blue"),
-      tray = el("section", "blue"),
-      launch = btn("蓝信", () => enable(true), "list", "blue");
+      tray = el("section", "blue");
     home.id = "blue-home";
     bar.id = "blue-bar";
     tray.id = "blue-tray";
-    launch.id = "blue-launch";
-    document.body.append(home, launch);
+    document.body.append(home);
     $("#sheld").prepend(bar);
     $("#send_form").before(tray);
     const wide = matchMedia("(min-width: 900px)"),
@@ -596,8 +594,7 @@
           });
       }
       body.classList.toggle("blue-on", on);
-      save("on", on);
-      launch.hidden = on;
+
       tray.hidden = true;
       body.classList.remove("blue-chat");
       if (on) {
@@ -644,7 +641,7 @@
       if (!id) return circle;
       const img = el("img");
       img.alt = "";
-      img.loading = "lazy";
+      img.loading = "eager";
       img.onerror = () => {
         if (!img.dataset.retry) {
           img.dataset.retry = "1";
@@ -722,23 +719,24 @@
         : "还没有人设，请先在酒馆中创建。";
       let choosing = false;
       const names = settings().personas || {};
-      for (const id of choices) {
-        const active = id === currentId,
-          name = names[id] || (active ? ctx().name1 : "") || id;
-        const title = settings().persona_descriptions?.[id]?.title || id;
-        const row = btn(
-          name,
+      let selected = currentId || choices[0];
+      const detail = el("div", "bp-detail"),
+        title = el("strong", "bp-title"),
+        desc = el("div", "bp-desc"),
+        confirmChoice = btn(
+          "切换到此身份",
           async () => {
-            if (choosing) return;
-            if (id === api.user_avatar) {
+            if (choosing || !selected) return;
+            if (selected === api.user_avatar) {
               dlg.close();
               return;
             }
             choosing = true;
+            confirmChoice.disabled = true;
             list.setAttribute("aria-busy", "true");
             try {
-              await api.setUserAvatar(id);
-              if (api.user_avatar !== id) throw Error();
+              await api.setUserAvatar(selected);
+              if (api.user_avatar !== selected) throw Error();
               updateMe(true);
               dlg.close();
             } catch {
@@ -746,18 +744,51 @@
               status.textContent = "切换未完成，请检查酒馆中的当前人设。";
             } finally {
               choosing = false;
+              confirmChoice.disabled = false;
               list.removeAttribute("aria-busy");
             }
           },
           "",
-          "bp-choice",
+          "bp-confirm",
         );
-        row.setAttribute("aria-pressed", String(active));
-        const info = el("span", "bp-info");
-        info.append(el("strong", "", name), el("small", "", title));
-        row.replaceChildren(personaImage(id, name), info);
+      const rows = new Map();
+      function select(id) {
+        if (choosing) return;
+        selected = id;
+        for (const [key, row] of rows)
+          row.setAttribute("aria-pressed", String(key === id));
+        const info = settings().persona_descriptions?.[id];
+        const content =
+          (typeof info === "string" ? info : info?.description) ||
+          (id === api.user_avatar ? settings().persona_description : "");
+        title.textContent =
+          names[id] || (id === currentId ? ctx().name1 : "") || id;
+        desc.textContent = content || "这份人设还没有填写描述。";
+        desc.scrollTop = 0;
+        confirmChoice.textContent =
+          id === api.user_avatar ? "当前身份 · 关闭" : "切换到此身份";
+      }
+      for (const id of choices) {
+        const active = id === currentId,
+          name = names[id] || (active ? ctx().name1 : "") || id;
+        const info = settings().persona_descriptions?.[id];
+        const subtitle = info?.title || info?.description || id;
+        const row = btn(name, () => select(id), "", "bp-choice");
+        const label = el("span", "bp-info");
+        label.append(
+          el("strong", "", name),
+          el("small", "", String(subtitle).slice(0, 100)),
+        );
+        row.replaceChildren(personaImage(id, name), label);
         if (active) row.append(el("span", "bp-check", "当前"));
+        rows.set(id, row);
         list.append(row);
+      }
+      if (choices.length) {
+        detail.append(title, desc);
+        status.before(detail);
+        dlg.append(confirmChoice);
+        select(selected);
       }
     }
 
@@ -767,7 +798,7 @@
         back ? btn("返回", () => show(), "back") : meButton(),
         el("strong", "", title),
         btn("外观设置", appearance, "tune"),
-        btn("返回原酒馆", () => enable(false), "exit"),
+        btn("蓝信设置", controls, "exit"),
       );
       return h;
     }
@@ -946,8 +977,8 @@
         desc = el("div", "b-bio");
       home.replaceChildren(head(i.group ? "群资料" : "个人资料", true), box);
       intro.append(avatar(i), el("h2", "", i.name));
-      box.append(
-        intro,
+      const actions = el("div", "b-profile-actions");
+      actions.append(
         btn("发消息", () => open(i), "", "b-action"),
         btn(
           pins.includes(i.key) ? "取消置顶" : "置顶会话",
@@ -961,8 +992,8 @@
           "",
           "b-action alt",
         ),
-        desc,
       );
+      box.append(intro, actions, desc);
       if (i.group) {
         desc.textContent =
           "群成员\n" +
@@ -1047,10 +1078,7 @@
     function menu(i) {
       if (!panel("menu")) return;
       if (i) tray.append(btn("查看资料", () => profile(i)));
-      tray.append(
-        btn("外观设置", appearance),
-        btn("返回原酒馆", () => enable(false)),
-      );
+      tray.append(btn("外观设置", appearance), btn("蓝信设置", controls));
     }
     function stickers() {
       if (!panel("faces")) return;
@@ -1106,14 +1134,200 @@
       rows();
     }
     tray.hidden = true;
-    enable(read("on", true));
-    const setting = btn(
-      "蓝信 · 打开 QQ 风格",
-      () => enable(true),
-      "",
-      "menu_button",
-    );
-    $("#extensions_settings")?.append(setting);
+    // One-shot choices live only in this document. Only default choices write storage.
+    let defaultOn = read("on", true) !== false;
+    function controls() {
+      if ($("#blue-controls")) return;
+      tray.hidden = true;
+      const dlg = el("dialog", "blue"),
+        heading = el("div", "bp-head"),
+        grid = el("div", "bc-grid"),
+        state = el("p", "bc-state");
+      dlg.id = "blue-controls";
+      dlg.setAttribute("aria-label", "蓝信设置");
+      heading.append(
+        el("strong", "", "蓝信设置"),
+        btn("关闭", () => dlg.close(), "close"),
+      );
+      state.textContent =
+        "当前" +
+        (body.classList.contains("blue-on") ? "开启" : "关闭") +
+        " · 下次启动默认" +
+        (defaultOn ? "开启" : "关闭");
+      dlg.append(heading, state, grid);
+      for (const [name, on, keep] of [
+        ["默认开启", true, true],
+        ["默认关闭", false, true],
+        ["仅本次开启", true, false],
+        ["仅本次关闭", false, false],
+      ]) {
+        const item = btn(name, () => {
+          if (keep) {
+            try {
+              storage.setItem("blue1.on", JSON.stringify(on));
+              defaultOn = on;
+            } catch {
+              state.textContent = "无法保存默认设置，请检查存储空间";
+              return;
+            }
+          }
+          dlg.close();
+          if (body.classList.contains("blue-on") !== on) enable(on);
+        });
+        if (keep) item.setAttribute("aria-pressed", String(defaultOn === on));
+        grid.append(item);
+      }
+      dlg.append(el("small", "", "仅本次的选择在刷新或重新启动后失效。"));
+      const splash = el("div", "bc-splash"),
+        file = el("input"),
+        preview = el("img"),
+        hint = el(
+          "small",
+          "",
+          "蓝信开启时显示，从扩展加载完成后开始。建议使用竖版图片。",
+        );
+      file.type = "file";
+      file.accept = "image/jpeg,image/png,image/webp";
+      file.hidden = true;
+      const change = btn("上传开屏图", () => file.click()),
+        remove = btn("移除", () => commitImage(""));
+      function renderImage() {
+        const src = splashSource();
+        preview.hidden = !src;
+        remove.disabled = !src;
+        if (src) preview.src = src;
+        else preview.removeAttribute("src");
+      }
+      function commitImage(src) {
+        try {
+          storage.setItem("blue1.splash", JSON.stringify(src));
+          renderImage();
+          hint.textContent = src
+            ? "已保存，下次蓝信启动时显示。"
+            : "已移除开屏图。";
+        } catch {
+          hint.textContent = "存储空间不足，原设置已保留。";
+        }
+      }
+      file.onchange = async () => {
+        const f = file.files?.[0];
+        if (!f) return;
+        file.value = "";
+        if (
+          !/^image\/(png|jpeg|webp)$/i.test(f.type) ||
+          f.size > 12 * 1024 * 1024
+        ) {
+          hint.textContent = "请选择 12 MB 以内的 JPG、PNG 或 WebP 图片。";
+          return;
+        }
+        change.disabled = remove.disabled = true;
+        const url = URL.createObjectURL(f);
+        try {
+          const img = new Image();
+          img.src = url;
+          await img.decode();
+          const canvas = document.createElement("canvas"),
+            scale = Math.min(
+              1,
+              1440 / Math.max(img.naturalWidth, img.naturalHeight),
+            );
+          canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+          canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+          const g = canvas.getContext("2d");
+          g.fillStyle = "#f4f7fc";
+          g.fillRect(0, 0, canvas.width, canvas.height);
+          g.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const data = canvas.toDataURL("image/jpeg", 0.83);
+          if (!data.startsWith("data:image/jpeg;")) throw Error();
+          if (dlg.open) commitImage(data);
+        } catch {
+          hint.textContent = "无法读取图片，请换一张。";
+        } finally {
+          URL.revokeObjectURL(url);
+          change.disabled = false;
+          renderImage();
+        }
+      };
+      preview.alt = "开屏图预览";
+      renderImage();
+      splash.append(preview, change, remove, file);
+      dlg.append(splash, hint);
+      dlg.onclose = () => dlg.remove();
+      document.body.append(dlg);
+      dlg.showModal();
+    }
+    function splashSource() {
+      const s = read("splash", "");
+      return typeof s === "string" &&
+        /^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(s)
+        ? s
+        : "";
+    }
+    function startupArt() {
+      const src = splashSource();
+      if (!src) return;
+      // If ST's initial loader is still present, use its overlay. Late hosts show a short, dismissible cover.
+      const host = document.querySelector(".splash-screen:has(.splash-logo)");
+      const art = el("img");
+      art.id = "blue-cover";
+      art.alt = "蓝信开屏";
+      art.src = src;
+      const dismiss = () => {
+        art.remove();
+        host?.classList.remove("blue-loading");
+      };
+      art.onerror = dismiss;
+      if (host) {
+        host.classList.add("blue-loading");
+        host.prepend(art);
+        setTimeout(dismiss, 10000);
+      } else {
+        art.onclick = dismiss;
+        document.body.append(art);
+        setTimeout(dismiss, 1400);
+      }
+    }
+    function installEntries() {
+      const menu = $("#extensionsMenu"),
+        settings = $("#extensions_settings");
+      if (menu && !$("#blue-wand")) {
+        const container = el("div", "extension_container"),
+          entry = el(
+            "div",
+            "list-group-item flex-container flexGap5 interactable",
+          );
+        entry.id = "blue-wand";
+        entry.setAttribute("role", "button");
+        entry.tabIndex = 0;
+        entry.append(
+          el("i", "fa-solid fa-comment-dots"),
+          el("span", "", "蓝信设置"),
+        );
+        entry.onclick = controls;
+        entry.onkeydown = (e) => {
+          if (["Enter", " "].includes(e.key)) {
+            e.preventDefault();
+            controls();
+          }
+        };
+        container.append(entry);
+        menu.append(container);
+      }
+      if (settings && !$("#blue-settings-entry")) {
+        const setting = btn("蓝信设置", controls, "", "menu_button");
+        setting.id = "blue-settings-entry";
+        settings.append(setting);
+      }
+      return !!(settings && menu);
+    }
+    if (!installEntries()) {
+      let tries = 0;
+      const retry = setInterval(() => {
+        if (installEntries() || ++tries >= 60) clearInterval(retry);
+      }, 500);
+    }
+    enable(defaultOn);
+    if (defaultOn) startupArt();
     for (const name of [
       "CHAT_CHANGED",
       "PERSONA_CHANGED",
@@ -1131,6 +1345,7 @@
       const ev = C.eventTypes?.[name];
       if (ev)
         C.eventSource.on(ev, () => {
+          if (name === "APP_READY") installEntries();
           updateMe(name.startsWith("PERSONA_"));
           if (
             ["MESSAGE_SENT", "MESSAGE_RECEIVED"].includes(name) &&
