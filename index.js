@@ -604,7 +604,9 @@
               a.removeAttribute(key);
           });
       }
-      body.classList.toggle("blue-on", on);
+      body.classList.toggle("blue-on", on);night();
+      if(on)$("#bd-return")?.remove();
+      if(!on)document.querySelectorAll("dialog.blue[open]").forEach(n=>n.close());
 
       tray.hidden = true;
       body.classList.remove("blue-chat");
@@ -680,11 +682,14 @@
         return;
       node.dataset.file = id;
       node.dataset.name = name;
-      node.title = name + " · 切换身份";
+      node.title=name+" · 个人主页";
+      const title=home.querySelector(".bd-title");
+      if(title){title.firstChild.textContent=name;title.lastChild.textContent=statusText();title.classList.toggle("online",connected())}
+      $(".bd-me[open]")?.redraw?.();
       node.replaceChildren(personaImage(id, name));
     }
     function meButton() {
-      const b = btn("切换身份", pickPersona, "", "b-me");
+      const b = btn("个人主页", personal, "", "b-me");
       b.replaceChildren(personaImage(personas?.user_avatar, ctx().name1));
       return b;
     }
@@ -804,17 +809,217 @@
       }
     }
 
+    const data=read("desk",{}),put=()=>save("desk",data);
+    for(const k of ["groups","hidden","stars","silent","fold","marks","unread"])data[k]??=[];
+    data.born??=Date.now();data.floors??=0;data.members??={};data.cards??={};put();
+    const days=()=>Math.floor((Date.now()-data.born)/86400000)+1;
+    function flip(key,value){
+      data[key]=data[key].includes(value)?data[key].filter(x=>x!==value):data[key].concat(value);put();rows()
+    }
+    function line(label,key,fn,hint=""){
+      const b=btn(label,fn,key,"bd-line");b.append(el("span","",label),el("small","",hint),icon("right"));return b
+    }
+    function ask(title,start,accept){
+      let {box,d}=modal(title),t=el("input");t.value=start;t.maxLength=48;
+      const ok=btn("确定",()=>{if(t.value.trim()){d.close();accept(t.value.trim())}},"","bx-ok");
+      t.onkeydown=e=>{if(e.key==="Enter")ok.click()};box.append(t,ok);t.focus()
+    }
+    function reorder(items,draw,storeItems,render){
+      const list=el("div","bd-sort");
+      function move(a,b){
+        if(a===b||b<0||b>=items.length)return;
+        const scroll=list.parentElement.scrollTop;
+        items.splice(b,0,...items.splice(a,1));storeItems();render();
+        list.scrollTop=scroll
+      }
+      items.forEach((v,j)=>{
+        const r=el("div","bx-flex"),drag=btn("按住拖动",null,"list","bd-drag");
+        r.dataset.place=j;
+        drag.onpointerdown=e=>{drag.setPointerCapture(e.pointerId);r.classList.add("moving")};
+        drag.onpointermove=e=>{
+          if(!drag.hasPointerCapture(e.pointerId))return;
+          const y=e.clientY,rect=list.parentElement.getBoundingClientRect();
+          if(y<rect.top+30||y>rect.bottom-30)list.parentElement.scrollTop+=y<rect.top+30?-15:15;
+          for(const n of list.children)n.classList.toggle("drop",n===document.elementFromPoint(e.clientX,y)?.closest("[data-place]"))
+        };
+        drag.onlostpointercapture=()=>{for(const n of list.children)n.classList.remove("moving","drop")};
+        drag.onpointerup=e=>{let n=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-place]");if(n&&list.contains(n))move(j,+n.dataset.place)};
+        drag.replaceChildren(document.createTextNode("⠿"));
+        r.append(drag,draw(v,j),btn("上移",()=>move(j,j-1),"back","bd-up"),btn("下移",()=>move(j,j+1),"back","bd-down"));list.append(r)
+      });return list
+    }
+    const panels={preset:"ai-config-button",api:"sys-settings-button",format:"advanced-formatting-button",extensions:"extensions-settings-button",world:"WI-SP-button",char:"rightNavHolder",user:"user-settings-button"};
+    function nativePanel(key,after){
+      const holder=document.getElementById(panels[key]),toggle=holder?.querySelector(".drawer-toggle .drawer-icon,.drawer-toggle");
+      if(!toggle)return notice("当前版本找不到这个酒馆入口");
+      const chat=body.classList.contains("blue-chat"),oldTab=tab;
+      enable(false);
+      const ret=btn("返回蓝信",()=>{
+        ret.remove();
+        if(holder.querySelector(".openDrawer"))toggle.click();
+        enable(true);tab=oldTab;show();if(chat)body.classList.add("blue-chat")
+      },"","blue bd-return");
+      ret.id="bd-return";body.append(ret);
+      if(!holder.querySelector(".openDrawer"))toggle.click();
+      after?.()
+    }
+    function newFriend(){
+      sheet("新朋友",[
+        ["导入角色卡","image",()=>{const f=$("#character_import_file")||$("#character_import_button");if(f)f.click();else nativePanel("char")}],
+        ["创建角色","people",()=>nativePanel("char",()=>$("#rm_button_create")?.click())],
+        ["创建群聊","add",()=>nativePanel("char",()=>$("#rm_button_group_chats")?.click())]
+      ])
+    }
+    function groupHub(){
+      const {box,d}=modal("群通知");
+      box.append(line("创建群聊","add",()=>{d.close();nativePanel("char",()=>$("#rm_button_group_chats")?.click())}));
+      for(const i of entries().filter(i=>i.group))box.append(line(i.name,"people",()=>{d.close();profile(i)},(i.a.members?.length||0)+" 人"))
+    }
+    function groupEditor(){
+      const {box}=modal("管理分组"),items=data.groups;
+      function render(){
+        put();rows();
+        box.replaceChildren(btn("新建分组",()=>ask("分组名称","",name=>{items.push({name,id:crypto.randomUUID()});render()}),"","bx-ok"),
+        btn("从酒馆标签导入",()=>{
+          const c=ctx();
+          for(const tag of c.tags||[]){
+            let members=c.characters.filter(a=>a&&(c.tagMap?.[a.avatar]||[]).includes(tag.id));
+            if(!members.length)continue;
+            let g=items.find(x=>x.name===tag.name);
+            if(!g)items.push(g={name:tag.name,id:crypto.randomUUID()});
+            for(const a of members)data.members["c:"+a.avatar]??=g.id
+          }render()
+        }),el("small","","仅为未分组好友分配首个匹配标签。拖动排序，点名称编辑。"),
+        reorder(items,(g,j)=>btn(g.name,()=>sheet(g.name,[
+          ["改名","edit",()=>ask("分组名称",g.name,v=>{g.name=v;render()})],
+          ["解散分组","close",()=>{items.splice(j,1);for(const k in data.members)if(data.members[k]===g.id)delete data.members[k];render()}]
+        ])),put,render))
+      }render()
+    }
+    function contact(i){
+      sheet(i.name,[
+        [data.stars.includes(i.key)?"取消关心":"特别关心","feed",()=>flip("stars",i.key)],
+        ["移动分组","people",()=>{
+          const {box,d}=modal("移动到");
+          for(const g of [{id:"",name:"我的好友"},...data.groups])box.append(btn(g.name,()=>{d.close();if(g.id)data.members[i.key]=g.id;else delete data.members[i.key];put();rows()}))
+        }],["管理分组","tune",groupEditor],["发消息","list",()=>open(i)]
+      ])
+    }
+    function manageRow(row,i){
+      const actions=tab?()=>contact(i):()=>sheet(i.name,[
+        [pins.includes(i.key)?"取消置顶":"置顶","feed",()=>{pins=pins.includes(i.key)?pins.filter(k=>k!==i.key):pins.concat(i.key);save("pins",pins);rows()}],
+        [data.silent.includes(i.key)?"恢复提醒":"免打扰","moon",()=>flip("silent",i.key)],
+        ["从列表移除","close",()=>{flip("hidden",i.key);window.toastr?.info("聊天记录已保留，从联系人发消息后恢复")}]
+      ]);
+      let x,y,t,held=false;
+      const cancel=()=>clearTimeout(t);
+      row.onpointerdown=e=>{cancel();held=false;x=e.clientX;y=e.clientY;t=setTimeout(()=>{held=true;actions()},560)};
+      row.onpointermove=e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>9)cancel()};
+      row.onpointerup=e=>{cancel();if(!held&&x-e.clientX>50&&Math.abs(y-e.clientY)<32){held=true;actions()}};
+      row.onpointercancel=row.onpointerleave=cancel;
+      row.oncontextmenu=e=>{e.preventDefault();cancel();if(!held)actions();held=true};
+      row.addEventListener("click",e=>{if(held){e.preventDefault();e.stopPropagation();held=false}},true)
+    }
+    function bookmarks(){
+      const {box,d}=modal("楼层收藏"),key=conversation(),p=position();
+      function draw(){
+        box.replaceChildren(el("small","","仅显示当前聊天。删除或重排消息后，楼层编号可能变化。"));
+        if(current()&&ctx().chat.length)box.append(btn("收藏当前楼层 #"+p.id,()=>{
+          if(!data.marks.some(x=>x.key===key&&x.id===p.id))data.marks.unshift({key,id:p.id});put();draw()
+        },"","bx-ok"));
+        for(const x of data.marks.filter(x=>x.key===key)){
+          const r=el("div","bx-flex");r.append(btn("#"+x.id+"  "+String(ctx().chat[x.id]?.mes||"").slice(0,28),()=>{d.close();body.classList.add("blue-chat");jump(x.id)}),btn("取消收藏",()=>{data.marks.splice(data.marks.indexOf(x),1);put();draw()},"close"));box.append(r)
+        }
+      }draw()
+    }
+    const baseLinks=[
+      ["preset","预设选择","tune"],["api","API 连接","plug"],["format","高级格式","text"],["extensions","酒馆扩展","grid"],
+      ["world","世界书","book"],["marks","楼层收藏","feed",bookmarks],["history","聊天记录","clock",historyList],["user","酒馆设置","tune"]
+    ];
+    function links(){
+      let map=new Map(baseLinks.map(([id,name,key,fn],j)=>[id,{id,name,key,fixed:j<4,run:fn||(()=>nativePanel(id))}]));
+      for(const n of document.querySelectorAll("#extensionsMenu .list-group-item,#extensions_settings .inline-drawer-toggle,#extensions_settings2 .inline-drawer-toggle")){
+        if(n.closest("#blue-settings-entry,#blue-wand"))continue;
+        const wand=!!n.closest("#extensionsMenu"),name=(n.querySelector("b,strong")||n).textContent.trim().replace(/\s+/g," ").slice(0,38);
+        if(!name)continue;
+        const id=(wand?"wand:":"ext:")+(n.id||n.closest("[id]")?.id+"-"+name);
+        map.set(id,{id,name,key:wand?"feed":"grid",run:()=>{
+          if(wand)n.click();else nativePanel("extensions",()=>{
+            if(!n.parentElement.querySelector(".inline-drawer-content")?.getClientRects().length)n.click();
+            setTimeout(()=>n.scrollIntoView({block:"center"}),350)
+          })
+        }})
+      }return map
+    }
+    const shortcuts=data.links??=baseLinks.slice(0,6).map(([id])=>({id}));
+    function editLinks(refreshPage){
+      const {box,d}=modal("编辑快捷功能");
+      d.addEventListener("close",refreshPage);
+      function render(){
+        put();let all=links();
+        box.replaceChildren(el("small","","按住左侧拖动排序，点名称编辑。前四项基础功能始终保留。"),
+          reorder(shortcuts,(s,j)=>btn(s.name||all.get(s.id)?.name||"暂不可用",()=>{
+            let info=all.get(s.id);
+            const sub=modal("编辑快捷功能"),input=el("input"),grid=el("div","bd-icons");
+            input.value=s.name||info?.name||"";input.maxLength=20;
+            let key=s.key||info?.key;
+            for(const k of Object.keys(shapes)){
+              const b=btn("图标 "+k,()=>{key=k;for(const a of grid.children)a.classList.toggle("bx-ok",a===b)},k,k===key?"bx-ok":"");grid.append(b)
+            }
+            sub.box.append(input,grid,btn("完成",()=>{s.name=input.value.trim();s.key=key;sub.d.close();render()},"","bx-ok"));
+            if(!info?.fixed)sub.box.append(btn("移除快捷方式",()=>{shortcuts.splice(j,1);sub.d.close();render()}))
+          }),put,render),el("strong","","添加功能"));
+        for(const info of all.values())if(!shortcuts.some(s=>s.id===info.id))box.append(line(info.name,info.key,()=>{shortcuts.push({id:info.id});render()},info.id.startsWith("wand:")?"魔杖":""))
+      }render()
+    }
+    function cardKey(){return "p:"+(personas?.user_avatar||ctx().name1)}
+    function statusText(){return data.cards[cardKey()]?.status||"在线"}
+    function connected(){return ![undefined,null,"","no_connection"].includes(ctx().onlineStatus??$("#online_status_text")?.textContent?.trim()?.replace(/^(未连接|No connection)$/i,""))}
+    function personal(){
+      const {box,d,top}=modal("个人主页","bd-me");
+      top.prepend(btn("编辑功能",()=>editLinks(draw),"edit"));
+      const foot=el("footer");
+      function draw(){
+        const card=data.cards[cardKey()]??={},hero=el("div","bd-cover"),profile=el("section","bd-id"),list=el("div","bd-menu");
+        hero.append(btn("更换封面",()=>appearance("global"),"image"));
+        const face=btn("切换身份",pickPersona,"","bd-face");face.replaceChildren(personaImage(personas?.user_avatar,ctx().name1));
+        const text=el("div","bd-name");
+        text.append(el("strong","",ctx().name1),el("small","",(connected()?"● 已连接":"○ 未连接")+" · "+statusText()));
+        const edit=()=>{const sub=modal("编辑个人资料");
+          const fields=[["status","状态"],["sign","个性签名"],["tags","标签，用空格分隔"]].map(([key,label])=>{
+            const input=el("input");input.value=card[key]||"";input.placeholder=label;input.maxLength=50;sub.box.append(input);return [key,input]
+          });
+          sub.box.append(btn("保存",()=>{for(const [k,n] of fields)card[k]=n.value.trim();put();sub.d.close();draw();updateMe(true)},"","bx-ok"))
+        };
+        const h=el("div","bx-flex");h.append(face,text,btn("切换身份",pickPersona));
+        const level=Math.floor(data.floors/100),progress=el("progress");progress.max=100;progress.value=data.floors%100;
+        const badges=["♛","☀","☾","★"].map((s,j)=>s.repeat(Math.min(5,Math.floor(level/4**(3-j))%(j?4:100)))).join(" ");
+        const bio=btn(card.sign||"写一句个性签名",edit,"","bd-bio");
+        for(const tag of (card.tags||"").split(/\s+/).filter(Boolean))bio.append(el("small","","# "+tag));
+        profile.append(h,bio,el("div","bd-stars","Lv."+level+"  "+badges),progress,el("small","","相伴第 "+days()+" 天 · 已记录 "+data.floors+" 楼 · 每 100 楼升级"));
+        const all=links(),hint={preset:$("#settings_preset_openai option:checked")?.textContent,api:$("#main_api option:checked")?.textContent,format:$("#context_presets option:checked")?.textContent};
+        for(const s of shortcuts){
+          const i=all.get(s.id);if(!i)continue;
+          list.append(line(s.name||i.name,s.key||i.key,()=>{d.close();i.run()},hint[s.id]||""))
+        }
+        box.replaceChildren(hero,profile,list);
+        foot.replaceChildren(action(data.dark?"日间":"夜间","moon",()=>{data.dark=!data.dark;put();night();draw()}),action("装扮","palette",()=>appearance("global")),action("设置","tune",controls),action("退出","exit",()=>{d.close();enable(false)}))
+      }
+      d.append(foot);d.redraw=draw;draw()
+    }
+    function night(){body.classList.toggle("bd-dark",!!data.dark&&body.classList.contains("blue-on"))}
+
     function head(title, back) {
       let h = el("div", "b-head");
-      h.append(
-        back ? btn("返回", () => show(), "back") : meButton(),
-        el("strong", "", title),
-        btn("外观设置", appearance, "tune"),
-        btn("蓝信设置", controls, "exit"),
-      );
+      if(back)h.append(btn("返回",show,"back"),el("strong","",title));
+      else{
+        const t=el("strong","bd-title"+(connected()?" online":""));t.append(el("span","",ctx().name1||title),el("small","",statusText()));
+        h.append(meButton(),tab?el("strong","",title):t,btn("添加",newFriend,"add"))
+      }
       return h;
     }
     function show() {
+      home.dataset.tab=tab;
       view = null;
       const box = el("div", "b-scroll"),
         nav = el("nav");
@@ -849,12 +1054,13 @@
       box.append(search);
       if (tab === 1) {
         let f = el("div", "b-filters");
-        ["全部", "好友", "群聊"].forEach((x, j) =>
+        box.append(line("新朋友","people",newFriend),line("群通知","list",groupHub));
+        ["分组", "好友", "群聊","特别关心","世界书"].forEach((x, j) =>
           f.append(
             btn(
               x,
               () => {
-                filter = j;
+                if(j===4)return nativePanel("world");filter = j;
                 show();
               },
               "",
@@ -876,7 +1082,7 @@
       if (!view) return;
       let items = entries().filter(
         (i) =>
-          (!filter || Boolean(i.group) === (filter === 2)) &&
+          (tab===0?!data.hidden.includes(i.key)&&(recent[i.key]||millis(i.a.date_last_chat)||i.a.chat_size>0||i.key===current()&&ctx().chat?.length):filter===3?data.stars.includes(i.key):Boolean(i.group)===(filter===2)) &&
           i.name.toLowerCase().includes(query.trim().toLowerCase()),
       );
       const stamp = (i) =>
@@ -890,12 +1096,22 @@
           a.name.localeCompare(b.name, "zh"),
       );
       view.replaceChildren();
+      if(tab===1&&!filter){
+        view.append(line("管理分组","tune",groupEditor));
+        const all=new Map();
+        for(const i of items){const k=data.members[i.key]||"";if(!all.has(k))all.set(k,[]);all.get(k).push(i)}
+        for(const g of [...data.groups,{id:"",name:"我的好友"}]){
+          const members=all.get(g.id)||[];if(query&&!members.length)continue;
+          const expanded=query||!data.fold.includes(g.id),b=line(g.name,"right",()=>flip("fold",g.id),members.filter(stamp).length+" / "+members.length);
+          b.classList.add("bd-group");b.setAttribute("aria-expanded",!!expanded);view.append(b);
+          if(expanded)batch(members)
+        }return
+      }
       if (!items.length)
         view.append(
-          el("p", "b-empty", query ? "没有找到匹配的会话" : "这里还没有联系人"),
+          el("p", "b-empty", query ? "没有找到匹配的会话" : tab?"这里还没有联系人":"从联系人里开始聊天吧"),
         );
-      let j = 0;
-      function batch() {
+      function batch(items,j=0,anchor=null) {
         const end = Math.min(j + 60, items.length);
         for (; j < end; j++) {
           let i = items[j],
@@ -927,22 +1143,24 @@
             el("span", "", (!tab && previews.get(i.key)) || desc),
           );
           row.append(a, b);
-          view.append(row);
+          if(data.silent.includes(i.key))top.lastChild.prepend("☾ ");
+          else if(data.unread.includes(i.key))row.classList.add("bd-new");
+          if(!tab||!i.group)manageRow(row,i);
+          view.insertBefore(row,anchor);
         }
         if (j < items.length) {
           let more = btn(
             "显示更多",
             () => {
-              more.remove();
-              batch();
+              batch(items,j,more);more.remove();
             },
             "",
             "b-action",
           );
-          view.append(more);
+          view.insertBefore(more,anchor);
         }
       }
-      batch();
+      batch(items);
     }
     async function open(i) {
       if (busy) return;
@@ -962,6 +1180,7 @@
         }
         if (current() !== i.key) throw Error();
 
+        data.unread=data.unread.filter(k=>k!==i.key);put();
         body.classList.add("blue-chat");
         tray.hidden = true;
         tab = 0;
@@ -1005,6 +1224,7 @@
           "b-action alt",
         ),
       );
+      home.firstChild.append(btn("管理",()=>i.group?open(i).then(()=>{if(current()===i.key)nativePanel("char",()=>$("#rm_button_selected_ch")?.click())}):contact(i),"more"));
       box.append(intro, actions, desc);
       if (i.group) {
         desc.textContent =
@@ -1169,7 +1389,7 @@
       sheet("会话选项",[
         ...(i?[["查看资料","people",()=>profile(i)]]:[]),
         ["聊天装扮","palette",appearance],["聊天记录","clock",historyList],["楼层跳转","floor",floorPicker],
-        ["蓝信设置","tune",controls],
+        ["楼层收藏","feed",bookmarks],["蓝信设置","tune",controls],
         ...(origin?.key===conversation()?[["返回原位","back",()=>jump(0,true)]]:[])
       ])
     }
@@ -1229,14 +1449,15 @@
     tray.hidden = true;
     // One-shot choices live only in this document. Only default choices write storage.
     let defaultOn = read("on", true) !== false;
-    function controls() {
-      if ($("#blue-controls")) return;
+    function controls(target) {
+      const inline=target instanceof HTMLElement;
+      if (!inline&&$("#blue-controls")) return;
       tray.hidden = true;
-      const dlg = el("dialog", "blue"),
+      const dlg = inline?target:el("dialog", "blue"),
         heading = el("div", "bp-head"),
         grid = el("div", "bc-grid"),
         state = el("p", "bc-state");
-      dlg.id = "blue-controls";
+      if(!inline)dlg.id = "blue-controls";else dlg.replaceChildren();
       dlg.setAttribute("aria-label", "蓝信设置");
       heading.append(
         el("strong", "", "蓝信设置"),
@@ -1247,7 +1468,7 @@
         (body.classList.contains("blue-on") ? "开启" : "关闭") +
         " · 下次启动默认" +
         (defaultOn ? "开启" : "关闭");
-      dlg.append(heading, state, grid);
+      if(!inline)dlg.append(heading);dlg.append(state, grid);
       for (const [name, on, keep] of [
         ["默认开启", true, true],
         ["默认关闭", false, true],
@@ -1264,8 +1485,9 @@
               return;
             }
           }
-          dlg.close();
+          if(!inline)dlg.close();
           if (body.classList.contains("blue-on") !== on) enable(on);
+          if(inline)controls(target);
         });
         if (keep) item.setAttribute("aria-pressed", String(defaultOn === on));
         grid.append(item);
@@ -1332,7 +1554,7 @@
           g.drawImage(img, 0, 0, canvas.width, canvas.height);
           const data = canvas.toDataURL("image/jpeg", 0.83);
           if (!data.startsWith("data:image/jpeg;")) throw Error();
-          if (dlg.open) commitImage(data);
+          if (inline||dlg.open) commitImage(data);
         } catch {
           hint.textContent = "无法读取图片，请换一张。";
         } finally {
@@ -1344,7 +1566,8 @@
       preview.alt = "开屏图预览";
       renderImage();
       splash.append(preview, change, remove, file);
-      dlg.append(splash, hint);
+      dlg.append(splash, hint,btn("个性装扮",()=>appearance("global"),"","b-action"),el("small","","蓝信 2.0 · QQ-Tavern"));
+      if(inline)return;
       dlg.onclose = () => dlg.remove();
       document.body.append(dlg);
       dlg.showModal();
@@ -1407,9 +1630,9 @@
         menu.append(container);
       }
       if (settings && !$("#blue-settings-entry")) {
-        const setting = btn("蓝信设置", controls, "", "menu_button");
-        setting.id = "blue-settings-entry";
-        settings.append(setting);
+        const wrap=el("div","inline-drawer"),head=el("div","inline-drawer-toggle inline-drawer-header"),slot=el("div","inline-drawer-content"),inside=el("div","blue bd-inline");
+        wrap.id="blue-settings-entry";head.append(el("b","","蓝信"),el("div","inline-drawer-icon fa-solid fa-circle-chevron-down down"));
+        head.addEventListener("click",()=>controls(inside));slot.append(inside);wrap.append(head,slot);settings.append(wrap);controls(inside);
       }
       return !!(settings && menu);
     }
@@ -1445,6 +1668,9 @@
             ["MESSAGE_SENT", "MESSAGE_RECEIVED"].includes(name) &&
             current()
           ) {
+            if(name==="MESSAGE_SENT")data.hidden=data.hidden.filter(k=>k!==current());
+            else if(!body.classList.contains("blue-chat")&&!data.unread.includes(current()))data.unread.push(current());
+            data.floors++;put();
             recent[current()] = Date.now();
             save("activity", recent);
           }
