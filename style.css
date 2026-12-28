@@ -55,19 +55,8 @@ button.blue {
 body:not(.blue-on) #blue-home,
 body:not(.blue-on) #blue-bar,
 body:not(.blue-on) #blue-tray,
-body.blue-on #blue-launch,
 body.blue-on :is(#top-bar, #top-settings-holder, #sheldheader) {
   display: none !important;
-}
-#blue-launch {
-  position: fixed;
-  left: 8px;
-  top: 25dvh;
-  background: #087eef;
-  color: white;
-  box-shadow: 0 4px 16px #1867c337;
-  z-index: 45;
-  border-radius: 20px;
 }
 body.blue-on {
   --blue-top: max(
@@ -1077,7 +1066,6 @@ body.blue-on .blue {
   color: var(--b-theme-ink);
 }
 #blue-home .b-action:not(.alt),
-#blue-launch,
 #blue-look .bl-bottom button:last-child,
 #blue-look .bl-modes button[aria-pressed="true"] {
   background: var(--b-theme);
@@ -1432,4 +1420,269 @@ body.blue-on
 #blue-personas .bp-check {
   font-size: 13px;
   color: #256bb1;
+}
+/* 固定头像容器尺寸，不让姓名首字的字宽影响图片。 */
+#blue-home .b-head button.b-me {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
+  grid-template-columns: none !important;
+  flex: 0 0 38px !important;
+  aspect-ratio: 1;
+  overflow: visible !important;
+}
+#blue-home .b-head button.b-me > .bp-image {
+  position: absolute !important;
+  inset: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  border-radius: 50% !important;
+  aspect-ratio: 1;
+}
+#blue-home button.b-me .bp-image img,
+#blue-personas .bp-image img {
+  max-width: none !important;
+  max-height: none !important;
+  min-width: 100% !important;
+  min-height: 100% !important;
+  aspect-ratio: 1;
+  object-fit: cover !important;
+  border-radius: 50% !important;
+}
+#blue-home .b-profile {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 0 12px;
+  flex: 1;
+}
+#blue-home .b-profile section {
+  padding: 20px 10px 4px;
+  flex: none;
+}
+#blue-home .b-profile h2 {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 6px 0;
+}
+#blue-home .b-profile-actions {
+  display: flex;
+  flex: none;
+  justify-content: center;
+}
+#blue-home .b-profile-actions button {
+  padding: 0 16px;
+}
+#blue-home .b-profile .b-bio {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 14px 16px 0;
+  padding: 14px 16px;
+  background: #f6f9fd;
+  border: 1px solid #e7eef7;
+  border-radius: 16px;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+}
+#blue-personas:has(.bp-detail) {
+  height: min(700px, 86dvh);
+  max-height: 90dvh;
+}
+#blue-personas .bp-list {
+  flex: 0 1 auto;
+  max-height: 34%;
+  min-height: 68px;
+}
+#blue-personas .bp-detail {
+  min-height: 0;
+  flex: auto;
+  display: flex;
+  flex-direction: column;
+  margin: 11px 15px 0;
+  background: #f4f7fb;
+  border-radius: 15px;
+  padding: 12px 14px;
+}
+#blue-personas .bp-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: none;
+}
+#blue-personas .bp-desc {
+  margin-top: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: 14px;
+  line-height: 1.75;
+  color: #42556e;
+  min-height: 0;
+  touch-action: pan-y;
+}
+#blue-personas .bp-confirm {
+  margin: 0 15px 14px;
+  background: var(--b-theme);
+  color: var(--b-theme-ink);
+  flex: none;
+}
+#blue-personas .bp-head,
+#blue-personas .bp-notice {
+  flex: none;
+}
+#blue-personas .bp-choice[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--b-theme);
+}
+#blue-controls {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 16px 18px 20px;
+  width: min(380px, 92vw);
+  height: fit-content;
+  max-height: 88dvh;
+  overflow: auto;
+  background: white;
+  color: #17283f;
+  border: none;
+  border-radius: 20px;
+  box-shadow: 0 16px 60px #17283f30;
+}
+#blue-controls::backdrop {
+  background: #17283f66;
+}
+#blue-controls .bp-head,
+#blue-controls .bc-splash {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#blue-controls .bc-state {
+  font-size: 14px;
+  color: #51657c;
+  margin: 4px 0 14px;
+}
+#blue-controls .bc-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+#blue-controls :is(.bc-grid, .bc-splash) button {
+  font-size: 14px;
+  background: #eff4fa;
+  color: #253d5c;
+}
+#blue-controls .bc-grid [aria-pressed="true"] {
+  background: var(--b-theme);
+  color: var(--b-theme-ink);
+}
+#blue-controls small {
+  display: block;
+  color: #697c94;
+  font-size: 12px;
+  line-height: 1.6;
+  margin-top: 10px;
+}
+#blue-controls .bc-splash {
+  border-top: 1px solid #e4ebf5;
+  margin-top: 14px;
+  padding-top: 14px;
+  gap: 8px;
+}
+#blue-controls .bc-splash img {
+  width: 48px;
+  height: 64px;
+  border-radius: 7px;
+  object-fit: cover;
+}
+#blue-controls .bc-splash button:disabled {
+  opacity: 0.5;
+}
+#blue-settings-entry {
+  width: fit-content;
+  padding: 6px 12px;
+}
+#blue-wand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+}
+body > #blue-cover,
+.blue-loading > #blue-cover {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  object-fit: cover !important;
+  max-width: none !important;
+  max-height: none !important;
+  z-index: 2147483640;
+  background: #f4f7fc;
+  animation: bc-fade 0.2s ease;
+}
+.blue-loading > .splash-logo {
+  visibility: hidden;
+}
+@keyframes bc-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (max-height: 520px) {
+  #blue-home .b-profile section {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    padding: 3px 8px;
+  }
+  #blue-home .b-profile .b-face {
+    width: 42px;
+    height: 42px;
+  }
+  #blue-home .b-profile h2 {
+    font-size: 17px;
+  }
+  #blue-personas .bp-notice {
+    display: none;
+  }
+  #blue-personas .bp-detail {
+    margin: 4px 10px;
+    padding: 5px 10px;
+  }
+  #blue-personas .bp-title {
+    display: none;
+  }
+  #blue-personas .bp-list {
+    max-height: 26%;
+  }
+  #blue-personas .bp-head {
+    padding-block: 0;
+  }
+}
+@media (min-height: 521px) {
+  #blue-personas .bp-list {
+    flex-shrink: 0;
+    max-height: 32%;
+  }
+  #blue-personas .bp-detail {
+    flex: 1 1 0;
+  }
 }
