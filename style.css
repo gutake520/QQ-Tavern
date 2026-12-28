@@ -4532,3 +4532,137 @@ body.blue-on #select_chat_popup #chat_import_button {
     grid-area: 2/3/3/-1;
   }
 }
+
+/* Identity management */
+#blue-personas[open] {
+  width: min(94vw, 460px);
+  height: min(720px, 88dvh);
+  font-size: var(--b-ui);
+  background: var(--q-paper);
+  color: var(--q-ink);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#blue-personas .bp-head {
+  gap: 8px;
+}
+#blue-personas .bp-add {
+  margin-left: auto;
+  color: var(--b-theme);
+  font-size: 0.95em;
+  padding-inline: 10px;
+}
+#blue-personas .bp-search {
+  background: var(--q-soft);
+  border-radius: 12px;
+  padding: 10px 13px;
+  min-height: 38px;
+  width: calc(100% - 30px);
+  flex: none;
+  margin: 0 15px 9px;
+}
+#blue-personas .bp-choice {
+  border-radius: 14px;
+  gap: 10px;
+}
+#blue-personas .bp-choice[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--b-theme) 10%, var(--q-paper));
+}
+#blue-personas .bp-check {
+  font-size: var(--q-small);
+  color: var(--b-theme);
+  flex: none;
+}
+#blue-personas .bp-detail {
+  padding: 8px 13px 12px;
+  background: var(--q-soft);
+  min-height: 120px;
+}
+#blue-personas .bp-title {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  font-weight: 550;
+}
+#blue-personas .bp-desc {
+  font-size: 1em;
+  line-height: 1.7;
+  color: var(--q-ink);
+}
+#blue-personas .bp-lore {
+  border-top: 1px solid var(--q-rule);
+  padding-top: 8px;
+  margin-top: 8px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  flex: none;
+}
+#blue-personas .bp-notice {
+  display: block;
+  margin: 8px 16px 0;
+}
+#blue-personas .bp-actions {
+  padding: 12px 15px 16px;
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+#blue-personas .bp-actions button {
+  margin: 0;
+  flex: 1;
+  min-height: 40px;
+  background: var(--q-soft);
+  border-radius: 12px;
+}
+#blue-personas .bp-actions .bp-confirm {
+  background: var(--b-theme);
+  color: var(--b-theme-ink);
+}
+.bp-editor .bp-preview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.bp-editor .bp-image {
+  width: 66px;
+  height: 66px;
+  flex: none;
+}
+.bp-editor .bp-field {
+  display: grid;
+  gap: 6px;
+  font-weight: 500;
+}
+dialog.bp-editor .bx-body .bp-field :is(input, textarea, select) {
+  margin: 0;
+  min-width: 0;
+  font-weight: 400;
+  font-size: 1em;
+  line-height: 1.55;
+  height: auto;
+  padding: 10px 12px;
+  resize: vertical;
+}
+.bp-editor .bp-error:empty,
+.qs-art button[hidden] {
+  display: none !important;
+}
+dialog.qs-dialog .qs-hero.qs-photo {
+  background-position: center;
+  background-size: cover;
+  min-height: 175px;
+  align-content: center;
+}
+dialog.qs-dialog .qs-photo :is(small, strong) {
+  color: white !important;
+  text-shadow: 0 1px 5px #0008 !important;
+}
+.qs-art button {
+  flex: 1;
+}
+@media (max-height: 540px) {
+  #blue-personas .bp-list {
+    min-height: 76px;
+  }
+}
