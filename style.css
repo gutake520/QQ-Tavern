@@ -2433,3 +2433,12 @@ body.bd-dark.blue-on #blue-home .b-profile .b-bio {
 #blue-look .bl-assets input[hidden] {
   display: none !important;
 }
+
+/* Account for the host's fixed body and a resized visual viewport. */
+#bd-return {
+  top: max(
+    0px,
+    calc(var(--blue-height, 100dvh) - 60px - env(safe-area-inset-bottom, 0px))
+  );
+  bottom: auto;
+}
