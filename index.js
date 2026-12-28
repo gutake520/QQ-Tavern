@@ -3,17 +3,19 @@
   const $ = (s) => document.querySelector(s),
     ctx = () => window.SillyTavern?.getContext?.();
   const shapes = {
-    floor:"M4 8h16M3 16h16M10 3 6 21M18 3l-4 18",
-    clock:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2",
-    palette:"M12 3a9 9 0 0 0 0 18c4 0-2-7 4-7h2c6 0 3-11-6-11ZM7 11h.5M10 7h.5M15 8h.5",
-    edit:"M15 5l4 4M4 20l5-1L21 7l-4-4L5 15z",
-    right:"m9 5 7 7-7 7",moon:"M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z",
-    book:"M4 4h6l2 2 2-2h6v15h-6l-2 2-2-2H4zM12 6v14",
-    plug:"M8 3v6m8-6v6M5 9h14v2a7 7 0 0 1-14 0ZM12 18v4",
-    grid:"M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
-    text:"M4 19 11 4h2l7 15M7 14h10",
-    image:"M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M15 8h1",
-    
+    floor: "M4 8h16M3 16h16M10 3 6 21M18 3l-4 18",
+    clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2",
+    palette:
+      "M12 3a9 9 0 0 0 0 18c4 0-2-7 4-7h2c6 0 3-11-6-11ZM7 11h.5M10 7h.5M15 8h.5",
+    edit: "M15 5l4 4M4 20l5-1L21 7l-4-4L5 15z",
+    right: "m9 5 7 7-7 7",
+    moon: "M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11z",
+    book: "M4 4h6l2 2 2-2h6v15h-6l-2 2-2-2H4zM12 6v14",
+    plug: "M8 3v6m8-6v6M5 9h14v2a7 7 0 0 1-14 0ZM12 18v4",
+    grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+    text: "M4 19 11 4h2l7 15M7 14h10",
+    image: "M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M15 8h1",
+
     tune: "M3 6h4m4 0h10M3 18h10m4 0h4M9 4a2 2 0 1 0 .001 4A2 2 0 0 0 9 4M15 16a2 2 0 1 0 .001 4A2 2 0 0 0 15 16",
     list: "M21 11a9 8 0 0 1-9 8H5l-3 2 1.5-6A8 8 0 1 1 21 11Z M8 10h8 M8 14h5",
     people:
@@ -58,6 +60,9 @@
     if (!C || !Array.isArray(C.characters) || !$("#sheld") || !$("#send_form"))
       return false;
     if ($("#blue-home")) return true;
+    const uid = () =>
+      crypto.randomUUID?.() ||
+      Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-");
     const storage = C.accountStorage || localStorage;
     function read(k, d) {
       try {
@@ -296,7 +301,185 @@
       selfFrame: "",
       botFrame: "",
       scale: 125,
+      ui: 16,
+      radius: 16,
+      width: 100,
+      opacity: 100,
+      shade: 45,
+      zoom: 100,
+      x: 50,
+      y: 50,
+      blur: 0,
+      bg: "",
+      messages: "",
+      contacts: "",
+      cover: "",
+      font: "",
     };
+    const bounds = {
+      ui: [12, 24],
+      radius: [0, 32],
+      width: [65, 100],
+      shade: [0, 95],
+      zoom: [100, 200],
+      x: [0, 100],
+      y: [0, 100],
+      blur: [0, 20],
+      opacity: [35, 100],
+    };
+    let looks = {},
+      loaded = false,
+      lastKey = "",
+      loadedFont = "",
+      fontFace,
+      db,
+      keyspace = read("localLooks", "");
+    const chatKey = () =>
+      ctx().chatId || ctx().getCurrentChatId?.() || active()?.a.chat || "";
+    const child = () => JSON.stringify([current(), chatKey()]);
+    const effective = (key = child()) => ({
+      ...prefs,
+      ...looks[current()],
+      ...looks[key],
+    });
+    function live(force = false) {
+      const k = child();
+      if (!force && (k === lastKey || $("#blue-look"))) return;
+      lastKey = k;
+      applyLook(effective());
+      for (const a of home.querySelectorAll("[data-bd-avatar]"))
+        frameFor(a, a.dataset.bdAvatar);
+    }
+    function frameFor(a, id) {
+      a.dataset.bdAvatar = id;
+      const style = looks[id] || {};
+      a.style.setProperty("--frame", url(style.botFrame ?? prefs.botFrame));
+      a.style.setProperty("--factor", (style.scale ?? prefs.scale) + "%");
+    }
+    function url(v) {
+      return v ? 'url("' + v + '")' : "none";
+    }
+    function record(mode, fn) {
+      return new Promise((yes, no) => {
+        const t = db.transaction("looks", mode),
+          req = fn(t.objectStore("looks"));
+        t.oncomplete = () => yes(req.result);
+        t.onabort = t.onerror = () => no(t.error);
+      });
+    }
+    async function initSkin() {
+      try {
+        if (!keyspace) {
+          keyspace = uid();
+          storage.setItem("blue1.localLooks", JSON.stringify(keyspace));
+        }
+        db = await new Promise((yes, no) => {
+          const r = indexedDB.open("qq-tavern-styles", 1);
+          r.onupgradeneeded = () => r.result.createObjectStore("looks");
+          r.onsuccess = () => yes(r.result);
+          r.onerror = () => no(r.error);
+        });
+        const all = await record("readonly", (store) => store.get(keyspace));
+        if (all) {
+          prefs = cleanPrefs(all.global);
+          looks = all.looks;
+        }
+      } catch {
+        db = null;
+        const all = read("localFallback", null);
+        if (all) {
+          prefs = cleanPrefs(all.global);
+          looks = all.looks;
+        }
+      } finally {
+        loaded = true;
+        live(true);
+      }
+    }
+    async function saveSkin(scope, draft, parent) {
+      const overrides = { ...looks };
+      if (scope !== "global") {
+        overrides[scope] = Object.fromEntries(
+          Object.entries(draft).filter(([k, v]) => v !== parent[k]),
+        );
+        if (!Object.keys(overrides[scope]).length) delete overrides[scope];
+      }
+      const recordData = {
+        global: scope === "global" ? draft : prefs,
+        looks: overrides,
+      };
+      if (db)
+        await record("readwrite", (store) => store.put(recordData, keyspace));
+      else storage.setItem("blue1.localFallback", JSON.stringify(recordData));
+      prefs = { ...recordData.global };
+      looks = overrides;
+    }
+    async function wallpaper(file) {
+      if (
+        file.size > 15 * 1024 * 1024 ||
+        !/^image\/(png|webp|jpeg)$/.test(file.type)
+      )
+        throw Error("请使用 15 MB 以内的 JPG、PNG 或 WebP");
+      const img = new Image(),
+        src = URL.createObjectURL(file);
+      try {
+        img.src = src;
+        await img.decode();
+        const scale = Math.min(1, 1600 / Math.max(img.width, img.height)),
+          canvas = el("canvas");
+        canvas.width = Math.max(1, img.width * scale);
+        canvas.height = Math.max(1, img.height * scale);
+        canvas
+          .getContext("2d")
+          .drawImage(img, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL("image/jpeg", 0.84);
+      } finally {
+        URL.revokeObjectURL(src);
+      }
+    }
+    async function fontFile(file) {
+      if (file.size > 24 * 1024 * 1024) throw Error("字体请控制在 24 MB 以内");
+      const value = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () =>
+          resolve("data:font/ttf;base64," + r.result.split(",")[1]);
+        r.onerror = reject;
+        r.readAsDataURL(file);
+      });
+      await new FontFace("BlueTry", url(value)).load();
+      return value;
+    }
+    async function fontChange(src) {
+      if (loadedFont === src) return;
+      loadedFont = src;
+      if (fontFace) document.fonts.delete(fontFace);
+      if (!src) return;
+      try {
+        const f = await new FontFace("BlueCustom", url(src)).load();
+        if (src === loadedFont) document.fonts.add((fontFace = f));
+      } catch {
+        window.toastr?.warning("字体未能加载，已使用系统字体");
+      }
+    }
+    function extraLook(p, set) {
+      for (const k of ["ui", "radius", "blur"]) set(k, p[k] + "px");
+      for (const k of ["width", "x", "y", "opacity"]) set(k, p[k] + "%");
+      set("zoom", p.zoom / 100);
+      set("shade", p.shade / 100);
+      for (const k of ["bg", "messages", "contacts"]) set(k, url(p[k]));
+      set(
+        "cover",
+        p.cover
+          ? url(p.cover)
+          : "linear-gradient(140deg,var(--b-theme),#9be2f4)",
+      );
+      body.classList.toggle("bd-wall", !!p.bg);
+      home.classList.toggle("bd-wall0", !!p.messages);
+      home.classList.toggle("bd-wall1", !!p.contacts);
+      fontChange(p.font);
+    }
+
+    const globalKeys = ["cover", "messages", "contacts", "ui", "font"];
     function cleanPrefs(raw) {
       const p = { ...defaults };
       for (const k of ["theme", "mine", "theirs"])
@@ -311,6 +494,14 @@
       ])
         if (Number.isInteger(raw?.[k]))
           p[k] = Math.max(min, Math.min(max, raw[k]));
+      for (const [k, [min, max]] of Object.entries(bounds))
+        if (Number.isInteger(raw?.[k]))
+          p[k] = Math.max(min, Math.min(max, raw[k]));
+      for (const k of ["bg", "messages", "contacts", "cover"])
+        if (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(raw?.[k]))
+          p[k] = raw[k];
+      if (/^data:font\/ttf;base64,[A-Za-z0-9+/=]+$/.test(raw?.font))
+        p.font = raw.font;
       return p;
     }
     let prefs = cleanPrefs(read("look", {}));
@@ -328,6 +519,7 @@
     }
     function applyLook(p) {
       const set = (k, v) => body.style.setProperty("--b-" + k, v);
+      extraLook(p, set);
       body.dataset.blueMode = p.mode;
       for (const k of ["theme", "mine", "theirs"]) {
         set(k, p[k]);
@@ -364,7 +556,15 @@
         URL.revokeObjectURL(url);
       }
     }
-    function appearance() {
+    function appearance(scope = "global") {
+      if (!loaded) return notice("装扮正在加载，请稍后重试");
+      if (typeof scope !== "string") scope = "global";
+      const global = scope === "global",
+        parent = global
+          ? defaults
+          : scope === current()
+            ? prefs
+            : { ...prefs, ...looks[current()] };
       if ($("#blue-look")) return;
       tray.hidden = true;
       const dlg = el("dialog", "blue"),
@@ -374,9 +574,9 @@
         sample = el("div", "bl-sample");
       dlg.id = "blue-look";
       dlg.setAttribute("aria-label", "外观设置");
-      const draft = { ...prefs };
-      let saved = false,
-        pending = 0;
+      const start = global ? prefs : { ...parent, ...looks[scope] },
+        draft = { ...start };
+      let pending = 0;
       const cancel = () => dlg.close();
       top.append(el("strong", "", "外观设置"), btn("关闭", cancel, "close"));
       for (const [k, text] of [
@@ -536,26 +736,176 @@
       }
       slider("scale", "框大小", 100, 155, 5, "%");
       pane.append(note);
+      const scopeRow = el("div", "bl-modes");
+      for (const [id, title] of [
+        ["global", "全局"],
+        [current(), active()?.group ? "这个群" : "这个角色"],
+        [chatKey() ? child() : "", "本聊天"],
+      ]) {
+        if (!id || (id !== "global" && !current())) continue;
+        const b = btn(title, () => {
+          if (scope === id || pending) return;
+          if (
+            JSON.stringify(start) !== JSON.stringify(draft) &&
+            !confirm("切换范围会放弃未保存的装扮，继续吗？")
+          )
+            return;
+          dlg.addEventListener("close", () => appearance(id), { once: true });
+          dlg.close();
+        });
+        b.setAttribute("aria-pressed", String(scope === id));
+        scopeRow.append(b);
+      }
+      pane.prepend(
+        scopeRow,
+        el(
+          "small",
+          "",
+          global
+            ? "所有未单独设置的聊天都会跟随全局。"
+            : "只保存和上级不同的选项。恢复继承后请点保存。",
+        ),
+      );
+      const extra = el("div", "bl-assets");
+      pane.insertBefore(extra, modes);
+      function upload(
+        k,
+        name,
+        readFile = wallpaper,
+        accept = "image/png,image/jpeg,image/webp",
+      ) {
+        const file = el("input"),
+          r = el("div", "bl-row"),
+          preview = el("span", "bd-preview"),
+          pick = btn("上传", () => file.click()),
+          remove = btn("移除", () => {
+            draft[k] = "";
+            refreshLook();
+          });
+        file.type = "file";
+        file.hidden = true;
+        file.accept = accept;
+        pick.setAttribute("aria-label", "上传" + name);
+        remove.setAttribute("aria-label", "移除" + name);
+        r.append(preview, el("span", "", name), pick, remove, file);
+        extra.append(r);
+        controls.push(() => {
+          remove.disabled = !draft[k];
+          pick.textContent = draft[k] ? "更换" : "上传";
+          if (k === "font") preview.textContent = "字";
+          else preview.style.backgroundImage = url(draft[k]);
+        });
+        file.onchange = async () => {
+          const f = file.files[0];
+          if (!f) return;
+          pending++;
+          done.disabled = pick.disabled = true;
+          try {
+            draft[k] = await readFile(f);
+            refreshLook();
+          } catch (e) {
+            window.alert("读取失败，请检查文件格式和大小。");
+          } finally {
+            file.value = "";
+            pick.disabled = false;
+            done.disabled = --pending > 0;
+          }
+        };
+      }
+      if (global) {
+        upload("cover", "主页封面");
+        upload("messages", "消息背景");
+        upload("contacts", "好友背景");
+        upload("font", "全局字体", fontFile, ".ttf,.otf,.woff,.woff2");
+        slider("ui", "界面字号", 12, 24, 1, "px");
+      }
+      upload("bg", "聊天背景");
+      for (const [k, label, unit] of [
+        ["shade", "背景遮罩", "%"],
+        ["blur", "背景模糊", "px"],
+        ["zoom", "背景缩放", "%"],
+        ["x", "水平位置", "%"],
+        ["y", "垂直位置", "%"],
+        ["radius", "气泡圆角", "px"],
+        ["width", "气泡宽度", "%"],
+        ["opacity", "气泡不透明度", "%"],
+      ])
+        slider(k, label, ...bounds[k], 1, unit);
+      const imp = el("input"),
+        io = el("div", "bl-modes");
+      imp.hidden = true;
+      imp.type = "file";
+      imp.accept = ".json";
+      imp.onchange = async () => {
+        const file = imp.files[0];
+        if (!file) return;
+        pending++;
+        done.disabled = true;
+        try {
+          if (file.size > 56 * 1024 * 1024) throw Error();
+          const raw = JSON.parse(await file.text());
+          if (raw.blueStyle !== 1) throw Error();
+          const values = cleanPrefs(raw.style);
+          if (values.font)
+            await new FontFace("BlueTry", url(values.font)).load();
+          for (const k in values)
+            if (
+              Object.hasOwn(raw.style, k) &&
+              (global || !globalKeys.includes(k))
+            )
+              draft[k] = values[k];
+          refreshLook();
+        } catch {
+          window.alert("请选择有效的蓝信装扮文件");
+        } finally {
+          imp.value = "";
+          done.disabled = --pending > 0;
+        }
+      };
+      io.append(
+        btn("导入装扮", () => imp.click()),
+        btn("导出装扮", () => {
+          const a = el("a"),
+            style = { ...draft };
+          if (!global) for (const k of globalKeys) delete style[k];
+          a.href = URL.createObjectURL(
+            new Blob([JSON.stringify({ blueStyle: 1, style })], {
+              type: "application/json",
+            }),
+          );
+          a.download = "蓝信装扮.json";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        }),
+        imp,
+      );
+      pane.append(
+        io,
+        el("small", "", "仅保存此范围的外观，导出会包含所选图片和字体。"),
+      );
+
       function refreshLook() {
         controls.forEach((fn) => fn());
         updateModes();
         change();
       }
-      const done = btn("保存", () => {
+      const done = btn("保存", async () => {
         try {
-          storage.setItem("blue1.look", JSON.stringify(draft));
+          done.disabled = true;
+          await saveSkin(scope, { ...draft }, parent);
         } catch {
+          done.disabled = false;
           note.textContent = "保存失败，请检查可用存储空间。";
           return;
         }
-        prefs = { ...draft };
-        saved = true;
+
+        if (!dlg.open) live(true);
         dlg.close();
       });
       bottom.append(
-        btn("恢复默认", () => {
+        btn(global ? "恢复默认" : "恢复继承", () => {
           if (!pending) {
-            Object.assign(draft, defaults);
+            Object.assign(draft, parent);
             refreshLook();
           }
         }),
@@ -563,7 +913,7 @@
       );
       dlg.append(top, sample, pane, bottom);
       dlg.onclose = () => {
-        if (!saved) applyLook(prefs);
+        live(true);
         dlg.remove();
       };
       document.body.append(dlg);
@@ -604,9 +954,13 @@
               a.removeAttribute(key);
           });
       }
-      body.classList.toggle("blue-on", on);night();
-      if(on)$("#bd-return")?.remove();
-      if(!on)document.querySelectorAll("dialog.blue[open]").forEach(n=>n.close());
+      body.classList.toggle("blue-on", on);
+      night();
+      $("#bd-return")?.remove();
+      if (!on)
+        document
+          .querySelectorAll("dialog.blue[open]")
+          .forEach((n) => n.close());
 
       tray.hidden = true;
       body.classList.remove("blue-chat");
@@ -633,7 +987,9 @@
           "back",
         ),
         btn(i?.name || "选择一个会话", () => i && profile(i), "", "b-title"),
-        ...(origin?.key===conversation()?[btn("返回原位",()=>jump(0,true),"","bx-return")]:[]),
+        ...(origin?.key === conversation()
+          ? [btn("返回原位", () => jump(0, true), "", "bx-return")]
+          : []),
         btn("表情和贴图", stickers, "smile"),
         btn("会话选项", () => menu(i), "more"),
       );
@@ -682,9 +1038,13 @@
         return;
       node.dataset.file = id;
       node.dataset.name = name;
-      node.title=name+" · 个人主页";
-      const title=home.querySelector(".bd-title");
-      if(title){title.firstChild.textContent=name;title.lastChild.textContent=statusText();title.classList.toggle("online",connected())}
+      node.title = name + " · 个人主页";
+      const title = home.querySelector(".bd-title");
+      if (title) {
+        title.firstChild.textContent = name;
+        title.lastChild.textContent = statusText();
+        title.classList.toggle("online", connected());
+      }
       $(".bd-me[open]")?.redraw?.();
       node.replaceChildren(personaImage(id, name));
     }
@@ -809,217 +1169,731 @@
       }
     }
 
-    const data=read("desk",{}),put=()=>save("desk",data);
-    for(const k of ["groups","hidden","stars","silent","fold","marks","unread"])data[k]??=[];
-    data.born??=Date.now();data.floors??=0;data.members??={};data.cards??={};put();
-    const days=()=>Math.floor((Date.now()-data.born)/86400000)+1;
-    function flip(key,value){
-      data[key]=data[key].includes(value)?data[key].filter(x=>x!==value):data[key].concat(value);put();rows()
+    const data = read("desk", {}),
+      put = () => save("desk", data);
+    for (const k of [
+      "groups",
+      "hidden",
+      "stars",
+      "silent",
+      "fold",
+      "marks",
+      "unread",
+    ])
+      data[k] ??= [];
+    data.born ??= Date.now();
+    data.floors ??= 0;
+    data.members ??= {};
+    data.cards ??= {};
+    put();
+    const days = () => Math.floor((Date.now() - data.born) / 86400000) + 1;
+    function flip(key, value) {
+      data[key] = data[key].includes(value)
+        ? data[key].filter((x) => x !== value)
+        : data[key].concat(value);
+      put();
+      rows();
     }
-    function line(label,key,fn,hint=""){
-      const b=btn(label,fn,key,"bd-line");b.append(el("span","",label),el("small","",hint),icon("right"));return b
+    function line(label, key, fn, hint = "") {
+      const b = btn(label, fn, key, "bd-line");
+      b.append(el("span", "", label), el("small", "", hint), icon("right"));
+      return b;
     }
-    function ask(title,start,accept){
-      let {box,d}=modal(title),t=el("input");t.value=start;t.maxLength=48;
-      const ok=btn("确定",()=>{if(t.value.trim()){d.close();accept(t.value.trim())}},"","bx-ok");
-      t.onkeydown=e=>{if(e.key==="Enter")ok.click()};box.append(t,ok);t.focus()
+    function ask(title, start, accept) {
+      let { box, d } = modal(title),
+        t = el("input");
+      t.value = start;
+      t.maxLength = 48;
+      const ok = btn(
+        "确定",
+        () => {
+          if (t.value.trim()) {
+            d.close();
+            accept(t.value.trim());
+          }
+        },
+        "",
+        "bx-ok",
+      );
+      t.onkeydown = (e) => {
+        if (e.key === "Enter") ok.click();
+      };
+      box.append(t, ok);
+      t.focus();
     }
-    function reorder(items,draw,storeItems,render){
-      const list=el("div","bd-sort");
-      function move(a,b){
-        if(a===b||b<0||b>=items.length)return;
-        const scroll=list.parentElement.scrollTop;
-        items.splice(b,0,...items.splice(a,1));storeItems();render();
-        list.scrollTop=scroll
+    function reorder(items, draw, storeItems, render) {
+      const list = el("div", "bd-sort");
+      function move(a, b) {
+        if (a === b || b < 0 || b >= items.length) return;
+        const scroll = list.parentElement.scrollTop;
+        items.splice(b, 0, ...items.splice(a, 1));
+        storeItems();
+        render();
+        list.scrollTop = scroll;
       }
-      items.forEach((v,j)=>{
-        const r=el("div","bx-flex"),drag=btn("按住拖动",null,"list","bd-drag");
-        r.dataset.place=j;
-        drag.onpointerdown=e=>{drag.setPointerCapture(e.pointerId);r.classList.add("moving")};
-        drag.onpointermove=e=>{
-          if(!drag.hasPointerCapture(e.pointerId))return;
-          const y=e.clientY,rect=list.parentElement.getBoundingClientRect();
-          if(y<rect.top+30||y>rect.bottom-30)list.parentElement.scrollTop+=y<rect.top+30?-15:15;
-          for(const n of list.children)n.classList.toggle("drop",n===document.elementFromPoint(e.clientX,y)?.closest("[data-place]"))
+      items.forEach((v, j) => {
+        const r = el("div", "bx-flex"),
+          drag = btn("按住拖动", null, "list", "bd-drag");
+        r.dataset.place = j;
+        drag.onpointerdown = (e) => {
+          drag.setPointerCapture(e.pointerId);
+          r.classList.add("moving");
         };
-        drag.onlostpointercapture=()=>{for(const n of list.children)n.classList.remove("moving","drop")};
-        drag.onpointerup=e=>{let n=document.elementFromPoint(e.clientX,e.clientY)?.closest("[data-place]");if(n&&list.contains(n))move(j,+n.dataset.place)};
+        drag.onpointermove = (e) => {
+          if (!drag.hasPointerCapture(e.pointerId)) return;
+          const y = e.clientY,
+            rect = list.parentElement.getBoundingClientRect();
+          if (y < rect.top + 30 || y > rect.bottom - 30)
+            list.parentElement.scrollTop += y < rect.top + 30 ? -15 : 15;
+          for (const n of list.children)
+            n.classList.toggle(
+              "drop",
+              n ===
+                document
+                  .elementFromPoint(e.clientX, y)
+                  ?.closest("[data-place]"),
+            );
+        };
+        drag.onlostpointercapture = () => {
+          for (const n of list.children) n.classList.remove("moving", "drop");
+        };
+        drag.onpointerup = (e) => {
+          let n = document
+            .elementFromPoint(e.clientX, e.clientY)
+            ?.closest("[data-place]");
+          if (n && list.contains(n)) move(j, +n.dataset.place);
+        };
         drag.replaceChildren(document.createTextNode("⠿"));
-        r.append(drag,draw(v,j),btn("上移",()=>move(j,j-1),"back","bd-up"),btn("下移",()=>move(j,j+1),"back","bd-down"));list.append(r)
-      });return list
+        r.append(
+          drag,
+          draw(v, j),
+          btn("上移", () => move(j, j - 1), "back", "bd-up"),
+          btn("下移", () => move(j, j + 1), "back", "bd-down"),
+        );
+        list.append(r);
+      });
+      return list;
     }
-    const panels={preset:"ai-config-button",api:"sys-settings-button",format:"advanced-formatting-button",extensions:"extensions-settings-button",world:"WI-SP-button",char:"rightNavHolder",user:"user-settings-button"};
-    function nativePanel(key,after){
-      const holder=document.getElementById(panels[key]),toggle=holder?.querySelector(".drawer-toggle .drawer-icon,.drawer-toggle");
-      if(!toggle)return notice("当前版本找不到这个酒馆入口");
-      const chat=body.classList.contains("blue-chat"),oldTab=tab;
+    const panels = {
+      preset: "ai-config-button",
+      api: "sys-settings-button",
+      format: "advanced-formatting-button",
+      extensions: "extensions-settings-button",
+      world: "WI-SP-button",
+      char: "rightNavHolder",
+      user: "user-settings-button",
+    };
+    function nativePanel(key, after) {
+      const holder = document.getElementById(panels[key]),
+        toggle = holder?.querySelector(
+          ".drawer-toggle .drawer-icon,.drawer-toggle",
+        );
+      if (!toggle) return notice("当前版本找不到这个酒馆入口");
+      const chat = body.classList.contains("blue-chat"),
+        oldTab = tab,
+        oldFilter = filter,
+        oldQuery = query;
       enable(false);
-      const ret=btn("返回蓝信",()=>{
-        ret.remove();
-        if(holder.querySelector(".openDrawer"))toggle.click();
-        enable(true);tab=oldTab;show();if(chat)body.classList.add("blue-chat")
-      },"","blue bd-return");
-      ret.id="bd-return";body.append(ret);
-      if(!holder.querySelector(".openDrawer"))toggle.click();
-      after?.()
+      const ret = btn(
+        "返回蓝信",
+        () => {
+          ret.remove();
+          if (holder.querySelector(".openDrawer")) toggle.click();
+          enable(true);
+          tab = oldTab;
+          filter = oldFilter;
+          query = oldQuery;
+          show();
+          if (chat) body.classList.add("blue-chat");
+        },
+        "",
+        "blue bd-return",
+      );
+      ret.id = "bd-return";
+      body.append(ret);
+      if (!holder.querySelector(".openDrawer")) toggle.click();
+      after?.();
     }
-    function newFriend(){
-      sheet("新朋友",[
-        ["导入角色卡","image",()=>{const f=$("#character_import_file")||$("#character_import_button");if(f)f.click();else nativePanel("char")}],
-        ["创建角色","people",()=>nativePanel("char",()=>$("#rm_button_create")?.click())],
-        ["创建群聊","add",()=>nativePanel("char",()=>$("#rm_button_group_chats")?.click())]
-      ])
-    }
-    function groupHub(){
-      const {box,d}=modal("群通知");
-      box.append(line("创建群聊","add",()=>{d.close();nativePanel("char",()=>$("#rm_button_group_chats")?.click())}));
-      for(const i of entries().filter(i=>i.group))box.append(line(i.name,"people",()=>{d.close();profile(i)},(i.a.members?.length||0)+" 人"))
-    }
-    function groupEditor(){
-      const {box}=modal("管理分组"),items=data.groups;
-      function render(){
-        put();rows();
-        box.replaceChildren(btn("新建分组",()=>ask("分组名称","",name=>{items.push({name,id:crypto.randomUUID()});render()}),"","bx-ok"),
-        btn("从酒馆标签导入",()=>{
-          const c=ctx();
-          for(const tag of c.tags||[]){
-            let members=c.characters.filter(a=>a&&(c.tagMap?.[a.avatar]||[]).includes(tag.id));
-            if(!members.length)continue;
-            let g=items.find(x=>x.name===tag.name);
-            if(!g)items.push(g={name:tag.name,id:crypto.randomUUID()});
-            for(const a of members)data.members["c:"+a.avatar]??=g.id
-          }render()
-        }),el("small","","仅为未分组好友分配首个匹配标签。拖动排序，点名称编辑。"),
-        reorder(items,(g,j)=>btn(g.name,()=>sheet(g.name,[
-          ["改名","edit",()=>ask("分组名称",g.name,v=>{g.name=v;render()})],
-          ["解散分组","close",()=>{items.splice(j,1);for(const k in data.members)if(data.members[k]===g.id)delete data.members[k];render()}]
-        ])),put,render))
-      }render()
-    }
-    function contact(i){
-      sheet(i.name,[
-        [data.stars.includes(i.key)?"取消关心":"特别关心","feed",()=>flip("stars",i.key)],
-        ["移动分组","people",()=>{
-          const {box,d}=modal("移动到");
-          for(const g of [{id:"",name:"我的好友"},...data.groups])box.append(btn(g.name,()=>{d.close();if(g.id)data.members[i.key]=g.id;else delete data.members[i.key];put();rows()}))
-        }],["管理分组","tune",groupEditor],["发消息","list",()=>open(i)]
-      ])
-    }
-    function manageRow(row,i){
-      const actions=tab?()=>contact(i):()=>sheet(i.name,[
-        [pins.includes(i.key)?"取消置顶":"置顶","feed",()=>{pins=pins.includes(i.key)?pins.filter(k=>k!==i.key):pins.concat(i.key);save("pins",pins);rows()}],
-        [data.silent.includes(i.key)?"恢复提醒":"免打扰","moon",()=>flip("silent",i.key)],
-        ["从列表移除","close",()=>{flip("hidden",i.key);window.toastr?.info("聊天记录已保留，从联系人发消息后恢复")}]
+    function newFriend() {
+      sheet("新朋友", [
+        [
+          "导入角色卡",
+          "image",
+          () => {
+            const f =
+              $("#character_import_file") || $("#character_import_button");
+            if (f) f.click();
+            else nativePanel("char");
+          },
+        ],
+        [
+          "创建角色",
+          "people",
+          () => nativePanel("char", () => $("#rm_button_create")?.click()),
+        ],
+        [
+          "创建群聊",
+          "add",
+          () => nativePanel("char", () => $("#rm_button_group_chats")?.click()),
+        ],
       ]);
-      let x,y,t,held=false;
-      const cancel=()=>clearTimeout(t);
-      row.onpointerdown=e=>{cancel();held=false;x=e.clientX;y=e.clientY;t=setTimeout(()=>{held=true;actions()},560)};
-      row.onpointermove=e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>9)cancel()};
-      row.onpointerup=e=>{cancel();if(!held&&x-e.clientX>50&&Math.abs(y-e.clientY)<32){held=true;actions()}};
-      row.onpointercancel=row.onpointerleave=cancel;
-      row.oncontextmenu=e=>{e.preventDefault();cancel();if(!held)actions();held=true};
-      row.addEventListener("click",e=>{if(held){e.preventDefault();e.stopPropagation();held=false}},true)
     }
-    function bookmarks(){
-      const {box,d}=modal("楼层收藏"),key=conversation(),p=position();
-      function draw(){
-        box.replaceChildren(el("small","","仅显示当前聊天。删除或重排消息后，楼层编号可能变化。"));
-        if(current()&&ctx().chat.length)box.append(btn("收藏当前楼层 #"+p.id,()=>{
-          if(!data.marks.some(x=>x.key===key&&x.id===p.id))data.marks.unshift({key,id:p.id});put();draw()
-        },"","bx-ok"));
-        for(const x of data.marks.filter(x=>x.key===key)){
-          const r=el("div","bx-flex");r.append(btn("#"+x.id+"  "+String(ctx().chat[x.id]?.mes||"").slice(0,28),()=>{d.close();body.classList.add("blue-chat");jump(x.id)}),btn("取消收藏",()=>{data.marks.splice(data.marks.indexOf(x),1);put();draw()},"close"));box.append(r)
-        }
-      }draw()
+    function groupHub() {
+      const { box, d } = modal("群通知");
+      box.append(
+        line("创建群聊", "add", () => {
+          d.close();
+          nativePanel("char", () => $("#rm_button_group_chats")?.click());
+        }),
+      );
+      for (const i of entries().filter((i) => i.group))
+        box.append(
+          line(
+            i.name,
+            "people",
+            () => {
+              d.close();
+              profile(i);
+            },
+            (i.a.members?.length || 0) + " 人",
+          ),
+        );
     }
-    const baseLinks=[
-      ["preset","预设选择","tune"],["api","API 连接","plug"],["format","高级格式","text"],["extensions","酒馆扩展","grid"],
-      ["world","世界书","book"],["marks","楼层收藏","feed",bookmarks],["history","聊天记录","clock",historyList],["user","酒馆设置","tune"]
-    ];
-    function links(){
-      let map=new Map(baseLinks.map(([id,name,key,fn],j)=>[id,{id,name,key,fixed:j<4,run:fn||(()=>nativePanel(id))}]));
-      for(const n of document.querySelectorAll("#extensionsMenu .list-group-item,#extensions_settings .inline-drawer-toggle,#extensions_settings2 .inline-drawer-toggle")){
-        if(n.closest("#blue-settings-entry,#blue-wand"))continue;
-        const wand=!!n.closest("#extensionsMenu"),name=(n.querySelector("b,strong")||n).textContent.trim().replace(/\s+/g," ").slice(0,38);
-        if(!name)continue;
-        const id=(wand?"wand:":"ext:")+(n.id||n.closest("[id]")?.id+"-"+name);
-        map.set(id,{id,name,key:wand?"feed":"grid",run:()=>{
-          if(wand)n.click();else nativePanel("extensions",()=>{
-            if(!n.parentElement.querySelector(".inline-drawer-content")?.getClientRects().length)n.click();
-            setTimeout(()=>n.scrollIntoView({block:"center"}),350)
-          })
-        }})
-      }return map
-    }
-    const shortcuts=data.links??=baseLinks.slice(0,6).map(([id])=>({id}));
-    function editLinks(refreshPage){
-      const {box,d}=modal("编辑快捷功能");
-      d.addEventListener("close",refreshPage);
-      function render(){
-        put();let all=links();
-        box.replaceChildren(el("small","","按住左侧拖动排序，点名称编辑。前四项基础功能始终保留。"),
-          reorder(shortcuts,(s,j)=>btn(s.name||all.get(s.id)?.name||"暂不可用",()=>{
-            let info=all.get(s.id);
-            const sub=modal("编辑快捷功能"),input=el("input"),grid=el("div","bd-icons");
-            input.value=s.name||info?.name||"";input.maxLength=20;
-            let key=s.key||info?.key;
-            for(const k of Object.keys(shapes)){
-              const b=btn("图标 "+k,()=>{key=k;for(const a of grid.children)a.classList.toggle("bx-ok",a===b)},k,k===key?"bx-ok":"");grid.append(b)
+    function groupEditor() {
+      const { box } = modal("管理分组"),
+        items = data.groups;
+      function render() {
+        put();
+        rows();
+        box.replaceChildren(
+          btn(
+            "新建分组",
+            () =>
+              ask("分组名称", "", (name) => {
+                items.push({ name, id: uid() });
+                render();
+              }),
+            "",
+            "bx-ok",
+          ),
+          btn("从酒馆标签导入", () => {
+            const c = ctx();
+            for (const tag of c.tags || []) {
+              let members = c.characters.filter(
+                (a) => a && (c.tagMap?.[a.avatar] || []).includes(tag.id),
+              );
+              if (!members.length) continue;
+              let g = items.find((x) => x.name === tag.name);
+              if (!g) items.push((g = { name: tag.name, id: uid() }));
+              for (const a of members) data.members["c:" + a.avatar] ??= g.id;
             }
-            sub.box.append(input,grid,btn("完成",()=>{s.name=input.value.trim();s.key=key;sub.d.close();render()},"","bx-ok"));
-            if(!info?.fixed)sub.box.append(btn("移除快捷方式",()=>{shortcuts.splice(j,1);sub.d.close();render()}))
-          }),put,render),el("strong","","添加功能"));
-        for(const info of all.values())if(!shortcuts.some(s=>s.id===info.id))box.append(line(info.name,info.key,()=>{shortcuts.push({id:info.id});render()},info.id.startsWith("wand:")?"魔杖":""))
-      }render()
-    }
-    function cardKey(){return "p:"+(personas?.user_avatar||ctx().name1)}
-    function statusText(){return data.cards[cardKey()]?.status||"在线"}
-    function connected(){return ![undefined,null,"","no_connection"].includes(ctx().onlineStatus??$("#online_status_text")?.textContent?.trim()?.replace(/^(未连接|No connection)$/i,""))}
-    function personal(){
-      const {box,d,top}=modal("个人主页","bd-me");
-      top.prepend(btn("编辑功能",()=>editLinks(draw),"edit"));
-      const foot=el("footer");
-      function draw(){
-        const card=data.cards[cardKey()]??={},hero=el("div","bd-cover"),profile=el("section","bd-id"),list=el("div","bd-menu");
-        hero.append(btn("更换封面",()=>appearance("global"),"image"));
-        const face=btn("切换身份",pickPersona,"","bd-face");face.replaceChildren(personaImage(personas?.user_avatar,ctx().name1));
-        const text=el("div","bd-name");
-        text.append(el("strong","",ctx().name1),el("small","",(connected()?"● 已连接":"○ 未连接")+" · "+statusText()));
-        const edit=()=>{const sub=modal("编辑个人资料");
-          const fields=[["status","状态"],["sign","个性签名"],["tags","标签，用空格分隔"]].map(([key,label])=>{
-            const input=el("input");input.value=card[key]||"";input.placeholder=label;input.maxLength=50;sub.box.append(input);return [key,input]
-          });
-          sub.box.append(btn("保存",()=>{for(const [k,n] of fields)card[k]=n.value.trim();put();sub.d.close();draw();updateMe(true)},"","bx-ok"))
-        };
-        const h=el("div","bx-flex");h.append(face,text,btn("切换身份",pickPersona));
-        const level=Math.floor(data.floors/100),progress=el("progress");progress.max=100;progress.value=data.floors%100;
-        const badges=["♛","☀","☾","★"].map((s,j)=>s.repeat(Math.min(5,Math.floor(level/4**(3-j))%(j?4:100)))).join(" ");
-        const bio=btn(card.sign||"写一句个性签名",edit,"","bd-bio");
-        for(const tag of (card.tags||"").split(/\s+/).filter(Boolean))bio.append(el("small","","# "+tag));
-        profile.append(h,bio,el("div","bd-stars","Lv."+level+"  "+badges),progress,el("small","","相伴第 "+days()+" 天 · 已记录 "+data.floors+" 楼 · 每 100 楼升级"));
-        const all=links(),hint={preset:$("#settings_preset_openai option:checked")?.textContent,api:$("#main_api option:checked")?.textContent,format:$("#context_presets option:checked")?.textContent};
-        for(const s of shortcuts){
-          const i=all.get(s.id);if(!i)continue;
-          list.append(line(s.name||i.name,s.key||i.key,()=>{d.close();i.run()},hint[s.id]||""))
-        }
-        box.replaceChildren(hero,profile,list);
-        foot.replaceChildren(action(data.dark?"日间":"夜间","moon",()=>{data.dark=!data.dark;put();night();draw()}),action("装扮","palette",()=>appearance("global")),action("设置","tune",controls),action("退出","exit",()=>{d.close();enable(false)}))
+            render();
+          }),
+          el(
+            "small",
+            "",
+            "仅为未分组好友分配首个匹配标签。拖动排序，点名称编辑。",
+          ),
+          reorder(
+            items,
+            (g, j) =>
+              btn(g.name, () =>
+                sheet(g.name, [
+                  [
+                    "改名",
+                    "edit",
+                    () =>
+                      ask("分组名称", g.name, (v) => {
+                        g.name = v;
+                        render();
+                      }),
+                  ],
+                  [
+                    "解散分组",
+                    "close",
+                    () => {
+                      items.splice(j, 1);
+                      for (const k in data.members)
+                        if (data.members[k] === g.id) delete data.members[k];
+                      render();
+                    },
+                  ],
+                ]),
+              ),
+            put,
+            render,
+          ),
+        );
       }
-      d.append(foot);d.redraw=draw;draw()
+      render();
     }
-    function night(){body.classList.toggle("bd-dark",!!data.dark&&body.classList.contains("blue-on"))}
+    function contact(i) {
+      sheet(i.name, [
+        [
+          data.stars.includes(i.key) ? "取消关心" : "特别关心",
+          "feed",
+          () => flip("stars", i.key),
+        ],
+        [
+          "移动分组",
+          "people",
+          () => {
+            const { box, d } = modal("移动到");
+            for (const g of [{ id: "", name: "我的好友" }, ...data.groups])
+              box.append(
+                btn(g.name, () => {
+                  d.close();
+                  if (g.id) data.members[i.key] = g.id;
+                  else delete data.members[i.key];
+                  put();
+                  rows();
+                }),
+              );
+          },
+        ],
+        ["管理分组", "tune", groupEditor],
+        ["发消息", "list", () => open(i)],
+      ]);
+    }
+    function manageRow(row, i) {
+      const actions = tab
+        ? () => contact(i)
+        : () =>
+            sheet(i.name, [
+              [
+                pins.includes(i.key) ? "取消置顶" : "置顶",
+                "feed",
+                () => {
+                  pins = pins.includes(i.key)
+                    ? pins.filter((k) => k !== i.key)
+                    : pins.concat(i.key);
+                  save("pins", pins);
+                  rows();
+                },
+              ],
+              [
+                data.silent.includes(i.key) ? "恢复提醒" : "免打扰",
+                "moon",
+                () => flip("silent", i.key),
+              ],
+              [
+                "从列表移除",
+                "close",
+                () => {
+                  flip("hidden", i.key);
+                  window.toastr?.info("聊天记录已保留，从联系人发消息后恢复");
+                },
+              ],
+            ]);
+      let x,
+        y,
+        t,
+        held = false;
+      const cancel = () => clearTimeout(t);
+      row.onpointerdown = (e) => {
+        cancel();
+        held = false;
+        x = e.clientX;
+        y = e.clientY;
+        t = setTimeout(() => {
+          held = true;
+          actions();
+        }, 560);
+      };
+      row.onpointermove = (e) => {
+        if (Math.hypot(e.clientX - x, e.clientY - y) > 9) cancel();
+      };
+      row.onpointerup = (e) => {
+        cancel();
+        if (!held && x - e.clientX > 50 && Math.abs(y - e.clientY) < 32) {
+          held = true;
+          actions();
+        }
+      };
+      row.onpointercancel = row.onpointerleave = cancel;
+      row.oncontextmenu = (e) => {
+        e.preventDefault();
+        cancel();
+        if (!held) actions();
+        held = true;
+      };
+      row.addEventListener(
+        "click",
+        (e) => {
+          if (held) {
+            e.preventDefault();
+            e.stopPropagation();
+            held = false;
+          }
+        },
+        true,
+      );
+    }
+    function bookmarks() {
+      const { box, d } = modal("楼层收藏"),
+        key = conversation(),
+        p = position();
+      function draw() {
+        box.replaceChildren(
+          el(
+            "small",
+            "",
+            "仅显示当前聊天。删除或重排消息后，楼层编号可能变化。",
+          ),
+        );
+        if (
+          current() &&
+          ctx().chat.length &&
+          (wide.matches || body.classList.contains("blue-chat"))
+        )
+          box.append(
+            btn(
+              "收藏当前楼层 #" + p.id,
+              () => {
+                if (!data.marks.some((x) => x.key === key && x.id === p.id))
+                  data.marks.unshift({ key, id: p.id });
+                put();
+                draw();
+              },
+              "",
+              "bx-ok",
+            ),
+          );
+        for (const x of data.marks.filter((x) => x.key === key)) {
+          const r = el("div", "bx-flex");
+          r.append(
+            btn(
+              "#" +
+                x.id +
+                "  " +
+                String(ctx().chat[x.id]?.mes || "").slice(0, 28),
+              () => {
+                if (conversation() !== key) return;
+                d.close();
+                body.classList.add("blue-chat");
+                jump(x.id);
+              },
+            ),
+            btn(
+              "取消收藏",
+              () => {
+                data.marks.splice(data.marks.indexOf(x), 1);
+                put();
+                draw();
+              },
+              "close",
+            ),
+          );
+          box.append(r);
+        }
+      }
+      draw();
+    }
+    const baseLinks = [
+      ["preset", "预设选择", "tune"],
+      ["api", "API 连接", "plug"],
+      ["format", "高级格式", "text"],
+      ["extensions", "酒馆扩展", "grid"],
+      ["world", "世界书", "book"],
+      ["marks", "楼层收藏", "feed", bookmarks],
+      ["history", "聊天记录", "clock", historyList],
+      ["user", "酒馆设置", "tune"],
+    ];
+    function links() {
+      let map = new Map(
+        baseLinks.map(([id, name, key, fn], j) => [
+          id,
+          { id, name, key, fixed: j < 4, run: fn || (() => nativePanel(id)) },
+        ]),
+      );
+      for (const n of document.querySelectorAll(
+        "#extensionsMenu .list-group-item,#extensions_settings .inline-drawer-toggle,#extensions_settings2 .inline-drawer-toggle",
+      )) {
+        if (n.closest("#blue-settings-entry,#blue-wand")) continue;
+        const wand = !!n.closest("#extensionsMenu"),
+          name = (n.querySelector("b,strong") || n).textContent
+            .trim()
+            .replace(/\s+/g, " ")
+            .slice(0, 38);
+        if (
+          !name ||
+          n.closest(".inline-drawer-content") ||
+          n.closest("[hidden]")
+        )
+          continue;
+        const id =
+          (wand ? "wand:" : "ext:") +
+          (n.id ||
+            n.closest("[id]")?.id + "-" + name.replace(/New!/gi, "").trim());
+        map.set(id, {
+          id,
+          name,
+          key: wand ? "feed" : "grid",
+          run: () => {
+            if (wand) n.click();
+            else
+              nativePanel("extensions", () => {
+                if (
+                  !n.parentElement
+                    .querySelector(".inline-drawer-content")
+                    ?.getClientRects().length
+                )
+                  n.click();
+                setTimeout(() => n.scrollIntoView({ block: "center" }), 350);
+              });
+          },
+        });
+      }
+      return map;
+    }
+    const shortcuts = (data.links ??= baseLinks
+      .slice(0, 6)
+      .map(([id]) => ({ id })));
+    function editLinks(refreshPage) {
+      const { box, d } = modal("编辑快捷功能");
+      d.addEventListener("close", refreshPage);
+      function render() {
+        put();
+        let all = links();
+        box.replaceChildren(
+          el(
+            "small",
+            "",
+            "按住左侧拖动排序，点名称编辑。前四项基础功能始终保留。",
+          ),
+          reorder(
+            shortcuts,
+            (s, j) =>
+              btn(s.name || all.get(s.id)?.name || "暂不可用", () => {
+                let info = all.get(s.id);
+                const sub = modal("编辑快捷功能"),
+                  input = el("input"),
+                  grid = el("div", "bd-icons");
+                input.value = s.name || info?.name || "";
+                input.maxLength = 20;
+                let key = s.key || info?.key;
+                for (const k of Object.keys(shapes)) {
+                  const b = btn(
+                    "图标 " + k,
+                    () => {
+                      key = k;
+                      for (const a of grid.children)
+                        a.classList.toggle("bx-ok", a === b);
+                    },
+                    k,
+                    k === key ? "bx-ok" : "",
+                  );
+                  grid.append(b);
+                }
+                sub.box.append(
+                  input,
+                  grid,
+                  btn(
+                    "完成",
+                    () => {
+                      s.name = input.value.trim();
+                      s.key = key;
+                      sub.d.close();
+                      render();
+                    },
+                    "",
+                    "bx-ok",
+                  ),
+                );
+                if (!info?.fixed)
+                  sub.box.append(
+                    btn("移除快捷方式", () => {
+                      shortcuts.splice(j, 1);
+                      sub.d.close();
+                      render();
+                    }),
+                  );
+              }),
+            put,
+            render,
+          ),
+          el("strong", "", "添加功能"),
+        );
+        for (const info of all.values())
+          if (!shortcuts.some((s) => s.id === info.id))
+            box.append(
+              line(
+                info.name,
+                info.key,
+                () => {
+                  shortcuts.push({ id: info.id });
+                  render();
+                },
+                info.id.startsWith("wand:") ? "魔杖" : "",
+              ),
+            );
+      }
+      render();
+    }
+    function cardKey() {
+      return "p:" + (personas?.user_avatar || ctx().name1);
+    }
+    function statusText() {
+      return data.cards[cardKey()]?.status || "在线";
+    }
+    function connected() {
+      return ![undefined, null, "", "no_connection"].includes(
+        ctx().onlineStatus ??
+          $("#online_status_text")
+            ?.textContent?.trim()
+            ?.replace(/^(未连接|No connection)$/i, ""),
+      );
+    }
+    function personal() {
+      const { box, d, top } = modal("个人主页", "bd-me");
+      top.prepend(btn("编辑功能", () => editLinks(draw), "edit"));
+      const foot = el("footer");
+      function draw() {
+        const card = (data.cards[cardKey()] ??= {}),
+          hero = el("div", "bd-cover"),
+          profile = el("section", "bd-id"),
+          list = el("div", "bd-menu");
+        hero.append(btn("更换封面", () => appearance("global"), "image"));
+        const face = btn("切换身份", pickPersona, "", "bd-face");
+        face.replaceChildren(personaImage(personas?.user_avatar, ctx().name1));
+        const text = el("div", "bd-name");
+        text.append(
+          el("strong", "", ctx().name1),
+          el(
+            "small",
+            "",
+            (connected() ? "● 已连接" : "○ 未连接") + " · " + statusText(),
+          ),
+        );
+        const edit = () => {
+          const sub = modal("编辑个人资料");
+          const fields = [
+            ["status", "状态"],
+            ["sign", "个性签名"],
+            ["tags", "标签，用空格分隔"],
+          ].map(([key, label]) => {
+            const input = el("input");
+            input.value = card[key] || "";
+            input.placeholder = label;
+            input.maxLength = 50;
+            sub.box.append(input);
+            return [key, input];
+          });
+          sub.box.append(
+            btn(
+              "保存",
+              () => {
+                for (const [k, n] of fields) card[k] = n.value.trim();
+                put();
+                sub.d.close();
+                draw();
+                updateMe(true);
+              },
+              "",
+              "bx-ok",
+            ),
+          );
+        };
+        const h = el("div", "bx-flex");
+        h.append(face, text, btn("切换身份", pickPersona));
+        const level = Math.floor(data.floors / 100),
+          progress = el("progress");
+        progress.max = 100;
+        progress.value = data.floors % 100;
+        const badges = ["♛", "☀", "☾", "★"]
+          .map((s, j) =>
+            s.repeat(
+              Math.min(5, Math.floor(level / 4 ** (3 - j)) % (j ? 4 : 100)),
+            ),
+          )
+          .join(" ");
+        const bio = btn(card.sign || "写一句个性签名", edit, "", "bd-bio");
+        for (const tag of (card.tags || "").split(/\s+/).filter(Boolean))
+          bio.append(el("small", "", "# " + tag));
+        profile.append(
+          h,
+          bio,
+          el("div", "bd-stars", "Lv." + level + "  " + badges),
+          progress,
+          el(
+            "small",
+            "",
+            "相伴第 " +
+              days() +
+              " 天 · 已记录 " +
+              data.floors +
+              " 楼 · 每 100 楼升级",
+          ),
+        );
+        const all = links(),
+          hint = {
+            preset: $("#settings_preset_openai option:checked")?.textContent,
+            api:
+              $("#chat_completion_source option:checked")?.textContent ||
+              $("#main_api option:checked")?.textContent,
+            format: $("#context_presets option:checked")?.textContent,
+          };
+        for (const s of shortcuts) {
+          const i = all.get(s.id);
+          if (!i) continue;
+          list.append(
+            line(
+              s.name || i.name,
+              s.key || i.key,
+              () => {
+                d.close();
+                i.run();
+              },
+              hint[s.id] || "",
+            ),
+          );
+        }
+        box.replaceChildren(hero, profile, list);
+        foot.replaceChildren(
+          action(data.dark ? "日间" : "夜间", "moon", () => {
+            data.dark = !data.dark;
+            put();
+            night();
+            draw();
+          }),
+          action("装扮", "palette", () => appearance("global")),
+          action("设置", "tune", controls),
+          action("退出", "exit", () => {
+            d.close();
+            enable(false);
+          }),
+        );
+      }
+      d.append(foot);
+      d.redraw = draw;
+      draw();
+    }
+    function night() {
+      body.classList.toggle(
+        "bd-dark",
+        !!data.dark && body.classList.contains("blue-on"),
+      );
+    }
 
     function head(title, back) {
       let h = el("div", "b-head");
-      if(back)h.append(btn("返回",show,"back"),el("strong","",title));
-      else{
-        const t=el("strong","bd-title"+(connected()?" online":""));t.append(el("span","",ctx().name1||title),el("small","",statusText()));
-        h.append(meButton(),tab?el("strong","",title):t,btn("添加",newFriend,"add"))
+      if (back) h.append(btn("返回", show, "back"), el("strong", "", title));
+      else {
+        const t = el("strong", "bd-title" + (connected() ? " online" : ""));
+        t.append(
+          el("span", "", ctx().name1 || title),
+          el("small", "", statusText()),
+        );
+        h.append(
+          meButton(),
+          tab ? el("strong", "", title) : t,
+          btn("添加", newFriend, "add"),
+        );
       }
       return h;
     }
     function show() {
-      home.dataset.tab=tab;
+      home.dataset.tab = tab;
       view = null;
       const box = el("div", "b-scroll"),
         nav = el("nav");
@@ -1054,13 +1928,17 @@
       box.append(search);
       if (tab === 1) {
         let f = el("div", "b-filters");
-        box.append(line("新朋友","people",newFriend),line("群通知","list",groupHub));
-        ["分组", "好友", "群聊","特别关心","世界书"].forEach((x, j) =>
+        box.append(
+          line("新朋友", "people", newFriend),
+          line("群通知", "list", groupHub),
+        );
+        ["分组", "好友", "群聊", "特别关心", "世界书"].forEach((x, j) =>
           f.append(
             btn(
               x,
               () => {
-                if(j===4)return nativePanel("world");filter = j;
+                if (j === 4) return nativePanel("world");
+                filter = j;
                 show();
               },
               "",
@@ -1082,7 +1960,15 @@
       if (!view) return;
       let items = entries().filter(
         (i) =>
-          (tab===0?!data.hidden.includes(i.key)&&(recent[i.key]||millis(i.a.date_last_chat)||i.a.chat_size>0||i.key===current()&&ctx().chat?.length):filter===3?data.stars.includes(i.key):Boolean(i.group)===(filter===2)) &&
+          (tab === 0
+            ? !data.hidden.includes(i.key) &&
+              (recent[i.key] ||
+                millis(i.a.date_last_chat) ||
+                i.a.chat_size > 0 ||
+                (i.key === current() && ctx().chat?.length))
+            : filter === 3
+              ? data.stars.includes(i.key)
+              : Boolean(i.group) === (filter === 2)) &&
           i.name.toLowerCase().includes(query.trim().toLowerCase()),
       );
       const stamp = (i) =>
@@ -1096,22 +1982,44 @@
           a.name.localeCompare(b.name, "zh"),
       );
       view.replaceChildren();
-      if(tab===1&&!filter){
-        view.append(line("管理分组","tune",groupEditor));
-        const all=new Map();
-        for(const i of items){const k=data.members[i.key]||"";if(!all.has(k))all.set(k,[]);all.get(k).push(i)}
-        for(const g of [...data.groups,{id:"",name:"我的好友"}]){
-          const members=all.get(g.id)||[];if(query&&!members.length)continue;
-          const expanded=query||!data.fold.includes(g.id),b=line(g.name,"right",()=>flip("fold",g.id),members.filter(stamp).length+" / "+members.length);
-          b.classList.add("bd-group");b.setAttribute("aria-expanded",!!expanded);view.append(b);
-          if(expanded)batch(members)
-        }return
+      if (tab === 1 && !filter) {
+        view.append(line("管理分组", "tune", groupEditor));
+        const all = new Map();
+        for (const i of items) {
+          const k = data.members[i.key] || "";
+          if (!all.has(k)) all.set(k, []);
+          all.get(k).push(i);
+        }
+        for (const g of [...data.groups, { id: "", name: "我的好友" }]) {
+          const members = all.get(g.id) || [];
+          if (query && !members.length) continue;
+          const expanded = query || !data.fold.includes(g.id),
+            b = line(
+              g.name,
+              "right",
+              () => flip("fold", g.id),
+              members.filter(stamp).length + " / " + members.length,
+            );
+          b.classList.add("bd-group");
+          b.setAttribute("aria-expanded", !!expanded);
+          view.append(b);
+          if (expanded) batch(members);
+        }
+        return;
       }
       if (!items.length)
         view.append(
-          el("p", "b-empty", query ? "没有找到匹配的会话" : tab?"这里还没有联系人":"从联系人里开始聊天吧"),
+          el(
+            "p",
+            "b-empty",
+            query
+              ? "没有找到匹配的会话"
+              : tab
+                ? "这里还没有联系人"
+                : "从联系人里开始聊天吧",
+          ),
         );
-      function batch(items,j=0,anchor=null) {
+      function batch(items, j = 0, anchor = null) {
         const end = Math.min(j + 60, items.length);
         for (; j < end; j++) {
           let i = items[j],
@@ -1123,6 +2031,7 @@
             ),
             a = btn("查看" + i.name + "资料", () => profile(i), "", "b-photo");
           a.replaceChildren(avatar(i));
+          frameFor(a, i.key);
           let b = btn(i.name, () => (tab ? profile(i) : open(i)), "", "b-info"),
             top = el("div");
           top.append(
@@ -1143,21 +2052,22 @@
             el("span", "", (!tab && previews.get(i.key)) || desc),
           );
           row.append(a, b);
-          if(data.silent.includes(i.key))top.lastChild.prepend("☾ ");
-          else if(data.unread.includes(i.key))row.classList.add("bd-new");
-          if(!tab||!i.group)manageRow(row,i);
-          view.insertBefore(row,anchor);
+          if (data.silent.includes(i.key)) top.lastChild.prepend("☾ ");
+          else if (data.unread.includes(i.key)) row.classList.add("bd-new");
+          if (!tab || !i.group) manageRow(row, i);
+          view.insertBefore(row, anchor);
         }
         if (j < items.length) {
           let more = btn(
             "显示更多",
             () => {
-              batch(items,j,more);more.remove();
+              batch(items, j, more);
+              more.remove();
             },
             "",
             "b-action",
           );
-          view.insertBefore(more,anchor);
+          view.insertBefore(more, anchor);
         }
       }
       batch(items);
@@ -1180,7 +2090,8 @@
         }
         if (current() !== i.key) throw Error();
 
-        data.unread=data.unread.filter(k=>k!==i.key);put();
+        data.unread = data.unread.filter((k) => k !== i.key);
+        put();
         body.classList.add("blue-chat");
         tray.hidden = true;
         tab = 0;
@@ -1224,7 +2135,21 @@
           "b-action alt",
         ),
       );
-      home.firstChild.append(btn("管理",()=>i.group?open(i).then(()=>{if(current()===i.key)nativePanel("char",()=>$("#rm_button_selected_ch")?.click())}):contact(i),"more"));
+      home.firstChild.append(
+        btn(
+          "管理",
+          () =>
+            i.group
+              ? open(i).then(() => {
+                  if (current() === i.key)
+                    nativePanel("char", () =>
+                      $("#rm_button_selected_ch")?.click(),
+                    );
+                })
+              : contact(i),
+          "more",
+        ),
+      );
       box.append(intro, actions, desc);
       if (i.group) {
         desc.textContent =
@@ -1307,91 +2232,217 @@
       tray.replaceChildren(btn("关闭", () => (tray.hidden = true), "close"));
       return true;
     }
-    const nextPaint=()=>new Promise(r=>requestAnimationFrame(r));
-    const conversation=()=>JSON.stringify([current(),ctx().chatId??ctx().getCurrentChatId?.()??""]);
-    const notice=t=>window.toastr?.info?window.toastr.info(t):window.alert(t);
-    function modal(title,kind=""){
-      const d=el("dialog","blue bx "+kind),top=el("header"),box=el("section","bx-body");
-      top.append(el("strong","",title),btn("关闭",()=>d.close(),"close"));
-      d.append(top,box);d.setAttribute("aria-label",title);
-      d.addEventListener("close",()=>d.remove());
-      d.onclick=e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)d.close()}};
-      body.append(d);d.showModal();return {d,box,top}
+    const nextPaint = () => new Promise((r) => requestAnimationFrame(r));
+    const conversation = child;
+    const notice = (t) =>
+      window.toastr?.info ? window.toastr.info(t) : window.alert(t);
+    function modal(title, kind = "") {
+      const d = el("dialog", "blue bx " + kind),
+        top = el("header"),
+        box = el("section", "bx-body");
+      top.append(
+        el("strong", "", title),
+        btn("关闭", () => d.close(), "close"),
+      );
+      d.append(top, box);
+      d.setAttribute("aria-label", title);
+      d.addEventListener("close", () => d.remove());
+      d.onclick = (e) => {
+        if (e.target === d) {
+          const r = d.getBoundingClientRect();
+          if (
+            e.clientY < r.top ||
+            e.clientY > r.bottom ||
+            e.clientX < r.left ||
+            e.clientX > r.right
+          )
+            d.close();
+        }
+      };
+      body.append(d);
+      d.showModal();
+      return { d, box, top };
     }
-    function action(name,key,cb){
-      const b=btn(name,cb,key,"bx-action");b.append(el("span","",name));return b
+    function action(name, key, cb) {
+      const b = btn(name, cb, key, "bx-action");
+      b.append(el("span", "", name));
+      return b;
     }
-    function sheet(title,items){
-      const {d,box}=modal(title,"bx-sheet");
-      box.append(...items.map(([name,key,fn])=>action(name,key,()=>{d.close();fn()})));
-      return d
+    function sheet(title, items) {
+      const { d, box } = modal(title, "bx-sheet");
+      box.append(
+        ...items.map(([name, key, fn]) =>
+          action(name, key, () => {
+            d.close();
+            fn();
+          }),
+        ),
+      );
+      return d;
     }
-    let origin=null,jumping=false;
-    const floorRow=id=>chatRoot.querySelector('.mes[mesid="'+id+'"]');
-    function position(){
-      const top=chatRoot.getBoundingClientRect().top;
-      const first=[...chatRoot.querySelectorAll(".mes[mesid]")].find(n=>n.getBoundingClientRect().bottom>top+1);
-      return {key:conversation(),id:first?Number(first.getAttribute("mesid")):Math.max(0,ctx().chat.length-1),offset:first?first.getBoundingClientRect().top-top:0}
+    let origin = null,
+      jumping = false;
+    const floorRow = (id) => chatRoot.querySelector('.mes[mesid="' + id + '"]');
+    function position() {
+      const top = chatRoot.getBoundingClientRect().top;
+      const first = [...chatRoot.querySelectorAll(".mes[mesid]")].find(
+        (n) => n.getBoundingClientRect().bottom > top + 1,
+      );
+      return {
+        key: conversation(),
+        id: first
+          ? Number(first.getAttribute("mesid"))
+          : Math.max(0, ctx().chat.length - 1),
+        offset: first ? first.getBoundingClientRect().top - top : 0,
+      };
     }
-    async function jump(id,restore=false){
-      if(jumping)return;
-      const before=position(),dest=restore?origin:{key:before.key,id,offset:8};
-      if(!dest||dest.key!==before.key||!Number.isInteger(dest.id)||dest.id<0||dest.id>=ctx().chat.length)return notice("楼层不在当前聊天范围内");
-      jumping=true;
-      try{
-        if(!floorRow(dest.id)){
-          const host=await import("/script.js");
-          if(conversation()!==dest.key)return;
-          if(host.isBoundedChatSurfaceView?.())await host.jumpBoundedChatSurfaceToMessage(dest.id);
+    async function jump(id, restore = false) {
+      if (jumping) return;
+      const before = position(),
+        dest = restore ? origin : { key: before.key, id, offset: 8 };
+      if (
+        !dest ||
+        dest.key !== before.key ||
+        !Number.isInteger(dest.id) ||
+        dest.id < 0 ||
+        dest.id >= ctx().chat.length
+      )
+        return notice("楼层不在当前聊天范围内");
+      jumping = true;
+      try {
+        if (!floorRow(dest.id)) {
+          const host = await import("/script.js");
+          if (conversation() !== dest.key) return;
+          if (host.isBoundedChatSurfaceView?.())
+            await host.jumpBoundedChatSurfaceToMessage(dest.id);
           else {
-            let start=Number(chatRoot.querySelector(".mes[mesid]")?.getAttribute("mesid")??ctx().chat.length);
-            while(start>dest.id && conversation()===dest.key){
-              await host.showMoreMessages(Math.min(start-dest.id,100));
+            let start = Number(
+              chatRoot.querySelector(".mes[mesid]")?.getAttribute("mesid") ??
+                ctx().chat.length,
+            );
+            while (start > dest.id && conversation() === dest.key) {
+              await host.showMoreMessages(Math.min(start - dest.id, 100));
               await nextPaint();
-              const first=Number(chatRoot.querySelector(".mes[mesid]")?.getAttribute("mesid")??start);
-              if(first>=start)break;
-              start=first;
+              const first = Number(
+                chatRoot.querySelector(".mes[mesid]")?.getAttribute("mesid") ??
+                  start,
+              );
+              if (first >= start) break;
+              start = first;
             }
           }
         }
-        for(let n=0;n<45&&!floorRow(dest.id);n++)await nextPaint();
-        await nextPaint();await nextPaint();
-        if(conversation()!==dest.key)return;
-        const target=floorRow(dest.id);if(!target)throw Error();
-        chatRoot.scrollBy({top:target.getBoundingClientRect().top-chatRoot.getBoundingClientRect().top-dest.offset,behavior:"instant"});
-        const mark=target.querySelector(".mes_text")||target;
-        mark.animate?.([{outline:"3px solid var(--b-theme)"},{outline:"3px solid transparent"}],{duration:1550});
-        origin=restore?null:before;
-        refresh()
-      }catch{notice("该楼层还没载入，请稍后重试")}finally{jumping=false}
-    }
-    function floorPicker(){
-      const count=ctx().chat.length;
-      if(!count)return notice("当前聊天还没有楼层");
-      const {box,d}=modal("楼层跳转"),input=el("input"),msg=el("small","","沿用酒馆楼层编号，首楼为 0。");
-      input.type="number";input.inputMode="numeric";input.min="0";input.max=String(count-1);input.placeholder="输入楼层号";input.setAttribute("aria-label","楼层号");
-      function go(id){
-        if(!Number.isInteger(id)||id<0||id>=count){msg.textContent="请输入 0 至 "+(count-1)+" 之间的整数";return}
-        d.close();jump(id)
+        for (let n = 0; n < 45 && !floorRow(dest.id); n++) await nextPaint();
+        await nextPaint();
+        await nextPaint();
+        if (conversation() !== dest.key) return;
+        const target = floorRow(dest.id);
+        if (!target) throw Error();
+        chatRoot.scrollBy({
+          top:
+            target.getBoundingClientRect().top -
+            chatRoot.getBoundingClientRect().top -
+            dest.offset,
+          behavior: "instant",
+        });
+        const mark = target.querySelector(".mes_text") || target;
+        mark.animate?.(
+          [
+            { outline: "3px solid var(--b-theme)" },
+            { outline: "3px solid transparent" },
+          ],
+          { duration: 1550 },
+        );
+        origin = restore ? null : before;
+        refresh();
+      } catch {
+        notice("该楼层还没载入，请稍后重试");
+      } finally {
+        jumping = false;
       }
-      input.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go(input.valueAsNumber)}};
-      const group=el("div","bx-flex");group.append(btn("首楼",()=>go(0)),btn("末楼",()=>go(count-1)),btn("跳转",()=>go(input.valueAsNumber),"","bx-ok"));
-      box.append(el("div","","当前 #"+position().id+"  /  末楼 #"+(count-1)),input,msg,group);
-      if(origin?.key===conversation())box.append(btn("返回跳转前",()=>{d.close();jump(0,true)}));input.focus()
     }
-    async function historyList(){
-      try{const host=await import("/script.js");if(host.setChatHistoryOpen)await host.setChatHistoryOpen(true);
-        else if($("#option_select_chat"))$("#option_select_chat").click();else await host.displayPastChats()
-      }catch{notice("当前无法打开聊天记录")}
+    function floorPicker() {
+      const count = ctx().chat.length;
+      if (!count) return notice("当前聊天还没有楼层");
+      const originalChat = conversation();
+      const { box, d } = modal("楼层跳转"),
+        input = el("input"),
+        msg = el("small", "", "沿用酒馆楼层编号，首楼为 0。");
+      input.type = "number";
+      input.inputMode = "numeric";
+      input.min = "0";
+      input.max = String(count - 1);
+      input.placeholder = "输入楼层号";
+      input.setAttribute("aria-label", "楼层号");
+      function go(id) {
+        if (originalChat !== conversation()) {
+          d.close();
+          return notice("聊天已切换，请重新选择楼层");
+        }
+        if (!Number.isInteger(id) || id < 0 || id >= count) {
+          msg.textContent = "请输入 0 至 " + (count - 1) + " 之间的整数";
+          return;
+        }
+        d.close();
+        jump(id);
+      }
+      input.onkeydown = (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          go(input.valueAsNumber);
+        }
+      };
+      const group = el("div", "bx-flex");
+      group.append(
+        btn("首楼", () => go(0)),
+        btn("末楼", () => go(count - 1)),
+        btn("跳转", () => go(input.valueAsNumber), "", "bx-ok"),
+      );
+      box.append(
+        el("div", "", "当前 #" + position().id + "  /  末楼 #" + (count - 1)),
+        input,
+        msg,
+        group,
+      );
+      if (origin?.key === conversation())
+        box.append(
+          btn("返回跳转前", () => {
+            d.close();
+            jump(0, true);
+          }),
+        );
+      input.focus();
     }
-    function menu(i){
-      tray.hidden=true;
-      sheet("会话选项",[
-        ...(i?[["查看资料","people",()=>profile(i)]]:[]),
-        ["聊天装扮","palette",appearance],["聊天记录","clock",historyList],["楼层跳转","floor",floorPicker],
-        ["楼层收藏","feed",bookmarks],["蓝信设置","tune",controls],
-        ...(origin?.key===conversation()?[["返回原位","back",()=>jump(0,true)]]:[])
-      ])
+    async function historyList() {
+      try {
+        const host = await import("/script.js");
+        if (host.setChatHistoryOpen) await host.setChatHistoryOpen(true);
+        else if ($("#option_select_chat")) $("#option_select_chat").click();
+        else await host.displayPastChats();
+      } catch {
+        notice("当前无法打开聊天记录");
+      }
+    }
+    function menu(i) {
+      tray.hidden = true;
+      sheet("会话选项", [
+        ...(i ? [["查看资料", "people", () => profile(i)]] : []),
+        [
+          "聊天装扮",
+          "palette",
+          () =>
+            appearance(
+              current() ? (chatKey() ? child() : current()) : "global",
+            ),
+        ],
+        ["聊天记录", "clock", historyList],
+        ["楼层跳转", "floor", floorPicker],
+        ["楼层收藏", "feed", bookmarks],
+        ["蓝信设置", "tune", controls],
+        ...(origin?.key === conversation()
+          ? [["返回原位", "back", () => jump(0, true)]]
+          : []),
+      ]);
     }
     function stickers() {
       if (!panel("faces")) return;
@@ -1425,6 +2476,7 @@
     }
     function sync() {
       if (!body.classList.contains("blue-on")) return;
+      live();
       let c = ctx(),
         k = current(),
         m = c.chat?.at(-1);
@@ -1450,14 +2502,15 @@
     // One-shot choices live only in this document. Only default choices write storage.
     let defaultOn = read("on", true) !== false;
     function controls(target) {
-      const inline=target instanceof HTMLElement;
-      if (!inline&&$("#blue-controls")) return;
+      const inline = target instanceof HTMLElement;
+      if (!inline && $("#blue-controls")) return;
       tray.hidden = true;
-      const dlg = inline?target:el("dialog", "blue"),
+      const dlg = inline ? target : el("dialog", "blue"),
         heading = el("div", "bp-head"),
         grid = el("div", "bc-grid"),
         state = el("p", "bc-state");
-      if(!inline)dlg.id = "blue-controls";else dlg.replaceChildren();
+      if (!inline) dlg.id = "blue-controls";
+      else dlg.replaceChildren();
       dlg.setAttribute("aria-label", "蓝信设置");
       heading.append(
         el("strong", "", "蓝信设置"),
@@ -1468,7 +2521,8 @@
         (body.classList.contains("blue-on") ? "开启" : "关闭") +
         " · 下次启动默认" +
         (defaultOn ? "开启" : "关闭");
-      if(!inline)dlg.append(heading);dlg.append(state, grid);
+      if (!inline) dlg.append(heading);
+      dlg.append(state, grid);
       for (const [name, on, keep] of [
         ["默认开启", true, true],
         ["默认关闭", false, true],
@@ -1485,9 +2539,10 @@
               return;
             }
           }
-          if(!inline)dlg.close();
-          if (body.classList.contains("blue-on") !== on) enable(on);
-          if(inline)controls(target);
+          if (!inline) dlg.close();
+          if (on && $("#bd-return")) $("#bd-return").click();
+          else if (body.classList.contains("blue-on") !== on || !on) enable(on);
+          if (inline) controls(target);
         });
         if (keep) item.setAttribute("aria-pressed", String(defaultOn === on));
         grid.append(item);
@@ -1554,7 +2609,7 @@
           g.drawImage(img, 0, 0, canvas.width, canvas.height);
           const data = canvas.toDataURL("image/jpeg", 0.83);
           if (!data.startsWith("data:image/jpeg;")) throw Error();
-          if (inline||dlg.open) commitImage(data);
+          if (inline || dlg.open) commitImage(data);
         } catch {
           hint.textContent = "无法读取图片，请换一张。";
         } finally {
@@ -1566,8 +2621,13 @@
       preview.alt = "开屏图预览";
       renderImage();
       splash.append(preview, change, remove, file);
-      dlg.append(splash, hint,btn("个性装扮",()=>appearance("global"),"","b-action"),el("small","","蓝信 2.0 · QQ-Tavern"));
-      if(inline)return;
+      dlg.append(
+        splash,
+        hint,
+        btn("个性装扮", () => appearance("global"), "", "b-action"),
+        el("small", "", "蓝信 2.1 · QQ-Tavern"),
+      );
+      if (inline) return;
       dlg.onclose = () => dlg.remove();
       document.body.append(dlg);
       dlg.showModal();
@@ -1630,9 +2690,20 @@
         menu.append(container);
       }
       if (settings && !$("#blue-settings-entry")) {
-        const wrap=el("div","inline-drawer"),head=el("div","inline-drawer-toggle inline-drawer-header"),slot=el("div","inline-drawer-content"),inside=el("div","blue bd-inline");
-        wrap.id="blue-settings-entry";head.append(el("b","","蓝信"),el("div","inline-drawer-icon fa-solid fa-circle-chevron-down down"));
-        head.addEventListener("click",()=>controls(inside));slot.append(inside);wrap.append(head,slot);settings.append(wrap);controls(inside);
+        const wrap = el("div", "inline-drawer"),
+          head = el("div", "inline-drawer-toggle inline-drawer-header"),
+          slot = el("div", "inline-drawer-content"),
+          inside = el("div", "blue bd-inline");
+        wrap.id = "blue-settings-entry";
+        head.append(
+          el("b", "", "蓝信"),
+          el("div", "inline-drawer-icon fa-solid fa-circle-chevron-down down"),
+        );
+        head.addEventListener("click", () => controls(inside));
+        slot.append(inside);
+        wrap.append(head, slot);
+        settings.append(wrap);
+        controls(inside);
       }
       return !!(settings && menu);
     }
@@ -1642,10 +2713,15 @@
         if (installEntries() || ++tries >= 60) clearInterval(retry);
       }, 500);
     }
+    initSkin();
     enable(defaultOn);
     if (defaultOn) startupArt();
     for (const name of [
       "CHAT_CHANGED",
+      "CHARACTER_CREATED",
+      "CHARACTER_EDITED",
+      "GROUP_CHAT_CREATED",
+      "ONLINE_STATUS_CHANGED",
       "PERSONA_CHANGED",
       "PERSONA_UPDATED",
       "PERSONA_RENAMED",
@@ -1661,16 +2737,27 @@
       const ev = C.eventTypes?.[name];
       if (ev)
         C.eventSource.on(ev, () => {
-          if(name==="CHAT_CHANGED")origin=null;
+          if (name === "CHAT_CHANGED") {
+            origin = null;
+            $("#blue-look[open]")?.close();
+          }
           if (name === "APP_READY") installEntries();
-          updateMe(name.startsWith("PERSONA_"));
+          updateMe(
+            name.startsWith("PERSONA_") || name === "ONLINE_STATUS_CHANGED",
+          );
           if (
             ["MESSAGE_SENT", "MESSAGE_RECEIVED"].includes(name) &&
             current()
           ) {
-            if(name==="MESSAGE_SENT")data.hidden=data.hidden.filter(k=>k!==current());
-            else if(!body.classList.contains("blue-chat")&&!data.unread.includes(current()))data.unread.push(current());
-            data.floors++;put();
+            if (name === "MESSAGE_SENT")
+              data.hidden = data.hidden.filter((k) => k !== current());
+            else if (
+              !body.classList.contains("blue-chat") &&
+              !data.unread.includes(current())
+            )
+              data.unread.push(current());
+            data.floors++;
+            put();
             recent[current()] = Date.now();
             save("activity", recent);
           }
