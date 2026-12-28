@@ -3814,3 +3814,170 @@ dialog.blue:has(.qs-cardtext) .q-original {
     font-size: 12px;
   }
 }
+/* 好友关系 */
+dialog.blue.bx.qr-bond {
+  margin: 0 0 0 auto;
+  width: min(430px, 100vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  padding: var(--blue-top, env(safe-area-inset-top)) 0
+    env(safe-area-inset-bottom);
+  border-radius: 0;
+  background:
+    linear-gradient(
+      165deg,
+      color-mix(in srgb, var(--b-theme) 12%, transparent),
+      transparent 45%
+    ),
+    color-mix(in srgb, var(--q-paper) 92%, transparent);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+.qr-bond > header {
+  padding: 6px 10px;
+}
+.qr-bond > header > *:not(strong) {
+  width: 40px;
+  height: 40px;
+}
+.qr-bond .bx-body {
+  padding: 8px clamp(16px, 5vw, 24px) 26px;
+  gap: 14px;
+}
+.qr-hero {
+  text-align: center;
+  padding: 15px 0 8px;
+}
+.qr-pair {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 11px;
+  color: var(--b-theme);
+}
+.qr-pair :is(.b-face, .bp-image) {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 62px !important;
+  height: 62px !important;
+  border-radius: 50%;
+  background: var(--b-theme);
+  color: white;
+  overflow: hidden;
+  border: 2px solid var(--q-paper);
+  box-shadow: 0 5px 16px #152c5214;
+}
+.qr-pair img {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+}
+.qr-names {
+  margin: 12px 0 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qr-since {
+  font-size: 1.1em;
+  margin-bottom: 3px;
+}
+.qr-since b {
+  font-size: 1.85em;
+  font-weight: 550;
+  color: var(--b-theme);
+  vertical-align: -0.06em;
+}
+dialog.qr-bond .bx-body button.qr-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 17px 0;
+  background: var(--q-glass);
+  border: 1px solid var(--q-rule);
+  border-radius: 18px;
+  white-space: normal;
+  height: auto;
+  width: 100%;
+}
+.qr-metrics > span {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+.qr-metrics > span + span {
+  border-left: 1px solid var(--q-rule);
+}
+.qr-metrics b {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 1.12em;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.qr-caption {
+  padding-top: 10px;
+}
+.qr-record {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 7px 9px;
+  align-items: center;
+  border-bottom: 1px solid var(--q-rule);
+  padding: 4px 0 16px;
+  line-height: 1.75;
+}
+.qr-record .b-icon {
+  color: var(--b-theme);
+}
+.qr-record svg {
+  width: 19px;
+  height: 19px;
+}
+.qr-record strong {
+  font-weight: 550;
+}
+.qr-record > :nth-child(n + 3) {
+  grid-column: 2;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.qr-quote:not(.qr-full) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+dialog.qr-bond .bx-body button.qr-expand {
+  justify-self: start;
+  padding: 0;
+  color: var(--b-theme) !important;
+  background: none;
+}
+.qr-help {
+  line-height: 1.75;
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog.qr-bond[open] {
+    animation: qr-enter 0.23s ease-out;
+  }
+}
+@keyframes qr-enter {
+  from {
+    opacity: 0.5;
+    transform: translateX(25%);
+  }
+}
+.qr-info summary {
+  font-size: var(--q-small);
+  color: var(--q-gray);
+  cursor: pointer;
+  padding: 6px 0;
+}
+.qr-info {
+  background: transparent;
+  border: none;
+}
