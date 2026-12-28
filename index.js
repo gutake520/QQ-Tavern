@@ -3,6 +3,7 @@
   const $ = (s) => document.querySelector(s),
     ctx = () => window.SillyTavern?.getContext?.();
   const shapes = {
+    tune: "M3 6h4m4 0h10M3 18h10m4 0h4M9 4a2 2 0 1 0 .001 4A2 2 0 0 0 9 4M15 16a2 2 0 1 0 .001 4A2 2 0 0 0 15 16",
     list: "M21 11a9 8 0 0 1-9 8H5l-3 2 1.5-6A8 8 0 1 1 21 11Z M8 10h8 M8 14h5",
     people:
       "M15 20v-2a6 5 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M16 4q6 3 0 7 M17 14q5 1 4 6",
@@ -180,6 +181,13 @@
       const box = m.querySelector(":scope > .mes_block"),
         text = box?.querySelector(":scope > .mes_text");
       if (!text) return;
+      const long =
+        text.textContent.trim().length >= 80 ||
+        !!text.querySelector(
+          "details,iframe,table,pre,section,article,div[style],style,svg",
+        ) ||
+        text.querySelectorAll(":scope > p,br").length >= 5;
+      m.classList.toggle("blue-long", long);
       const avatar = m.querySelector(":scope > .mesAvatarWrapper > .avatar");
       if (avatar) {
         avatar.setAttribute("role", "button");
@@ -236,7 +244,7 @@
       for (const r of records) {
         const t = r.target.nodeType === 1 ? r.target : r.target.parentElement;
         if (!t) continue;
-        if (t.closest(".mes_text,.mes_reasoning")) continue;
+        if (t.closest(".mes_reasoning")) continue;
         const row = t.closest(".mes");
         if (row) queue(row);
         else
@@ -263,6 +271,290 @@
     }
     chatRoot.addEventListener("click", toggleTools, true);
     chatRoot.addEventListener("keydown", toggleTools, true);
+    const defaults = {
+      mode: "auto",
+      size: 16,
+      theme: "#147ff5",
+      mine: "#1689ff",
+      theirs: "#ffffff",
+      selfFrame: "",
+      botFrame: "",
+      scale: 125,
+    };
+    function cleanPrefs(raw) {
+      const p = { ...defaults };
+      for (const k of ["theme", "mine", "theirs"])
+        if (/^#[0-9a-f]{6}$/i.test(raw?.[k])) p[k] = raw[k];
+      for (const k of ["selfFrame", "botFrame"])
+        if (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(raw?.[k]))
+          p[k] = raw[k];
+      if (["auto", "side", "below"].includes(raw?.mode)) p.mode = raw.mode;
+      for (const [k, min, max] of [
+        ["size", 12, 26],
+        ["scale", 100, 155],
+      ])
+        if (Number.isInteger(raw?.[k]))
+          p[k] = Math.max(min, Math.min(max, raw[k]));
+      return p;
+    }
+    let prefs = cleanPrefs(read("look", {}));
+    function ink(hex) {
+      const [r, g, b] = hex
+        .slice(1)
+        .match(/../g)
+        .map((v) => {
+          let c = parseInt(v, 16) / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+      return r * 0.2126 + g * 0.7152 + b * 0.0722 > 0.183
+        ? "#101827"
+        : "#ffffff";
+    }
+    function applyLook(p) {
+      const set = (k, v) => body.style.setProperty("--b-" + k, v);
+      body.dataset.blueMode = p.mode;
+      for (const k of ["theme", "mine", "theirs"]) {
+        set(k, p[k]);
+        set(k + "-ink", ink(p[k]));
+      }
+      set("size", p.size + "px");
+      set("scale", p.scale + "%");
+      for (const k of ["selfFrame", "botFrame"])
+        set(k, p[k] ? 'url("' + p[k] + '")' : "none");
+    }
+    applyLook(prefs);
+    async function pngFrame(file) {
+      if (
+        !file ||
+        !/^image\/(png|webp|jpeg)$/i.test(file.type) ||
+        file.size > 8388608
+      )
+        throw Error("请选 8 MB 以内的 PNG、WebP 或 JPG");
+      const img = new Image(),
+        url = URL.createObjectURL(file);
+      try {
+        img.src = url;
+        await img.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 224;
+        const ratio = 224 / Math.max(img.naturalWidth, img.naturalHeight),
+          w = ratio * img.naturalWidth,
+          h = ratio * img.naturalHeight;
+        canvas
+          .getContext("2d")
+          .drawImage(img, (224 - w) / 2, (224 - h) / 2, w, h);
+        return canvas.toDataURL("image/png");
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+    function appearance() {
+      if ($("#blue-look")) return;
+      tray.hidden = true;
+      const dlg = el("dialog", "blue"),
+        pane = el("div", "bl-pane"),
+        top = el("div", "bl-top"),
+        bottom = el("div", "bl-bottom"),
+        sample = el("div", "bl-sample");
+      dlg.id = "blue-look";
+      dlg.setAttribute("aria-label", "外观设置");
+      const draft = { ...prefs };
+      let saved = false,
+        pending = 0;
+      const cancel = () => dlg.close();
+      top.append(el("strong", "", "外观设置"), btn("关闭", cancel, "close"));
+      for (const [k, text] of [
+        ["bot", "今天想用什么颜色？"],
+        ["self", "就这个吧！"],
+      ]) {
+        const r = el("div", "bl-" + k),
+          a = el(
+            "span",
+            "bl-avatar",
+            Array.from(
+              (k === "self" ? ctx().name1 : active()?.name) || "友",
+            )[0],
+          );
+        r.append(a, el("span", "bl-message", text));
+        sample.append(r);
+      }
+      function change() {
+        applyLook(draft);
+        sample.dataset.mode = draft.mode;
+      }
+      function row(name, control) {
+        let line = el("label", "bl-row");
+        line.append(el("span", "", name), control);
+        pane.append(line);
+        return line;
+      }
+      const modes = el("div", "bl-modes");
+      for (const [mode, name] of [
+        ["auto", "自动"],
+        ["side", "头像旁"],
+        ["below", "头像下方"],
+      ]) {
+        const b = btn(name, () => {
+          draft.mode = mode;
+          change();
+          updateModes();
+        });
+        b.dataset.mode = mode;
+        modes.append(b);
+      }
+      function updateModes() {
+        for (const b of modes.children)
+          b.setAttribute("aria-pressed", String(b.dataset.mode === draft.mode));
+      }
+      pane.append(
+        modes,
+        el("small", "", "自动模式下，长文和状态栏会在头像下方铺开。"),
+      );
+      const controls = [];
+      function slider(k, name, min, max, step, unit) {
+        const range = el("input"),
+          out = el("output");
+        range.type = "range";
+        range.min = min;
+        range.max = max;
+        range.step = step;
+        range.setAttribute("aria-label", name);
+        row(name, range).append(out);
+        controls.push(() => {
+          range.value = draft[k];
+          out.textContent = draft[k] + unit;
+        });
+        range.oninput = () => {
+          draft[k] = Number(range.value);
+          out.textContent = range.value + unit;
+          change();
+        };
+      }
+      slider("size", "正文字号", 12, 26, 1, "px");
+      const colors = el("div", "bl-colors");
+      pane.append(colors);
+      for (const [k, title] of [
+        ["theme", "主题色"],
+        ["mine", "我的气泡"],
+        ["theirs", "对方气泡"],
+      ]) {
+        const label = el("label"),
+          input = el("input");
+        input.type = "color";
+        input.setAttribute("aria-label", title);
+        label.append(input, el("span", "", title));
+        const col = el("div"),
+          hex = el("input", "bl-hex");
+        hex.type = "text";
+        hex.maxLength = 7;
+        hex.autocomplete = "off";
+        hex.spellcheck = false;
+        hex.setAttribute("aria-label", title + "色号");
+        col.append(label, hex);
+        colors.append(col);
+        hex.oninput = () => {
+          const v = hex.value.trim().replace(/^#/, "");
+          if (/^[A-Fa-f0-9]{6}$/.test(v)) {
+            draft[k] = input.value = "#" + v;
+            change();
+          }
+        };
+        hex.onblur = () => (hex.value = draft[k]);
+        controls.push(() => {
+          input.value = draft[k];
+          hex.value = draft[k];
+        });
+        input.oninput = () => {
+          if (!/^#[0-9a-f]{6}$/i.test(input.value)) return;
+          draft[k] = hex.value = input.value;
+          change();
+        };
+        input.onchange = input.oninput;
+      }
+      const note = el(
+        "small",
+        "",
+        "选中心透明的方形 PNG 效果最好。图片仅用于头像装饰，不会发进聊天。",
+      );
+      for (const [key, title] of [
+        ["selfFrame", "我的头像框"],
+        ["botFrame", "对方头像框"],
+      ]) {
+        const file = el("input"),
+          line = el("div", "bl-row");
+        file.type = "file";
+        file.hidden = true;
+        file.accept = "image/png,image/webp,image/jpeg";
+        const select = btn("上传", () => file.click()),
+          remove = btn("移除", () => {
+            draft[key] = "";
+            refreshLook();
+          });
+        select.setAttribute("aria-label", "上传" + title);
+        remove.setAttribute("aria-label", "移除" + title);
+        controls.push(() => {
+          select.textContent = draft[key] ? "更换" : "上传";
+          remove.disabled = !draft[key];
+        });
+        file.onchange = async () => {
+          if (!file.files[0]) return;
+          pending++;
+          done.disabled = true;
+          select.disabled = true;
+          try {
+            draft[key] = await pngFrame(file.files[0]);
+            if (dlg.open) {
+              note.textContent = "已加载，可调整头像框大小。";
+              refreshLook();
+            }
+          } catch (err) {
+            note.textContent = err.message || "图片无法读取，请换一张试试。";
+          } finally {
+            file.value = "";
+            select.disabled = false;
+            done.disabled = --pending > 0;
+          }
+        };
+        line.append(el("span", "", title), select, remove, file);
+        pane.append(line);
+      }
+      slider("scale", "框大小", 100, 155, 5, "%");
+      pane.append(note);
+      function refreshLook() {
+        controls.forEach((fn) => fn());
+        updateModes();
+        change();
+      }
+      const done = btn("保存", () => {
+        try {
+          storage.setItem("blue1.look", JSON.stringify(draft));
+        } catch {
+          note.textContent = "保存失败，请检查可用存储空间。";
+          return;
+        }
+        prefs = { ...draft };
+        saved = true;
+        dlg.close();
+      });
+      bottom.append(
+        btn("恢复默认", () => {
+          if (!pending) {
+            Object.assign(draft, defaults);
+            refreshLook();
+          }
+        }),
+        done,
+      );
+      dlg.append(top, sample, pane, bottom);
+      dlg.onclose = () => {
+        if (!saved) applyLook(prefs);
+        dlg.remove();
+      };
+      document.body.append(dlg);
+      refreshLook();
+      dlg.showModal();
+    }
+
     function enable(on) {
       if (on) {
         observer.observe(chatRoot, {
@@ -329,6 +621,7 @@
           ? btn("返回", () => show(), "back")
           : el("span", "b-me", Array.from(ctx().name1 || "我")[0]),
         el("strong", "", title),
+        btn("外观设置", appearance, "tune"),
         btn("返回原酒馆", () => enable(false), "exit"),
       );
       return h;
@@ -608,7 +901,10 @@
     function menu(i) {
       if (!panel("menu")) return;
       if (i) tray.append(btn("查看资料", () => profile(i)));
-      tray.append(btn("返回原酒馆", () => enable(false)));
+      tray.append(
+        btn("外观设置", appearance),
+        btn("返回原酒馆", () => enable(false)),
+      );
     }
     function stickers() {
       if (!panel("faces")) return;
