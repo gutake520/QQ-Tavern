@@ -390,7 +390,14 @@ body.blue-on #sheld #chat {
   padding: 8px 0 !important;
   backdrop-filter: none !important;
 }
-body.blue-on #sheld #chat .mes[is_user]:not([is_system="true"]) {
+body.blue-on
+  #sheld
+  #chat
+  .mes[is_user]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  ) {
   display: flex !important;
   flex-direction: row !important;
   align-items: flex-start !important;
@@ -406,7 +413,14 @@ body.blue-on #sheld #chat .mes[is_user]:not([is_system="true"]) {
   color: #192438 !important;
   text-shadow: none !important;
 }
-body.blue-on #sheld #chat .mes[is_user="true"]:not([is_system="true"]) {
+body.blue-on
+  #sheld
+  #chat
+  .mes[is_user="true"]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  ) {
   flex-direction: row-reverse !important;
 }
 body.blue-on #sheld #chat .mes .mesAvatarWrapper {
@@ -452,7 +466,15 @@ body.blue-on #sheld #chat .mes[is_user="true"] .mes_header_info {
 body.blue-on #sheld #chat .mes .mes_buttons {
   color: #657991 !important;
 }
-body.blue-on #sheld #chat .mes:not([is_system="true"]) .mes_text:not(:empty) {
+body.blue-on
+  #sheld
+  #chat
+  .mes:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  )
+  .mes_text:not(:empty) {
   display: block;
   width: fit-content !important;
   max-width: min(96%, 720px) !important;
@@ -469,7 +491,11 @@ body.blue-on #sheld #chat .mes:not([is_system="true"]) .mes_text:not(:empty) {
 body.blue-on
   #sheld
   #chat
-  .mes[is_user="true"]:not([is_system="true"])
+  .mes[is_user="true"]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  )
   .mes_text:not(:empty) {
   margin-left: auto !important;
   border-radius: 16px 4px 16px 16px !important;
@@ -500,7 +526,14 @@ body.blue-on #sheld #chat .mes_text pre {
 body.blue-on #sheld #chat .mes_text img {
   max-width: 100%;
 }
-body.blue-on #sheld #chat .mes[is_system="true"],
+body.blue-on
+  #sheld
+  #chat
+  .mes[is_system="true"]:is(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  ),
 body.blue-on #sheld #chat .mes_reasoning {
   color: #54657a !important;
   background: #e4eaf1 !important;
@@ -579,7 +612,15 @@ body.blue-on #sheld #chat .mes .ch_name {
   margin: 0 !important;
   border: 0 !important;
 }
-body.blue-on #sheld #chat .mes:not([is_system="true"]) > .mesAvatarWrapper {
+body.blue-on
+  #sheld
+  #chat
+  .mes:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  )
+  > .mesAvatarWrapper {
   display: flex !important;
   align-items: center !important;
   justify-content: flex-start !important;
@@ -596,13 +637,21 @@ body.blue-on #sheld #chat .mes:not([is_system="true"]) > .mesAvatarWrapper {
 body.blue-on
   #sheld
   #chat
-  .mes:not([is_system="true"])
+  .mes:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  )
   > .mesAvatarWrapper
   > .avatar,
 body.blue-on
   #sheld
   #chat
-  .mes:not([is_system="true"])
+  .mes:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  )
   > .mesAvatarWrapper
   > .avatar
   > img {
@@ -632,25 +681,46 @@ body.blue-on #sheld #chat .mes.blue-tools > .mesAvatarWrapper > .avatar {
 body.blue-on
   #sheld
   #chat
-  .mes:not([is_system="true"])
+  .mes:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  )
   > .mesAvatarWrapper
   > :is(.mesIDDisplay, .tokenCounterDisplay, .mes_timer),
 body.blue-on
   #sheld
   #chat
-  .mes:not([is_system="true"])
+  .mes:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  )
   > .mes_block
   > .ch_name
   > :first-child,
 body.blue-on
   #sheld
   #chat
-  .mes:not([is_system="true"]):not(.blue-tools)
+  .mes:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  ):not(.blue-tools)
   > .mes_block:not(:has(.edit_textarea, .reasoning_edit_textarea))
   > :is(.ch_name, .mes_reasoning_details) {
   display: none !important;
 }
-body.blue-on #sheld #chat .mes:not([is_system="true"]) > .mes_block > .ch_name {
+body.blue-on
+  #sheld
+  #chat
+  .mes:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  )
+  > .mes_block
+  > .ch_name {
   background: white !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -694,7 +764,11 @@ body.blue-on #sheld #chat .mes.blue-tools .mes_reasoning_details {
 body.blue-on
   #sheld
   #chat
-  .mes:not([is_system="true"])
+  .mes:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  )
   > .mes_block
   > .mes_text[data-blue-meta]:not(:empty):not(:has(.edit_textarea))::after {
   content: attr(data-blue-meta) !important;
@@ -719,7 +793,11 @@ body.blue-on
 body.blue-on
   #sheld
   #chat
-  .mes[is_user="true"]:not([is_system="true"])
+  .mes[is_user="true"]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  )
   > .mes_block
   > .mes_text[data-blue-meta]:not(:empty):not(:has(.edit_textarea))::after {
   color: #e1f4ff !important;
@@ -737,18 +815,40 @@ body.blue-on
   margin: 0 0 5px !important;
 }
 /* 阅读布局 */
-body.blue-on #sheld #chat .mes[is_user]:not([is_system="true"]) {
+body.blue-on
+  #sheld
+  #chat
+  .mes[is_user]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  ) {
   position: relative !important;
   box-sizing: border-box !important;
   padding: 12px 12px !important;
   --bubble: var(--b-theirs);
   --bubble-ink: var(--b-theirs-ink);
 }
-body.blue-on #sheld #chat .mes[is_user="true"]:not([is_system="true"]) {
+body.blue-on
+  #sheld
+  #chat
+  .mes[is_user="true"]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  ) {
   --bubble: var(--b-mine);
   --bubble-ink: var(--b-mine-ink);
 }
-body.blue-on #sheld #chat .mes[is_user]:not([is_system="true"]) > .mes_block {
+body.blue-on
+  #sheld
+  #chat
+  .mes[is_user]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  )
+  > .mes_block {
   padding: 0 !important;
   margin: 0 !important;
   box-sizing: border-box !important;
@@ -756,7 +856,11 @@ body.blue-on #sheld #chat .mes[is_user]:not([is_system="true"]) > .mes_block {
 body.blue-on
   #sheld
   #chat
-  .mes[is_user]:not([is_system="true"])
+  .mes[is_user]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  )
   > .mes_block
   > .mes_text:not(:empty) {
   --SmartThemeBodyColor: var(--bubble-ink);
@@ -783,7 +887,11 @@ body.blue-on
 body.blue-on
   #sheld
   #chat
-  .mes[is_user]:not([is_system="true"])
+  .mes[is_user]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  )
   > .mes_block
   > .mes_text[data-blue-meta]:not(:empty):not(:has(.edit_textarea))::after {
   color: var(--bubble-ink) !important;
@@ -800,11 +908,19 @@ body.blue-on
 body.blue-on[data-blue-mode="below"]
   #sheld
   #chat
-  .mes[is_user]:not([is_system="true"]),
+  .mes[is_user]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  ),
 body.blue-on[data-blue-mode="auto"]
   #sheld
   #chat
-  .mes.blue-long[is_user]:not([is_system="true"]) {
+  .mes.blue-long[is_user]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  ) {
   flex-direction: column !important;
   align-items: stretch !important;
   gap: 9px !important;
@@ -813,10 +929,11 @@ body.blue-on[data-blue-mode="auto"]
 body.blue-on:is([data-blue-mode="below"], [data-blue-mode="auto"])
   #sheld
   #chat
-  .mes[is_user]:not([is_system="true"]):is(
-    .blue-long,
-    body[data-blue-mode="below"] .mes
-  )
+  .mes[is_user]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  ):is(.blue-long, body[data-blue-mode="below"] .mes)
   > .mes_block {
   flex: none !important;
   max-width: 100% !important;
@@ -825,10 +942,11 @@ body.blue-on:is([data-blue-mode="below"], [data-blue-mode="auto"])
 body.blue-on:not([data-blue-mode="side"])
   #sheld
   #chat
-  .mes[is_user]:not([is_system="true"]):is(
-    .blue-long,
-    body[data-blue-mode="below"] .mes
-  )
+  .mes[is_user]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  ):is(.blue-long, body[data-blue-mode="below"] .mes)
   > .mes_block
   > .mes_text:not(:empty) {
   width: 100% !important;
@@ -838,17 +956,22 @@ body.blue-on:not([data-blue-mode="side"])
 body.blue-on:not([data-blue-mode="side"])
   #sheld
   #chat
-  .mes[is_user="true"]:not([is_system="true"]):is(
-    .blue-long,
-    body[data-blue-mode="below"] .mes
-  )
+  .mes[is_user="true"]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  ):is(.blue-long, body[data-blue-mode="below"] .mes)
   > .mesAvatarWrapper {
   align-self: flex-end !important;
 }
 body.blue-on
   #sheld
   #chat
-  .mes[is_user]:not([is_system="true"])
+  .mes[is_user]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  )
   > .mesAvatarWrapper {
   position: relative !important;
   overflow: visible !important;
@@ -857,7 +980,11 @@ body.blue-on
 body.blue-on
   #sheld
   #chat
-  .mes[is_user]:not([is_system="true"])
+  .mes[is_user]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  )
   > .mesAvatarWrapper::after,
 #blue-look .bl-avatar::after {
   content: "";
@@ -874,7 +1001,11 @@ body.blue-on
 body.blue-on
   #sheld
   #chat
-  .mes[is_user="true"]:not([is_system="true"])
+  .mes[is_user="true"]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  )
   > .mesAvatarWrapper::after,
 #blue-look .bl-self .bl-avatar::after {
   background-image: var(--b-selfFrame) !important;
@@ -883,12 +1014,13 @@ body.blue-on
 body.blue-on:not(.hideAllSwipeButtons)
   #sheld
   #chat
-  .mes[is_user="false"]:not([is_system="true"]):is(
-    .last_mes,
-    .swipes_visible,
-    .last_swipe,
-    body.swipeAllMessages .mes
-  ):has(> .swipeRightBlock) {
+  .mes[is_user="false"]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  ):is(.last_mes, .swipes_visible, .last_swipe, body.swipeAllMessages .mes):has(
+    > .swipeRightBlock
+  ) {
   padding-bottom: 43px !important;
 }
 body.blue-on #sheld #chat .mes[is_user="false"] > .swipeRightBlock {
@@ -1154,4 +1286,150 @@ body.blue-on
   > .swipes-counter:not([hidden]) {
   color: #597391 !important;
   opacity: 1;
+}
+/* 楼层可见性由酒馆掌管，普通隐藏消息保留原排版。 */
+body.blue-on
+  #sheld
+  #chat
+  .mes[is_system="true"]:not(
+    .smallSysMes,
+    [ch_name="SillyTavern System"],
+    [data-message-role="tool"]
+  )
+  > .mesAvatarWrapper
+  > .avatar {
+  opacity: 1 !important;
+  filter: none !important;
+}
+body.blue-on
+  #sheld
+  #chat
+  .mes.blue-tools[is_system="true"]
+  > .mes_block
+  > .ch_name {
+  flex-wrap: wrap !important;
+}
+body.blue-on
+  #sheld
+  #chat
+  .mes.blue-tools[is_system="true"]
+  > .mes_block
+  > .ch_name::before {
+  content: "不发给 AI";
+  color: #5d6f84;
+  font: 12px/18px system-ui;
+  padding: 2px 6px;
+  flex-basis: 100%;
+}
+#blue-home button.b-me {
+  padding: 0;
+  min-height: 36px;
+  flex: none;
+  position: relative;
+}
+#blue-home button.b-me::after {
+  content: "";
+  position: absolute;
+  width: var(--b-scale);
+  height: var(--b-scale);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: var(--b-selfFrame) center/contain no-repeat;
+}
+.blue .bp-image {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  background: #e2efff;
+  color: #245485;
+}
+.blue .bp-image img {
+  position: absolute !important;
+  inset: 0 !important;
+  object-fit: cover !important;
+  object-position: center !important;
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  transform: none !important;
+}
+#blue-personas {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  background: white;
+  border: none;
+  color: #182232;
+  width: min(92vw, 400px);
+  height: fit-content;
+  max-height: 80dvh;
+  border-radius: 20px;
+  box-shadow: 0 12px 42px #172a5026;
+}
+#blue-personas[open] {
+  display: flex;
+  flex-direction: column;
+}
+#blue-personas::backdrop {
+  background: #10203660;
+}
+#blue-personas .bp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 8px 6px 18px;
+}
+#blue-personas .bp-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 10px;
+  min-height: 0;
+}
+#blue-personas .bp-choice {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 10px;
+  text-align: left;
+}
+#blue-personas .bp-choice[aria-pressed="true"] {
+  background: #eef5ff;
+}
+#blue-personas .bp-image {
+  width: 43px;
+  height: 43px;
+  flex: none;
+}
+#blue-personas .bp-info {
+  min-width: 0;
+  flex: 1;
+}
+#blue-personas .bp-info > * {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#blue-personas small,
+#blue-personas .bp-notice {
+  color: #63758e;
+  font-size: 12px;
+}
+#blue-personas .bp-notice {
+  margin: 12px 18px 17px;
+}
+#blue-personas .bp-check {
+  font-size: 13px;
+  color: #256bb1;
 }
