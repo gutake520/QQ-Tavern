@@ -148,7 +148,7 @@
       const key = current();
       return entries().find((i) => i.key === key);
     };
-    function avatar(i) {
+    function avatar(i, original = false) {
       let n = el("span", "b-face", i.group ? "" : Array.from(i.name)[0]);
       n.style.background = [
         "#528afb",
@@ -179,6 +179,7 @@
         img.src = groupPhoto || ctx().getThumbnailUrl("avatar", file);
         n.append(img);
       }
+      if (!original && !i.group && i.key) rememberFace(n, i.key);
       return n;
     }
     const time = (t) => {
@@ -218,6 +219,7 @@
       m.classList.toggle("blue-long", long);
       const avatar = m.querySelector(":scope > .mesAvatarWrapper > .avatar");
       if (avatar) {
+        messageFace(m, avatar);
         avatar.setAttribute("role", "button");
         avatar.tabIndex = 0;
         avatar.setAttribute("aria-label", "消息操作与思维链");
@@ -356,6 +358,7 @@
       const k = child();
       if (!force && (k === lastKey || $("#blue-look"))) return;
       lastKey = k;
+      syncFaces();
       applyLook(effective());
       for (const a of home.querySelectorAll("[data-bd-avatar]"))
         frameFor(a, a.dataset.bdAvatar);
@@ -1181,6 +1184,9 @@
       } else {
         observer.disconnect();
         chatRoot
+          .querySelectorAll(".bp-local-face")
+          .forEach((n) => paintFace(n, ""));
+        chatRoot
           .querySelectorAll(".blue-tools")
           .forEach((m) => m.classList.remove("blue-tools"));
         chatRoot
@@ -1520,7 +1526,7 @@
           });
       return loadingPersonas;
     }
-    function personaImage(id, name) {
+    function personaImage(id, name, original = false) {
       const circle = el("span", "bp-image", Array.from(name || "我")[0]);
       if (!id) return circle;
       const img = el("img");
@@ -1535,6 +1541,7 @@
       img.src =
         ctx().getThumbnailUrl?.("persona", id) || personas.getUserAvatar(id);
       circle.append(img);
+      if (!original) rememberFace(circle, "p:" + id);
       return circle;
     }
     function updateMe(force = false) {
@@ -1550,6 +1557,7 @@
         name = ctx().name1 || "我";
       if (!force && node.dataset.file === id && node.dataset.name === name)
         return;
+      if (node.dataset.file !== id) syncFaces();
       node.dataset.file = id;
       node.dataset.name = name;
       node.title = name + " · 个人主页";
@@ -1566,18 +1574,95 @@
       b.replaceChildren(personaImage(personas?.user_avatar, ctx().name1));
       return b;
     }
-    async function savePersonaAvatar(file, name, id, host) {
-      const canvas = el("canvas");
-      canvas.width = canvas.height = 512;
-      const g = canvas.getContext("2d");
-      if (file) {
-        const image = new Image(),
-          source = URL.createObjectURL(file);
+    // Local artwork is layered over the host image. Never replace its src.
+    const faceUrls = new Map();
+    const faceKey = (key) => "portrait:" + key;
+    const faceImage = (key) => looks[faceKey(key)]?.image || "";
+    function paintFace(node, key) {
+      const src = key && faceImage(key);
+      let cached = faceUrls.get(key);
+      if (cached && cached.src !== src) {
+        URL.revokeObjectURL(cached.path);
+        faceUrls.delete(key);
+        cached = null;
+      }
+      if (!cached && src && /^data:image\/(png|webp|jpeg);base64,/.test(src)) {
         try {
-          image.src = source;
-          await image.decode();
-          const size = Math.min(image.width, image.height);
-          g.drawImage(
+          const [prefix, payload] = src.split(",");
+          const bytes = Uint8Array.from(atob(payload), (c) => c.charCodeAt(0));
+          cached = {
+            src,
+            path: URL.createObjectURL(
+              new Blob([bytes], { type: prefix.slice(5, -7) }),
+            ),
+          };
+          faceUrls.set(key, cached);
+        } catch {}
+      }
+      if (cached) {
+        node.classList.add("bp-local-face");
+        node.style.setProperty("--bp-photo", url(cached.path));
+      } else if (node.classList.contains("bp-local-face")) {
+        node.classList.remove("bp-local-face");
+        node.style.removeProperty("--bp-photo");
+      }
+    }
+    function rememberFace(node, key) {
+      node.dataset.bpFace = key;
+      paintFace(node, key);
+    }
+    function messageFace(m, node) {
+      const c = ctx(),
+        msg = c.chat?.[Number(m.getAttribute("mesid"))];
+      let key = "";
+      if (m.getAttribute("is_user") === "true") {
+        let id = personas?.user_avatar;
+        const forced = msg?.force_avatar;
+        if (forced && typeof forced === "string" && forced !== "false") {
+          try {
+            const path = new URL(forced, location.href);
+            const file =
+              path.searchParams.get("file") ||
+              decodeURIComponent(path.pathname.split("/").pop());
+            id = file || null;
+          } catch {
+            id = null;
+          }
+        }
+        if (id) key = "p:" + id;
+      } else if (isGroup(c)) {
+        if (msg?.original_avatar) key = "c:" + msg.original_avatar;
+      } else key = current();
+      paintFace(node, key);
+    }
+    function syncFaces() {
+      for (const node of document.querySelectorAll("[data-bp-face]"))
+        paintFace(node, node.dataset.bpFace);
+      if (body.classList.contains("blue-on"))
+        for (const m of chatRoot.querySelectorAll(
+          ".mes:not(.smallSysMes,[data-message-role=tool],[ch_name='SillyTavern System'])",
+        )) {
+          const node = m.querySelector(":scope > .mesAvatarWrapper > .avatar");
+          if (node) messageFace(m, node);
+        }
+    }
+    async function localPhoto(file) {
+      if (
+        file.size > 15 * 1024 * 1024 ||
+        !/^image\/(png|webp|jpeg)$/.test(file.type)
+      )
+        throw Error("请选择 15 MB 以内的 JPG、PNG 或 WebP 图片。");
+      const image = new Image(),
+        source = URL.createObjectURL(file);
+      try {
+        image.src = source;
+        await image.decode();
+        const size = Math.min(image.width, image.height),
+          canvas = el("canvas");
+        canvas.width = canvas.height = Math.min(512, size);
+        canvas
+          .getContext("2d")
+          .drawImage(
             image,
             (image.width - size) / 2,
             (image.height - size) / 2,
@@ -1585,30 +1670,119 @@
             size,
             0,
             0,
-            512,
-            512,
+            canvas.width,
+            canvas.height,
           );
-        } finally {
-          URL.revokeObjectURL(source);
-        }
-      } else {
-        g.fillStyle =
-          getComputedStyle(body).getPropertyValue("--b-theme").trim() ||
-          "#1689ef";
-        g.fillRect(0, 0, 512, 512);
-        g.fillStyle = "#fff";
-        g.font = "230px sans-serif";
-        g.textAlign = "center";
-        g.textBaseline = "middle";
-        g.fillText(Array.from(name)[0], 256, 256);
+        return canvas.toDataURL("image/webp", 0.92);
+      } finally {
+        URL.revokeObjectURL(source);
       }
+    }
+    async function storeFace(key, src) {
+      if (!loaded) throw Error("装扮还在载入中");
+      await saveSkin(faceKey(key), src ? { image: src } : {}, {});
+      syncFaces();
+    }
+    function chooseFace(key, original) {
+      const { box, d, top } = modal(
+        key.startsWith("p:") ? "修改我的头像" : "修改角色头像",
+        "bp-photo-dialog",
+      );
+      const preview = el("div", "bp-photo-preview"),
+        file = el("input"),
+        hint = el("small", "", "只在本机蓝信显示，酒馆原头像会保留。"),
+        error = el("small", "bp-error");
+      file.type = "file";
+      file.accept = "image/png,image/jpeg,image/webp";
+      file.hidden = true;
+      const old = faceImage(key);
+      let src = old,
+        writing = false;
+      const pick = btn("上传头像", () => file.click()),
+        restore = btn("恢复原头像", () => {
+          src = "";
+          error.textContent = "";
+          paint();
+        });
+      const save = btn(
+        "保存头像",
+        async () => {
+          writing = true;
+          busyUI(true);
+          try {
+            await storeFace(key, src);
+            d.close();
+          } catch {
+            error.textContent = "未能保存，请检查本机存储空间。";
+          } finally {
+            writing = false;
+            busyUI(false);
+          }
+        },
+        "",
+        "bx-ok",
+      );
+      function paint() {
+        if (src) {
+          const img = el("img");
+          img.alt = "头像预览";
+          img.src = src;
+          preview.replaceChildren(img);
+        } else preview.replaceChildren(original());
+        restore.disabled = !src;
+        save.disabled = src === old;
+        hint.textContent = src
+          ? "只在本机蓝信显示，酒馆原头像会保留。"
+          : "正在预览酒馆原头像。";
+      }
+      function busyUI(value) {
+        for (const n of [pick, restore, save, top.querySelector("button")])
+          n.disabled = value;
+        if (!value) paint();
+      }
+      d.onclick = null;
+      d.oncancel = (e) => {
+        if (writing) e.preventDefault();
+      };
+      file.onchange = async () => {
+        const photo = file.files[0];
+        if (!photo) return;
+        busyUI(true);
+        error.textContent = "";
+        try {
+          src = await localPhoto(photo);
+        } catch {
+          error.textContent = "请使用 15 MB 以内的 JPG、PNG 或 WebP 图片。";
+        } finally {
+          file.value = "";
+          busyUI(false);
+        }
+      };
+      const actions = el("div", "bx-flex");
+      actions.append(pick, restore);
+      box.append(preview, hint, file, actions, error, save);
+      paint();
+    }
+    async function createPersonaPlaceholder(name, host) {
+      const canvas = el("canvas");
+      canvas.width = canvas.height = 512;
+      const g = canvas.getContext("2d");
+      g.fillStyle =
+        getComputedStyle(body).getPropertyValue("--b-theme").trim() ||
+        "#1689ef";
+      g.fillRect(0, 0, 512, 512);
+      g.fillStyle = "#fff";
+      g.font = "230px sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(Array.from(name)[0], 256, 256);
       const form = new FormData();
       const blob = await new Promise((resolve) =>
         canvas.toBlob(resolve, "image/png"),
       );
       if (!blob) throw Error();
       form.append("avatar", blob, "avatar.png");
-      if (id) form.append("overwrite_name", id);
+
       const response = await fetch("/api/avatars/upload", {
         method: "POST",
         headers: host.getRequestHeaders({ omitContentType: true }),
@@ -1616,7 +1790,7 @@
       });
       if (!response.ok) throw Error();
       const path = (await response.json()).path;
-      if (!path || (id && id !== path)) throw Error();
+      if (!path) throw Error();
       return path;
     }
     function personaEditor(api, id, onSaved) {
@@ -1629,12 +1803,18 @@
         book = el("select"),
         file = el("input"),
         preview = el("div", "bp-preview"),
-        hint = el("small", "", "头像居中裁切，未上传时用名字首字。");
+        hint = el(
+          "small",
+          "",
+          "自选图只保存在本机蓝信。新身份在酒馆用名字首字作头像。",
+        );
       name.value = settings.personas?.[id] || (active ? ctx().name1 : "");
       desc.value =
         (typeof old === "string" ? old : old?.description) ??
         (active ? settings.persona_description : "") ??
         "";
+      const initialName = name.value,
+        initialDesc = desc.value;
       desc.rows = 6;
       name.placeholder = "输入名字";
       desc.placeholder = "填写这份身份的人设";
@@ -1718,6 +1898,18 @@
             controls.forEach((n) => (n.disabled = true));
             error.textContent = "正在保存…";
             try {
+              if (
+                id &&
+                file.files[0] &&
+                name.value === initialName &&
+                desc.value === initialDesc &&
+                book.value === oldBook
+              ) {
+                await storeFace("p:" + id, await localPhoto(file.files[0]));
+                d.close();
+                onSaved(id);
+                return;
+              }
               const host = await import("/script.js");
               if (
                 !host.saveSettingsDebounced ||
@@ -1725,10 +1917,10 @@
                 !host.setUserName
               )
                 throw Error();
-              const key =
-                !id || file.files.length
-                  ? await savePersonaAvatar(file.files[0], value, id, host)
-                  : id;
+              const photo = file.files[0]
+                ? await localPhoto(file.files[0])
+                : "";
+              const key = id || (await createPersonaPlaceholder(value, host));
               const model = ctx().powerUserSettings;
               if (
                 !id ||
@@ -1761,21 +1953,12 @@
                 try {
                   await C.eventSource.emit(C.eventTypes.PERSONA_UPDATED, key);
                 } catch {}
-              if (id && file.files.length) {
-                const paths = [
-                  api.getUserAvatar?.(key),
-                  ctx().getThumbnailUrl?.("persona", key),
-                ].filter(Boolean);
-                await Promise.allSettled(
-                  paths.map(async (path) => {
-                    const response = await fetch(path, { cache: "reload" });
-                    if (!response.ok) return;
-                    for (const img of Array.from(document.images))
-                      if (img.src === new URL(path, location.href).href)
-                        img.src = path;
-                  }),
-                );
-              }
+              if (photo)
+                try {
+                  await storeFace("p:" + key, photo);
+                } catch {
+                  notice("身份已保存，本机头像未保存，请检查存储空间。");
+                }
               try {
                 await api.getUserAvatars(true, key);
               } catch {}
@@ -1907,17 +2090,13 @@
           head = el("div", "bx-flex"),
           book = cfg.persona_descriptions?.[id]?.lorebook;
         head.append(el("strong", "bp-title", name(id)));
-        if (id === who && $("#persona_set_image_button"))
-          head.append(
-            btn(
-              "修改我的头像",
-              () => {
-                if (api.user_avatar !== id) return draw();
-                $("#persona_set_image_button").click();
-              },
-              "image",
-            ),
-          );
+        head.append(
+          btn(
+            "修改我的头像",
+            () => chooseFace("p:" + id, () => personaImage(id, name(id), true)),
+            "image",
+          ),
+        );
         head.append(btn("编辑身份", () => edit(id), "edit"));
         detail.append(
           head,
@@ -3264,7 +3443,7 @@
               if (!action) return;
               const selector = {
                 world: "#world_button",
-                avatar: "#add_avatar_button",
+
                 first: "#firstmessage_textarea",
                 greetings: ".open_alternate_greetings",
               }[action];
@@ -3295,8 +3474,6 @@
                     n.scrollIntoView({ block: "center" });
                     n.focus();
                   } else {
-                    if (action === "avatar")
-                      $("#avatar_div_div")?.scrollIntoView({ block: "center" });
                     n.click();
                   }
                   return;
@@ -3496,7 +3673,9 @@
         sheetBody.append(
           spark,
           loreLink(i, editNative),
-          line("修改角色头像", "image", () => editNative("avatar")),
+          line("修改角色头像", "image", () =>
+            chooseFace(i.key, () => avatar(i, true)),
+          ),
           line("开场白", "list", () =>
             sheet("开场白", [
               ["编辑首条开场白", "edit", () => editNative("first")],
@@ -3534,6 +3713,7 @@
             if (input.value.trim()) {
               posts.unshift({
                 name: ctx().name1 || "我",
+                persona: personas?.user_avatar,
                 text: input.value.trim(),
                 at: Date.now(),
               });
@@ -3549,7 +3729,7 @@
       posts.forEach((p, j) => {
         let n = el("article");
         n.append(
-          avatar(p),
+          p.persona ? personaImage(p.persona, p.name) : avatar(p),
           el("strong", "", p.name),
           el("small", "", time(p.at)),
           el("p", "", p.text),
@@ -4676,7 +4856,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.7 · QQ-Tavern"),
+        el("small", "", "蓝信 3.8 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -4816,6 +4996,7 @@
             watchStatus();
           }
           updateMe(name.startsWith("PERSONA_"));
+          if (name === "PERSONA_CHANGED") syncFaces();
           if (
             ["MESSAGE_SENT", "MESSAGE_RECEIVED"].includes(name) &&
             current()
