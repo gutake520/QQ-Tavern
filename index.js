@@ -1161,6 +1161,8 @@
     }
     function enable(on) {
       watchManager(on);
+      if (on) setTimeout(seedRecent, 350);
+      else pendingSeeds.clear();
       if (on) {
         observer.observe(chatRoot, {
           subtree: true,
@@ -1317,9 +1319,12 @@
       return n;
     }
     function sparkSheet(i) {
-      const { box } = modal("好友火花", "qs-dialog"),
+      if (!i) return;
+      const { box, d } = modal("好友火花", "qs-dialog"),
         info = sparkInfo(i.key),
         { r, days, today } = info;
+      d.dataset.key = i.key;
+      queueSeed(i);
       const hero = el("section", "qs-hero");
       hero.append(
         flame(info),
@@ -1348,7 +1353,7 @@
         item.append(flame({ level }), el("small", "", level[0] + " 天"));
         milestones.append(item);
       }
-      box.append(hero, milestones);
+      box.append(hero, flameArt(i, hero), milestones);
       const stats = [
         ["火花记录天数", (r ? Math.max(1, today - r.first + 1) : 0) + " 天"],
         ["火花记录楼层", (r?.floors || 0) + " 楼"],
@@ -1364,7 +1369,7 @@
         el(
           "small",
           "",
-          "从 3.2 起首次发消息开始统计。同一好友的不同聊天合并计算，按本地日期，每天至少完成一轮对话。断签保留历史纪录。",
+          "连续天数会补算近 30 天的单聊，每天完成一轮对话即可。楼层仅统计蓝信启用后记录的收发。",
         ),
       );
     }
@@ -1561,122 +1566,438 @@
       b.replaceChildren(personaImage(personas?.user_avatar, ctx().name1));
       return b;
     }
+    async function savePersonaAvatar(file, name, id, host) {
+      const canvas = el("canvas");
+      canvas.width = canvas.height = 512;
+      const g = canvas.getContext("2d");
+      if (file) {
+        const image = new Image(),
+          source = URL.createObjectURL(file);
+        try {
+          image.src = source;
+          await image.decode();
+          const size = Math.min(image.width, image.height);
+          g.drawImage(
+            image,
+            (image.width - size) / 2,
+            (image.height - size) / 2,
+            size,
+            size,
+            0,
+            0,
+            512,
+            512,
+          );
+        } finally {
+          URL.revokeObjectURL(source);
+        }
+      } else {
+        g.fillStyle =
+          getComputedStyle(body).getPropertyValue("--b-theme").trim() ||
+          "#1689ef";
+        g.fillRect(0, 0, 512, 512);
+        g.fillStyle = "#fff";
+        g.font = "230px sans-serif";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(Array.from(name)[0], 256, 256);
+      }
+      const form = new FormData();
+      const blob = await new Promise((resolve) =>
+        canvas.toBlob(resolve, "image/png"),
+      );
+      if (!blob) throw Error();
+      form.append("avatar", blob, "avatar.png");
+      if (id) form.append("overwrite_name", id);
+      const response = await fetch("/api/avatars/upload", {
+        method: "POST",
+        headers: host.getRequestHeaders({ omitContentType: true }),
+        body: form,
+      });
+      if (!response.ok) throw Error();
+      const path = (await response.json()).path;
+      if (!path || (id && id !== path)) throw Error();
+      return path;
+    }
+    function personaEditor(api, id, onSaved) {
+      const settings = ctx().powerUserSettings,
+        old = settings.persona_descriptions?.[id],
+        active = id === api.user_avatar;
+      const { box, d, top } = modal(id ? "编辑身份" : "添加身份", "bp-editor");
+      const name = el("input"),
+        desc = el("textarea"),
+        book = el("select"),
+        file = el("input"),
+        preview = el("div", "bp-preview"),
+        hint = el("small", "", "头像居中裁切，未上传时用名字首字。");
+      name.value = settings.personas?.[id] || (active ? ctx().name1 : "");
+      desc.value =
+        (typeof old === "string" ? old : old?.description) ??
+        (active ? settings.persona_description : "") ??
+        "";
+      desc.rows = 6;
+      name.placeholder = "输入名字";
+      desc.placeholder = "填写这份身份的人设";
+      file.type = "file";
+      file.accept = "image/png,image/jpeg,image/webp";
+      file.hidden = true;
+      let objectURL = "",
+        saving = false;
+      const pick = btn(id ? "更换头像" : "上传头像", () => file.click());
+      function paint() {
+        const face = personaImage(objectURL ? "" : id, name.value);
+        if (objectURL) {
+          const img = el("img");
+          img.src = objectURL;
+          face.replaceChildren(img);
+        }
+        preview.replaceChildren(face, pick);
+      }
+      paint();
+      name.oninput = paint;
+      file.onchange = () => {
+        URL.revokeObjectURL(objectURL);
+        objectURL = "";
+        if (file.files[0]?.size > 15 * 1024 * 1024) {
+          file.value = "";
+          hint.textContent = "请选择 15 MB 以内的图片。";
+        }
+        if (file.files[0]) objectURL = URL.createObjectURL(file.files[0]);
+        paint();
+      };
+      d.addEventListener("close", () => URL.revokeObjectURL(objectURL));
+      d.addEventListener("cancel", (e) => {
+        if (saving) e.preventDefault();
+      });
+      d.onclick = null;
+      const oldBook =
+        old?.lorebook ??
+        (active ? settings.persona_description_lorebook : "") ??
+        "";
+      book.add(new Option("不关联", ""));
+      if (oldBook) book.add(new Option(oldBook, oldBook, true, true));
+      import("/scripts/world-info.js")
+        .then((mod) => {
+          for (const b of mod.world_names || [])
+            if (b && b !== oldBook) book.add(new Option(b, b));
+        })
+        .catch(() => {
+          hint.textContent = "世界书列表读取失败，保留原关联。";
+        });
+      box.append(preview, file, hint);
+      for (const [title, input] of [
+        ["名字", name],
+        ["人设描述", desc],
+        ["关联世界书", book],
+      ]) {
+        const label = el("label", "bp-field", title);
+        input.setAttribute("aria-label", title);
+        label.append(input);
+        box.append(label);
+      }
+      const error = el("small", "bp-error"),
+        saveButton = btn(
+          "保存身份",
+          async () => {
+            const value = name.value.trim();
+            if (!value) {
+              error.textContent = "请填写名字";
+              name.focus();
+              return;
+            }
+            if (saving) return;
+            saving = true;
+            const controls = [
+              saveButton,
+              pick,
+              name,
+              book,
+              desc,
+              top.querySelector("button"),
+            ];
+            controls.forEach((n) => (n.disabled = true));
+            error.textContent = "正在保存…";
+            try {
+              const host = await import("/script.js");
+              if (
+                !host.saveSettingsDebounced ||
+                !api.initPersona ||
+                !host.setUserName
+              )
+                throw Error();
+              const key =
+                !id || file.files.length
+                  ? await savePersonaAvatar(file.files[0], value, id, host)
+                  : id;
+              const model = ctx().powerUserSettings;
+              if (
+                !id ||
+                !model.persona_descriptions[key] ||
+                typeof model.persona_descriptions[key] !== "object"
+              ) {
+                await api.initPersona(
+                  key,
+                  value,
+                  desc.value,
+                  old?.title || "",
+                  { lorebook: book.value },
+                );
+              } else {
+                model.personas[key] = value;
+                Object.assign(model.persona_descriptions[key], {
+                  description: desc.value,
+                  lorebook: book.value,
+                });
+              }
+              if (key === api.user_avatar) {
+                model.persona_description = desc.value;
+                model.persona_description_lorebook = book.value;
+                if (ctx().name1 !== value)
+                  host.setUserName(value, { toastPersonaNameChange: false });
+                api.setPersonaDescription?.();
+              }
+              host.saveSettingsDebounced();
+              if (id && C.eventTypes?.PERSONA_UPDATED)
+                try {
+                  await C.eventSource.emit(C.eventTypes.PERSONA_UPDATED, key);
+                } catch {}
+              if (id && file.files.length) {
+                const paths = [
+                  api.getUserAvatar?.(key),
+                  ctx().getThumbnailUrl?.("persona", key),
+                ].filter(Boolean);
+                await Promise.allSettled(
+                  paths.map(async (path) => {
+                    const response = await fetch(path, { cache: "reload" });
+                    if (!response.ok) return;
+                    for (const img of Array.from(document.images))
+                      if (img.src === new URL(path, location.href).href)
+                        img.src = path;
+                  }),
+                );
+              }
+              try {
+                await api.getUserAvatars(true, key);
+              } catch {}
+              d.close();
+              updateMe(true);
+              onSaved(key);
+            } catch {
+              error.textContent = "保存未完成，请检查酒馆连接和头像文件。";
+            } finally {
+              saving = false;
+              controls.forEach((n) => (n.disabled = false));
+            }
+          },
+          "",
+          "bx-ok",
+        );
+      box.append(error, saveButton);
+    }
     async function pickPersona() {
       if ($("#blue-personas")) return;
       const dlg = el("dialog", "blue"),
         header = el("div", "bp-head"),
         list = el("div", "bp-list"),
-        status = el("p", "bp-notice", "正在读取人设…");
+        status = el("small", "bp-notice", "正在读取人设…"),
+        search = el("input", "bp-search"),
+        detail = el("div", "bp-detail"),
+        actions = el("div", "bp-actions");
       dlg.id = "blue-personas";
       dlg.setAttribute("aria-label", "切换身份");
-      header.append(
-        el("strong", "", "切换身份"),
-        btn("关闭", () => dlg.close(), "close"),
-      );
-      dlg.append(header, list, status);
-      dlg.onclose = () => dlg.remove();
-      document.body.append(dlg);
+      search.type = "search";
+      search.placeholder = "搜索名字或人设";
+      search.setAttribute("aria-label", search.placeholder);
+      const close = btn("关闭", () => dlg.close(), "close");
+      header.append(el("strong", "", "切换身份"), close);
+      dlg.append(header, search, list, detail, status, actions);
+      dlg.addEventListener("close", () => dlg.remove());
+      body.append(dlg);
       dlg.showModal();
-      let api;
+      let api,
+        ids = [],
+        selected,
+        locked = false;
       try {
         api = await getPersonas();
+        if (!Object.keys(ctx().powerUserSettings.personas || {}).length)
+          ids = (await api.getUserAvatars(false)) || [];
       } catch {
-        status.textContent = "暂时无法读取酒馆人设，请重新加载酒馆。";
+        status.textContent = "暂时无法读取酒馆身份";
         return;
       }
-      const settings = () => ctx().powerUserSettings || {};
-      let ids = Object.keys(settings().personas || {});
-      if (!ids.length) {
-        try {
-          ids = (await api.getUserAvatars(false)) || [];
-        } catch {
-          status.textContent = "无法载入头像，请稍后再试。";
+      if (!dlg.open) return;
+      const edit = (id) =>
+        personaEditor(api, id, (key) => {
+          selected = key;
+          search.value = "";
+          draw();
+          status.textContent = "已保存到酒馆";
+        });
+      const add = btn("＋ 添加身份", () => edit(null), "", "bp-add");
+      close.before(add);
+      selected = api.user_avatar;
+      function draw() {
+        const cfg = ctx().powerUserSettings,
+          who = api.user_avatar,
+          word = search.value.trim().toLowerCase();
+        const name = (id) =>
+          cfg.personas?.[id] || (who === id ? ctx().name1 : "") || id;
+        const desc = (id) => {
+          const x = cfg.persona_descriptions?.[id];
+          return (
+            (typeof x === "string" ? x : x?.description) ??
+            (id === who ? cfg.persona_description : "") ??
+            ""
+          );
+        };
+        const choices = [
+          ...new Set([who, ...Object.keys(cfg.personas || {}), ...ids]),
+        ].filter(
+          (id) =>
+            id &&
+            (
+              name(id) +
+              " " +
+              desc(id) +
+              " " +
+              (cfg.persona_descriptions?.[id]?.title || "")
+            )
+              .toLowerCase()
+              .includes(word),
+        );
+        if (!choices.includes(selected)) selected = choices[0];
+        const scroll = list.scrollTop;
+        list.replaceChildren();
+        actions.replaceChildren();
+        detail.replaceChildren();
+        status.textContent = "";
+        if (!selected) {
+          status.textContent = word ? "没有匹配的身份" : "点右上角添加身份";
           return;
         }
-      }
-      if (!dlg.open) return;
-      const currentId = api.user_avatar;
-      const choices = [...new Set([currentId, ...ids])].filter(
-        (id) => typeof id === "string" && id,
-      );
-      status.textContent = choices.length
-        ? "沿用酒馆的人设绑定和自动锁定设置。"
-        : "还没有人设，请先在酒馆中创建。";
-      let choosing = false;
-      const names = settings().personas || {};
-      let selected = currentId || choices[0];
-      const detail = el("div", "bp-detail"),
-        title = el("strong", "bp-title"),
-        desc = el("div", "bp-desc"),
-        confirmChoice = btn(
-          "切换到此身份",
-          async () => {
-            if (choosing || !selected) return;
-            if (selected === api.user_avatar) {
-              dlg.close();
-              return;
-            }
-            choosing = true;
-            confirmChoice.disabled = true;
-            list.setAttribute("aria-busy", "true");
-            try {
-              await api.setUserAvatar(selected);
-              if (api.user_avatar !== selected) throw Error();
-              updateMe(true);
-              dlg.close();
-            } catch {
-              updateMe(true);
-              status.textContent = "切换未完成，请检查酒馆中的当前人设。";
-            } finally {
-              choosing = false;
-              confirmChoice.disabled = false;
-              list.removeAttribute("aria-busy");
-            }
-          },
-          "",
-          "bp-confirm",
+        for (const id of choices) {
+          const row = btn(
+            name(id),
+            () => {
+              selected = id;
+              draw();
+            },
+            "",
+            "bp-choice",
+          );
+          row.setAttribute("aria-pressed", String(selected === id));
+          const label = el("span", "bp-info");
+          label.append(
+            el("strong", "", name(id)),
+            el(
+              "small",
+              "",
+              String(
+                cfg.persona_descriptions?.[id]?.title || desc(id) || "暂无人设",
+              ).slice(0, 100),
+            ),
+          );
+          row.replaceChildren(personaImage(id, name(id)), label);
+          if (id === who) row.append(el("span", "bp-check", "✓ 当前"));
+          list.append(row);
+        }
+        list.scrollTop = scroll;
+        const id = selected,
+          head = el("div", "bx-flex"),
+          book = cfg.persona_descriptions?.[id]?.lorebook;
+        head.append(el("strong", "bp-title", name(id)));
+        if (id === who && $("#persona_set_image_button"))
+          head.append(
+            btn(
+              "修改我的头像",
+              () => {
+                if (api.user_avatar !== id) return draw();
+                $("#persona_set_image_button").click();
+              },
+              "image",
+            ),
+          );
+        head.append(btn("编辑身份", () => edit(id), "edit"));
+        detail.append(
+          head,
+          el("div", "bp-desc", desc(id) || "这份身份还没有填写人设。"),
         );
-      const rows = new Map();
-      function select(id) {
-        if (choosing) return;
-        selected = id;
-        for (const [key, row] of rows)
-          row.setAttribute("aria-pressed", String(key === id));
-        const info = settings().persona_descriptions?.[id];
-        const content =
-          (typeof info === "string" ? info : info?.description) ||
-          (id === api.user_avatar ? settings().persona_description : "");
-        title.textContent =
-          names[id] || (id === currentId ? ctx().name1 : "") || id;
-        desc.textContent = content || "这份人设还没有填写描述。";
-        desc.scrollTop = 0;
-        confirmChoice.textContent =
-          id === api.user_avatar ? "当前身份 · 关闭" : "切换到此身份";
+        if (book) detail.append(el("small", "bp-lore", "世界书 · " + book));
+        async function perform(fn) {
+          if (locked) return;
+          locked = true;
+          dlg.inert = true;
+          try {
+            await fn();
+          } catch {
+            status.textContent = "操作未完成，请检查当前聊天和身份。";
+          } finally {
+            dlg.inert = false;
+            locked = false;
+          }
+        }
+        if (
+          id === who &&
+          api.setPersonaLockState &&
+          api.isPersonaLocked &&
+          current()
+        ) {
+          for (const type of ["character", "chat"]) {
+            if (type === "chat" && !chatKey()) continue;
+            const state = api.isPersonaLocked(type),
+              target = child();
+            const label =
+              (state ? "解绑" : "绑定") +
+              (type === "chat"
+                ? "本聊天"
+                : isGroup(ctx())
+                  ? "当前群聊"
+                  : "当前角色");
+            actions.append(
+              btn(label, () =>
+                perform(async () => {
+                  if (
+                    api.user_avatar !== id ||
+                    child() !== target ||
+                    api.isPersonaLocked(type) !== state
+                  ) {
+                    draw();
+                    return;
+                  }
+                  await api.setPersonaLockState(!state, type);
+                  draw();
+                  if (api.isPersonaLocked(type) === state)
+                    status.textContent = "绑定状态未改变。";
+                }),
+              ),
+            );
+          }
+        } else if (id !== who) {
+          actions.append(
+            btn(
+              "切换到此身份",
+              () =>
+                perform(async () => {
+                  await api.setUserAvatar(id);
+                  if (api.user_avatar !== id) throw Error();
+                  updateMe(true);
+                  selected = id;
+                  draw();
+                  status.textContent = "已切换，可继续设置绑定。";
+                }),
+              "",
+              "bp-confirm",
+            ),
+          );
+        } else status.textContent = "打开聊天后可以设置身份绑定。";
       }
-      for (const id of choices) {
-        const active = id === currentId,
-          name = names[id] || (active ? ctx().name1 : "") || id;
-        const info = settings().persona_descriptions?.[id];
-        const subtitle = info?.title || info?.description || id;
-        const row = btn(name, () => select(id), "", "bp-choice");
-        const label = el("span", "bp-info");
-        label.append(
-          el("strong", "", name),
-          el("small", "", String(subtitle).slice(0, 100)),
-        );
-        row.replaceChildren(personaImage(id, name), label);
-        if (active) row.append(el("span", "bp-check", "当前"));
-        rows.set(id, row);
-        list.append(row);
-      }
-      if (choices.length) {
-        detail.append(title, desc);
-        status.before(detail);
-        dlg.append(confirmChoice);
-        select(selected);
-      }
+      search.oninput = () => {
+        list.scrollTop = 0;
+        draw();
+      };
+      draw();
     }
-
     const data = read("desk", {}),
       put = () => save("desk", data);
     for (const k of [
@@ -2732,7 +3053,7 @@
         ],
       };
     }
-    function loreLink(i) {
+    function loreLink(i, editNative) {
       const b = line("关联世界书", "book", openList, "读取中"),
         hint = b.querySelector("small");
       b.classList.add("q-lore-link");
@@ -2753,10 +3074,20 @@
       async function openList() {
         const { box, d } = modal("关联世界书");
         box.textContent = "正在读取…";
+        const link = btn(
+          "链接世界书",
+          () => {
+            d.close();
+            editNative("world");
+          },
+          "",
+          "bx-ok",
+        );
         const books = await pending;
         if (!d.open) return;
         if (!books) {
           box.replaceChildren(
+            link,
             btn("读取失败，点此重试", () => {
               d.close();
               b.reload();
@@ -2766,7 +3097,7 @@
           return;
         }
         const { api, main, names } = books;
-        box.replaceChildren();
+        box.replaceChildren(link);
         if (!names.length) box.append(el("small", "", "暂无关联世界书"));
         for (const name of names)
           box.append(
@@ -2913,7 +3244,8 @@
         );
         input.focus();
       };
-      async function editNative() {
+      queueSeed(i);
+      async function editNative(action) {
         if (busy) return;
         busy = true;
         try {
@@ -2927,7 +3259,52 @@
             throw Error();
           nativePanel(
             "char",
-            () => $("#rm_button_selected_ch").click(),
+            async () => {
+              $("#rm_button_selected_ch").click();
+              if (!action) return;
+              const selector = {
+                world: "#world_button",
+                avatar: "#add_avatar_button",
+                first: "#firstmessage_textarea",
+                greetings: ".open_alternate_greetings",
+              }[action];
+              if (!selector) return;
+              for (let j = 0; j < 40; j++) {
+                if (current() !== i.key || !body.classList.contains("q-host"))
+                  return;
+                const n = $(selector);
+                const bound = window
+                  .jQuery?.(
+                    action === "world" ? "#set_character_world" : selector,
+                  )
+                  ?.data?.("chid");
+                if (
+                  n &&
+                  (!["world", "greetings"].includes(action) ||
+                    !window.jQuery ||
+                    Number(bound) === index)
+                ) {
+                  if (action === "world")
+                    n.dispatchEvent(
+                      new MouseEvent("click", {
+                        bubbles: true,
+                        shiftKey: true,
+                      }),
+                    );
+                  else if (action === "first") {
+                    n.scrollIntoView({ block: "center" });
+                    n.focus();
+                  } else {
+                    if (action === "avatar")
+                      $("#avatar_div_div")?.scrollIntoView({ block: "center" });
+                    n.click();
+                  }
+                  return;
+                }
+                await nextPaint();
+              }
+              notice("请在角色编辑页中打开对应功能。");
+            },
             () => {
               if (!body.classList.contains("blue-on")) return;
               const next = entries().find((a) => a.key === i.key);
@@ -3116,7 +3493,17 @@
         const h = sheetBody.querySelector("h2");
         addSpark(h, i);
         let spark = sparkRow(i);
-        sheetBody.append(spark, loreLink(i));
+        sheetBody.append(
+          spark,
+          loreLink(i, editNative),
+          line("修改角色头像", "image", () => editNative("avatar")),
+          line("开场白", "list", () =>
+            sheet("开场白", [
+              ["编辑首条开场白", "edit", () => editNative("first")],
+              ["添加或管理开场白", "add", () => editNative("greetings")],
+            ]),
+          ),
+        );
         card.syncSpark = () => {
           h.classList.remove("qs-name");
           h.textContent = info.alias || i.name;
@@ -3539,12 +3926,161 @@
       return () => leave();
     }
 
+    function flameArt(i, hero) {
+      const key = "spark:" + i.key,
+        file = el("input"),
+        tools = el("div", "bx-flex qs-art"),
+        pick = btn("更换底图", () => file.click()),
+        clear = btn("移除底图", () => change(""));
+      file.type = "file";
+      file.hidden = true;
+      file.accept = "image/png,image/jpeg,image/webp";
+      const paint = () => {
+        const src = looks[key]?.image;
+        hero.classList.toggle("qs-photo", !!src);
+        hero.style.backgroundImage = src
+          ? "linear-gradient(#11182640,#11182699)," + url(src)
+          : "";
+        clear.hidden = !src;
+      };
+      async function change(value) {
+        try {
+          pick.disabled = clear.disabled = true;
+          if (!loaded) throw Error("请等装扮载入后再试");
+          const src = value ? await wallpaper(value) : "";
+          await saveSkin(key, src ? { image: src } : {}, {});
+          paint();
+        } catch {
+          notice("底图未保存，请检查存储空间并使用 15 MB 以内的图片。");
+        } finally {
+          file.value = "";
+          pick.disabled = clear.disabled = false;
+        }
+      }
+      file.onchange = () => {
+        if (file.files[0]) change(file.files[0]);
+      };
+      paint();
+      tools.append(pick, clear, file);
+      return tools;
+    }
+    function mergeDays(key, dates) {
+      const today = localDay(),
+        days = new Set([...dates].filter((d) => d >= today - 29 && d <= today));
+      if (!days.size) return;
+      const r = (data.sparks[key] ??= {
+        first: Math.min(...days),
+        last: null,
+        run: 0,
+        best: 0,
+        floors: 0,
+        waiting: {},
+      });
+      const before = JSON.stringify([r.first, r.last, r.run, r.best]);
+      const start = r.last - r.run + 1;
+      if (r.run)
+        for (
+          let j = Math.max(start, today - 30);
+          j <= Math.min(r.last, today);
+          j++
+        )
+          days.add(j);
+      let prev = null,
+        run = 0;
+      for (const d of [...days].sort((a, b) => a - b)) {
+        run = d === prev + 1 ? run + 1 : 1;
+        if (d === today - 30 && start < d) run = d - start + 1;
+        r.best = Math.max(run, r.best);
+        prev = d;
+      }
+      r.first = Math.min(r.first, ...days);
+      if (prev >= r.last) {
+        r.last = prev;
+        r.run = run;
+      }
+      if (before !== JSON.stringify([r.first, r.last, r.run, r.best])) {
+        put();
+        if (body.classList.contains("blue-on")) {
+          refresh();
+          rows();
+          home.querySelector(".q-card")?.syncSpark?.();
+          const dialog = $(".qs-dialog[open]");
+          if (
+            dialog?.dataset.key === key &&
+            !dialog.querySelector("input:focus")
+          ) {
+            dialog.close();
+            sparkSheet(entries().find((item) => item.key === key));
+          }
+        }
+      }
+    }
+    const pendingSeeds = new Map(),
+      seeded = new Set();
+    let seeding = false;
+    function queueSeed(i) {
+      if (
+        !i ||
+        i.group ||
+        seeded.has(i.key) ||
+        !body.classList.contains("blue-on")
+      )
+        return;
+      pendingSeeds.set(i.key, i);
+      if (!seeding) void seedNext();
+    }
+    async function seedNext() {
+      seeding = true;
+      try {
+        while (pendingSeeds.size && body.classList.contains("blue-on")) {
+          const key = pendingSeeds.has(current())
+            ? current()
+            : pendingSeeds.keys().next().value;
+          const i = pendingSeeds.get(key);
+          pendingSeeds.delete(key);
+          seeded.add(key);
+          const live = relationshipStats(
+            current() === key ? ctx().chat || [] : [],
+            true,
+          );
+          try {
+            const result = await scanHistory(
+              i,
+              live,
+              new AbortController().signal,
+              true,
+            );
+            if (result.partial) seeded.delete(key);
+          } catch {
+            mergeDays(key, live.roundDays);
+            seeded.delete(key);
+          }
+          await new Promise((resolve) => setTimeout(resolve, 160));
+        }
+      } finally {
+        seeding = false;
+      }
+    }
+    function seedRecent() {
+      if (!body.classList.contains("blue-on")) return;
+      queueSeed(active());
+      for (const i of entries()) {
+        if (
+          !i.group &&
+          (Math.max(millis(i.a.date_last_chat), recent[i.key] || 0) >=
+            Date.now() - 31 * 86400000 ||
+            (!millis(i.a.date_last_chat) && i.a.chat_size > 0))
+        )
+          queueSeed(i);
+      }
+    }
     const fileStats = new Map();
-    async function scanHistory(i, live, signal) {
+    async function scanHistory(i, live, signal, seedOnly = false) {
+      const roundDays = new Set(live.roundDays);
       const avatar_url = i.a.avatar,
         ch_name = i.name;
       const norm = (s) => String(s || "").replace(/\.jsonl$/i, "");
-      const activeFile = norm(chatKey());
+      const activeFile = current() === i.key ? norm(chatKey()) : "";
       const host = await import("/script.js").catch(() => ({}));
       const post = async (url, body) => {
         const res = await fetch(url, {
@@ -3574,7 +4110,11 @@
         earliest = live.first ?? Infinity,
         partial = false;
       for (const item of list) {
-        if (signal.aborted) throw Error("closed");
+        if (signal.aborted || (seedOnly && !body.classList.contains("blue-on")))
+          throw Error("closed");
+        const stamp = millis(item?.last_mes);
+        if (seedOnly && stamp > 1e12 && stamp < Date.now() - 31 * 86400000)
+          continue;
         const file_name = norm(item?.file_name);
         if (!file_name) {
           partial = true;
@@ -3613,11 +4153,20 @@
               (!messages.length && Number(item.chat_items) > 0)
             )
               throw Error("chat");
-            if (signal.aborted) throw Error("closed");
-            const { first, count } = relationshipStats(messages, true);
-            stat = { first, count, rev };
+            if (
+              signal.aborted ||
+              (seedOnly && !body.classList.contains("blue-on"))
+            )
+              throw Error("closed");
+            const {
+              first,
+              count,
+              roundDays: dates,
+            } = relationshipStats(messages, true);
+            stat = { first, count, rev, dates };
             fileStats.set(key, stat);
           }
+          for (const day of stat.dates) roundDays.add(day);
           earliest = Math.min(earliest, stat.first ?? Infinity);
           total +=
             file_name === activeFile
@@ -3630,6 +4179,7 @@
       }
       if (!seen.has(activeFile) && (activeFile || !seen.size))
         total += live.count;
+      mergeDays(i.key, roundDays);
       return { total: Math.max(total, live.count), earliest, partial };
     }
     function anniversary(key, today, auto, refresh) {
@@ -3664,6 +4214,8 @@
       );
     }
     function relationshipStats(chat, summaryOnly = false) {
+      const roundDays = new Set();
+      let pendingReply = false;
       const days = new Map(),
         today = localDay();
       let count = 0,
@@ -3687,6 +4239,8 @@
           continue;
         if (!count && !m.is_user) opening = text;
         count++;
+        const matched = pendingReply && !m.is_user;
+        pendingReply = !!m.is_user;
         const raw = m.send_date;
         const legacy =
           typeof raw === "string" &&
@@ -3707,6 +4261,7 @@
           continue;
         const day = localDay(new Date(ms));
         if (day > today) continue;
+        if (matched && day >= today - 29) roundDays.add(day);
         first = Math.min(first ?? day, day);
         if (summaryOnly) continue;
         if (!days.has(day)) days.set(day, []);
@@ -3722,7 +4277,7 @@
         if (duration > 0 && (!peak || duration > peak.duration))
           peak = { day, duration, count: times.length };
       }
-      return { first, count, peak, opening };
+      return { first, count, peak, opening, roundDays };
     }
     function relationship(i) {
       if (!i || i.group || i.key !== current() || $("dialog.qr-bond[open]"))
@@ -3859,6 +4414,10 @@
             paintDate();
           }
           count.textContent = total;
+          const now = sparkInfo(i.key);
+          const numbers = row.querySelectorAll("b");
+          numbers[1].replaceChildren(flame(now), now.days + " 天");
+          numbers[2].textContent = (now.r?.best || 0) + " 天";
           if (partial) label.textContent = "已读楼层";
         })
         .catch(() => {
@@ -4117,7 +4676,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.6 · QQ-Tavern"),
+        el("small", "", "蓝信 3.7 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -4244,6 +4803,7 @@
         C.eventSource.on(ev, (id, type) => {
           if (name === "CHAT_CHANGED") {
             origin = null;
+            queueSeed(active());
             $("#blue-look[open]")?.close();
           }
           if (name === "ONLINE_STATUS_CHANGED") {
@@ -4251,6 +4811,7 @@
             return;
           }
           if (name === "APP_READY") {
+            seedRecent();
             installEntries();
             watchStatus();
           }
