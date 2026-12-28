@@ -84,7 +84,7 @@
     resize();
     window.visualViewport?.addEventListener("resize", resize);
     window.addEventListener("resize", resize);
-    let recent = read("recent", {}),
+    let recent = read("activity", {}),
       posts = read("posts", []),
       pins = read("pins", []),
       tab = 0,
@@ -134,12 +134,25 @@
         "#d781b1",
       ][i.name.charCodeAt(0) % 5];
       if (i.group) n.append(icon("people"));
-      else if (i.a?.avatar && i.a.avatar !== "none") {
+      const groupPhoto =
+        i.group &&
+        /^(data:image\/|blob:|\/[^/]|User Avatars\/|img\/)/i.test(
+          i.a.avatar_url || "",
+        )
+          ? i.a.avatar_url
+          : null;
+      const file = i.group ? i.a.members?.[0] : i.a?.avatar;
+      if (groupPhoto || (file && file !== "none")) {
         let img = el("img");
         img.alt = "";
         img.loading = "lazy";
-        img.onerror = () => img.remove();
-        img.src = ctx().getThumbnailUrl("avatar", i.a.avatar);
+        img.onerror = () => {
+          if (file && file !== "none" && !img.dataset.retry) {
+            img.dataset.retry = "1";
+            img.src = "/characters/" + encodeURIComponent(file);
+          } else img.remove();
+        };
+        img.src = groupPhoto || ctx().getThumbnailUrl("avatar", file);
         n.append(img);
       }
       return n;
@@ -151,7 +164,132 @@
         ? d.toTimeString().slice(0, 5)
         : d.getMonth() + 1 + "/" + d.getDate();
     };
+    function millis(raw) {
+      if (!raw) return 0;
+      let n = Number(raw);
+      if (!Number.isFinite(n)) n = Date.parse(raw);
+      if (!Number.isFinite(n)) return 0;
+      return n > 1e9 && n < 1e11 ? n * 1000 : n;
+    }
+    const chatRoot = $("#chat");
+    const watching = new Set();
+    let scheduled = false;
+    function decorate(m) {
+      if (!chatRoot.contains(m) || m.getAttribute("is_system") === "true")
+        return;
+      const box = m.querySelector(":scope > .mes_block"),
+        text = box?.querySelector(":scope > .mes_text");
+      if (!text) return;
+      const avatar = m.querySelector(":scope > .mesAvatarWrapper > .avatar");
+      if (avatar) {
+        avatar.setAttribute("role", "button");
+        avatar.tabIndex = 0;
+        avatar.setAttribute("aria-label", "消息操作与思维链");
+        avatar.setAttribute(
+          "aria-expanded",
+          String(m.classList.contains("blue-tools")),
+        );
+      }
+      const id = m.getAttribute("mesid"),
+        data = id && ctx().chat?.[Number(id)];
+      const raw =
+        box.querySelector(".ch_name .timestamp")?.textContent?.trim() || "";
+      let dt = millis(data?.send_date) || millis(raw);
+      const h = raw.match(/(\d{1,2}):(\d{2})/);
+      const clock = dt
+        ? new Date(dt).toTimeString().slice(0, 5)
+        : h
+          ? h[0]
+          : "";
+      const timer = m
+        .querySelector(".mesAvatarWrapper .mes_timer")
+        ?.textContent?.trim();
+      const tokens =
+        m
+          .querySelector(".mesAvatarWrapper .tokenCounterDisplay")
+          ?.textContent?.trim() ||
+        (data?.extra?.token_count ? data.extra.token_count + "t" : "");
+      const label = [clock, timer, tokens].filter(Boolean).join("  ·  ");
+      if (label) text.dataset.blueMeta = label;
+      else delete text.dataset.blueMeta;
+      if (
+        ctx().groupId != null &&
+        ctx().groupId !== "" &&
+        m.getAttribute("is_user") !== "true"
+      )
+        text.dataset.blueName =
+          box.querySelector(".ch_name .name_text")?.textContent || "";
+      else delete text.dataset.blueName;
+    }
+    function queue(m) {
+      if (!m) return;
+      watching.add(m);
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(() => {
+        scheduled = false;
+        if (body.classList.contains("blue-on")) watching.forEach(decorate);
+        watching.clear();
+      });
+    }
+    const observer = new MutationObserver((records) => {
+      for (const r of records) {
+        const t = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+        if (!t) continue;
+        if (t.closest(".mes_text,.mes_reasoning")) continue;
+        const row = t.closest(".mes");
+        if (row) queue(row);
+        else
+          for (const node of r.addedNodes)
+            if (node.nodeType === 1) {
+              if (node.matches(".mes")) queue(node);
+              else node.querySelectorAll(".mes").forEach(queue);
+            }
+      }
+    });
+    function toggleTools(e) {
+      if (
+        !body.classList.contains("blue-on") ||
+        (e.type === "keydown" && !["Enter", " "].includes(e.key))
+      )
+        return;
+      const a = e.target.closest(".mesAvatarWrapper > .avatar"),
+        m = a?.closest('.mes:not([is_system="true"])');
+      if (!m || !chatRoot.contains(m)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const open = m.classList.toggle("blue-tools");
+      a.setAttribute("aria-expanded", String(open));
+    }
+    chatRoot.addEventListener("click", toggleTools, true);
+    chatRoot.addEventListener("keydown", toggleTools, true);
     function enable(on) {
+      if (on) {
+        observer.observe(chatRoot, {
+          subtree: true,
+          childList: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ["mesid", "is_user", "is_system"],
+        });
+        chatRoot.querySelectorAll(".mes").forEach(queue);
+      } else {
+        observer.disconnect();
+        chatRoot
+          .querySelectorAll(".blue-tools")
+          .forEach((m) => m.classList.remove("blue-tools"));
+        chatRoot
+          .querySelectorAll(".mesAvatarWrapper > .avatar[aria-expanded]")
+          .forEach((a) => {
+            for (const key of [
+              "aria-expanded",
+              "role",
+              "tabindex",
+              "aria-label",
+            ])
+              a.removeAttribute(key);
+          });
+      }
       body.classList.toggle("blue-on", on);
       save("on", on);
       launch.hidden = on;
@@ -259,13 +397,14 @@
           (!filter || Boolean(i.group) === (filter === 2)) &&
           i.name.toLowerCase().includes(query.trim().toLowerCase()),
       );
-      const stamp = (i) => recent[i.key] || Number(i.a.date_last_chat) || 0;
+      const stamp = (i) =>
+        Math.max(Number(recent[i.key]) || 0, millis(i.a.date_last_chat));
       const selected = current();
-      const rank = (i) =>
-        pins.includes(i.key) ? 2 : i.key === selected ? 1 : 0;
+      const rank = (i) => Number(tab === 0 && pins.includes(i.key));
       items.sort(
         (a, b) =>
-          (tab === 0 && (rank(b) - rank(a) || stamp(b) - stamp(a))) ||
+          rank(b) - rank(a) ||
+          stamp(b) - stamp(a) ||
           a.name.localeCompare(b.name, "zh"),
       );
       view.replaceChildren();
@@ -290,7 +429,11 @@
             top = el("div");
           top.append(
             el("strong", "", i.name),
-            el("small", "", tab ? (i.group ? "群聊" : "好友") : time(stamp(i))),
+            el(
+              "small",
+              "",
+              time(stamp(i)) || (tab ? (i.group ? "群聊" : "好友") : ""),
+            ),
           );
           const tags = i.a.tags || i.a.data?.tags;
           const desc = i.group
@@ -336,8 +479,7 @@
           }
         }
         if (current() !== i.key) throw Error();
-        recent[i.key] = Date.now();
-        save("recent", recent);
+
         body.classList.add("blue-chat");
         tray.hidden = true;
         tab = 0;
@@ -503,6 +645,10 @@
       let c = ctx(),
         k = current(),
         m = c.chat?.at(-1);
+      queue(
+        chatRoot.querySelector(".mes.last_mes") ||
+          chatRoot.querySelector(".mes:last-child"),
+      );
       if (k)
         previews.set(
           k,
@@ -539,9 +685,12 @@
       const ev = C.eventTypes?.[name];
       if (ev)
         C.eventSource.on(ev, () => {
-          if (name.startsWith("MESSAGE_") && current()) {
+          if (
+            ["MESSAGE_SENT", "MESSAGE_RECEIVED"].includes(name) &&
+            current()
+          ) {
             recent[current()] = Date.now();
-            save("recent", recent);
+            save("activity", recent);
           }
           sync();
         });
