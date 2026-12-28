@@ -462,13 +462,18 @@
     async function fontChange(src) {
       if (loadedFont === src) return;
       loadedFont = src;
+      body.classList.remove("blue-font");
       if (fontFace) document.fonts.delete(fontFace);
+      fontFace = null;
       if (!src) return;
       try {
         const f = await new FontFace("BlueCustom", url(src)).load();
-        if (src === loadedFont) document.fonts.add((fontFace = f));
+        if (src !== loadedFont) return;
+        document.fonts.add((fontFace = f));
+        body.classList.add("blue-font");
       } catch {
-        window.toastr?.warning("字体未能加载，已使用系统字体");
+        if (src === loadedFont)
+          window.toastr?.warning("字体未能加载，已跟随酒馆字体");
       }
     }
     function extraLook(p, set) {
@@ -996,6 +1001,13 @@
           (groups[r.dataset.slider] || wall).append(r);
         else frames.append(r);
       }
+      font?.append(
+        el(
+          "small",
+          "",
+          "默认跟随酒馆和字体插件。移除已上传的字体即可恢复跟随。",
+        ),
+      );
       frames.append(note);
       const chips = el("div", "q-chips");
       for (const v of ["#1689ed", "#8970cd", "#d75f90", "#16897e", "#bd7724"]) {
@@ -1027,7 +1039,7 @@
       dlg.replaceChildren(top, picker, sample, err, pane);
       function updateSummary() {
         if (global)
-          hints["全局字体"].textContent = draft.font ? "自定义" : "系统默认";
+          hints["全局字体"].textContent = draft.font ? "自定义" : "跟随酒馆";
         hints["字号"].textContent = (global ? draft.ui : draft.size) + " px";
         hints["头像框"].textContent =
           draft.botFrame || draft.selfFrame ? "已设置" : "无";
@@ -4042,7 +4054,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.4 · QQ-Tavern"),
+        el("small", "", "蓝信 3.5 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
