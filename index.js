@@ -1097,7 +1097,70 @@
       dlg.showModal();
     }
 
+    // The host mounts its own dialogs beside the drawer. Keep the original
+    // controls and listeners intact, including the host's close/save handling.
+    function mountManager(dialog) {
+      const list = dialog.querySelector(".extensions_info");
+      const tools = list?.querySelector(".extensions_toolbar");
+      if (!tools || tools.querySelector(".bq-search")) return;
+      const search = el("label", "bq-search");
+      const input = el("input");
+      input.type = "search";
+      input.placeholder = "搜索扩展";
+      input.setAttribute("aria-label", input.placeholder);
+      input.autocomplete = "off";
+      const empty = el("div", "bq-empty", "没有找到匹配的扩展");
+      empty.hidden = true;
+      search.append(icon("find"), input);
+      tools.prepend(search);
+      tools.after(empty);
+      input.oninput = () => {
+        const word = input.value.trim().toLowerCase();
+        let hits = 0;
+        for (const item of list.querySelectorAll(".extension_block")) {
+          const text =
+            (item.querySelector(".extension_text_block")?.textContent || "") +
+            " " +
+            (item.dataset.name || "");
+          const visible = text.toLowerCase().includes(word);
+          item.classList.toggle("bq-filtered", !visible);
+          if (visible) hits++;
+        }
+        empty.hidden = !!hits || !word;
+        const pane = dialog.querySelector(".popup-content");
+        if (pane) pane.scrollTop = 0;
+      };
+      input.onkeydown = (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          input.blur();
+        }
+      };
+    }
+    const managerObserver = new MutationObserver((records) => {
+      for (const record of records)
+        for (const node of record.addedNodes)
+          if (node.nodeType === 1 && node.matches("dialog.popup"))
+            mountManager(node);
+    });
+    function watchManager(on) {
+      managerObserver.disconnect();
+      if (on) {
+        managerObserver.observe(body, { childList: true });
+        document.querySelectorAll("dialog.popup[open]").forEach(mountManager);
+      } else {
+        for (const node of document.querySelectorAll(
+          "dialog.popup .extensions_info :is(.bq-search,.bq-empty)",
+        ))
+          node.remove();
+        document
+          .querySelectorAll("dialog.popup .bq-filtered")
+          .forEach((n) => n.classList.remove("bq-filtered"));
+      }
+    }
     function enable(on) {
+      watchManager(on);
       if (on) {
         observer.observe(chatRoot, {
           subtree: true,
@@ -4054,7 +4117,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.5 · QQ-Tavern"),
+        el("small", "", "蓝信 3.6 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
