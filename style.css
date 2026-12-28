@@ -3994,3 +3994,541 @@ dialog.blue.qr-bond .bx-body button.qr-date {
   width: 13px;
   height: 13px;
 }
+
+/* Host dialogs live outside the active drawer. Keep media and crop tools native. */
+body.blue-on
+  :is(
+    dialog.popup:not(
+        :has(
+          .img_enlarged_container,
+          .popup-crop-wrap:not(:empty) .cropper-container
+        )
+      ),
+    #select_chat_popup,
+    #dialogue_popup,
+    #character_popup,
+    #world_popup
+  ) {
+  --SmartThemeBodyColor: var(--q-ink);
+  --SmartThemeBorderColor: var(--q-rule);
+  --SmartThemeBlurTintColor: var(--q-paper);
+  --SmartThemeShadowColor: transparent;
+  --SmartThemeQuoteColor: var(--b-theme);
+  --mainFontSize: var(--b-ui);
+  --black30a: var(--q-soft);
+  --black50a: var(--q-soft);
+  --white30a: var(--q-rule);
+  background: var(--q-paper) !important;
+  color: var(--q-ink) !important;
+  border: 1px solid var(--q-rule) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 14px 54px #0a173329 !important;
+  text-shadow: none !important;
+  font-size: var(--b-ui);
+  scrollbar-color: color-mix(in srgb, var(--q-ink) 18%, transparent) transparent;
+  scrollbar-width: thin;
+}
+body.blue-on dialog.popup:not(:has(.img_enlarged_container))::backdrop {
+  background: rgb(12 20 36 / 0.32) !important;
+  backdrop-filter: blur(3px);
+}
+body.blue-on
+  :is(dialog.popup, #select_chat_popup, #dialogue_popup)
+  :is(.popup-content, #select_chat_div, .extensions_info) {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--q-ink) 16%, transparent) transparent;
+}
+body.blue-on
+  :is(dialog.popup, #select_chat_popup, #dialogue_popup)
+  :is(.popup-content, #select_chat_div)::-webkit-scrollbar {
+  width: 3px;
+}
+body.blue-on
+  :is(dialog.popup, #select_chat_popup, #dialogue_popup)
+  :is(.popup-content, #select_chat_div)::-webkit-scrollbar-thumb {
+  background: var(--q-rule) !important;
+}
+body.blue-on
+  :is(dialog.popup, #select_chat_popup, #dialogue_popup)
+  :is(h3, h4, .popup-header) {
+  font-weight: 550;
+  font-size: 1.08em;
+  line-height: 1.5;
+  text-shadow: none;
+}
+body.blue-on
+  :is(dialog.popup, #select_chat_popup, #dialogue_popup)
+  :is(
+    .text_pole,
+    .popup-input,
+    select,
+    input[type="search"],
+    input[type="url"]
+  ) {
+  color: var(--q-ink) !important;
+  background: var(--q-soft) !important;
+  border: 1px solid transparent !important;
+  border-radius: 11px !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+  max-width: 100%;
+  font-size: var(--b-ui);
+}
+body.blue-on
+  :is(dialog.popup, #select_chat_popup, #dialogue_popup)
+  :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--b-theme);
+  outline-offset: -2px;
+}
+body.blue-on
+  :is(dialog.popup, #select_chat_popup, #dialogue_popup)
+  :is(input[type="checkbox"], input[type="radio"], input[type="range"]) {
+  accent-color: var(--b-theme);
+}
+body.blue-on dialog.popup .popup-controls {
+  gap: 9px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  max-width: 100%;
+}
+body.blue-on
+  :is(dialog.popup .popup-controls, #select_chat_popup, #dialogue_popup)
+  .menu_button:not(.popup-button-ok, .redWarningBG, .active) {
+  border: none !important;
+  border-radius: 12px !important;
+  background: var(--q-soft) !important;
+  color: var(--q-ink) !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: var(--b-ui);
+  line-height: 1.4;
+}
+body.blue-on
+  dialog.popup:has(
+    .extensions_info,
+    .popup-input:not(.displayNone):not([style*="display: none"])
+  )
+  .popup-controls
+  .menu_button.popup-button-ok:not(.redWarningBG, .active) {
+  background: var(--b-theme) !important;
+  color: var(--b-theme-ink) !important;
+  min-width: 6em;
+}
+body.blue-on dialog.popup .popup-button-close {
+  color: var(--q-gray);
+  filter: none;
+  background: var(--q-paper);
+  border-radius: 50%;
+}
+body.blue-on #select_chat_popup {
+  padding: 14px;
+  max-width: min(96vw, 750px);
+}
+body.blue-on #select_chat_popup .select_chat_block {
+  padding: 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--q-soft);
+  margin-top: 8px;
+  min-width: 0;
+  gap: 7px;
+}
+body.blue-on #select_chat_popup .select_chat_block:is([highlight], :hover) {
+  background: color-mix(in srgb, var(--b-theme) 12%, var(--q-paper));
+}
+body.blue-on #select_chat_popup .select_chat_block_filename {
+  font-weight: 550;
+  color: var(--q-ink);
+}
+body.blue-on #select_chat_popup :is(.select_chat_info, .select_chat_block_mes) {
+  color: var(--q-gray);
+  font-size: var(--q-small);
+}
+
+/* Extension manager */
+body.blue-on dialog.popup:has(.extensions_info) {
+  padding: 0 !important;
+  width: min(720px, 96vw) !important;
+  max-width: 96vw !important;
+  height: min(86dvh, 850px) !important;
+  max-height: calc(
+    100dvh - var(--blue-top, 0px) - var(--blue-bottom, 0px) - 24px
+  ) !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box;
+}
+body.blue-on dialog.popup:has(.extensions_info) .popup-body {
+  min-height: 0 !important;
+  max-height: 100% !important;
+  padding: 0;
+  box-sizing: border-box;
+}
+body.blue-on dialog.popup:has(.extensions_info) .popup-content {
+  padding: 0 16px 14px !important;
+  margin: 0 !important;
+  min-height: 0;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+}
+body.blue-on dialog.popup:has(.extensions_info) .popup-controls {
+  align-self: stretch;
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--q-rule);
+  flex: none;
+  background: var(--q-paper);
+  justify-content: center;
+}
+body.blue-on
+  dialog.popup:has(.extensions_info)
+  .popup-controls
+  button.popup-button-ok {
+  width: min(100%, 320px);
+  min-height: 38px;
+  justify-content: center;
+}
+body.blue-on dialog.popup .extensions_info {
+  color: var(--q-ink);
+  font-size: var(--b-ui);
+  line-height: 1.5;
+  text-align: left;
+  min-width: 0;
+}
+body.blue-on dialog.popup .extensions_info .extensions_toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 14px 0 12px;
+  margin: 0;
+  background: var(--q-paper) !important;
+  border-bottom: 1px solid var(--q-rule);
+}
+body.blue-on dialog.popup .extensions_toolbar .expander {
+  display: none;
+}
+body.blue-on
+  dialog.popup
+  .extensions_info
+  :is(.extensions_toolbar, .third_party_toolbar)
+  .menu_button {
+  font-size: var(--q-small);
+  font-weight: 500;
+  min-height: 34px;
+  line-height: 1.4;
+  border: none !important;
+  color: var(--q-ink) !important;
+  background: var(--q-soft) !important;
+  border-radius: 10px !important;
+  padding: 6px 8px;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  justify-content: center;
+}
+body.blue-on dialog.popup .extensions_toolbar button.menu_button {
+  flex: 1 1 max-content;
+  margin: 0;
+  width: auto;
+}
+body.blue-on dialog.popup .extensions_toolbar button.menu_button:first-of-type {
+  color: var(--b-theme) !important;
+  background: color-mix(in srgb, var(--b-theme) 10%, var(--q-paper)) !important;
+}
+body.blue-on dialog.popup .bq-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 0 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0 12px;
+  height: 37px;
+  color: var(--q-gray);
+  border-radius: 12px;
+  background: var(--q-soft);
+  margin: 0;
+}
+body.blue-on dialog.popup .bq-search svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+body.blue-on dialog.popup .bq-search input[type="search"] {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  flex: 1;
+  height: 100%;
+  outline: none;
+  border: 0 !important;
+  background: none !important;
+}
+body.blue-on dialog.popup .bq-search:focus-within {
+  box-shadow: inset 0 0 0 1px var(--b-theme);
+}
+body.blue-on dialog.popup .bq-empty:not([hidden]) {
+  color: var(--q-gray);
+  padding: 16px 0;
+  text-align: center;
+}
+body.blue-on dialog.popup .extensions_info .bq-filtered,
+body.blue-on
+  dialog.popup
+  .extensions_info
+  > div:has(> .bq-filtered):not(:has(> .extension_block:not(.bq-filtered))) {
+  display: none !important;
+}
+body.blue-on dialog.popup .extensions_info h3 {
+  margin: 16px 0 6px;
+  color: var(--q-gray);
+  font-size: var(--q-small);
+  font-weight: 500;
+}
+body.blue-on dialog.popup .extensions_info .extension_block {
+  display: grid;
+  grid-template-columns: 30px 20px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 8px;
+  padding: 12px 0;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--q-rule);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+body.blue-on dialog.popup .extensions_info .extension_toggle {
+  display: grid;
+  place-items: center;
+  min-height: 30px;
+}
+body.blue-on dialog.popup .extension_toggle input[type="checkbox"] {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  position: relative;
+  box-sizing: border-box;
+  width: 30px !important;
+  height: 18px !important;
+  min-width: 30px;
+  min-height: 18px;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 99px !important;
+  box-shadow: none !important;
+  transform: none !important;
+  background: color-mix(in srgb, var(--q-ink) 22%, var(--q-paper)) !important;
+}
+body.blue-on dialog.popup .extension_toggle input[type="checkbox"]:checked {
+  background: var(--b-theme) !important;
+}
+body.blue-on dialog.popup .extension_toggle input[type="checkbox"]::before {
+  display: none !important;
+}
+body.blue-on dialog.popup .extension_toggle input[type="checkbox"]::after {
+  content: "" !important;
+  display: block !important;
+  position: absolute;
+  inset: 3px auto auto 3px;
+  width: 12px;
+  height: 12px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #0002;
+  transition: transform 0.15s;
+}
+body.blue-on
+  dialog.popup
+  .extension_toggle
+  input[type="checkbox"]:checked::after {
+  transform: translateX(12px);
+}
+body.blue-on dialog.popup .extension_toggle input:disabled {
+  opacity: 0.45;
+}
+body.blue-on dialog.popup .extension_icon {
+  color: var(--q-gray);
+  text-align: center;
+  font-size: 1em;
+}
+body.blue-on dialog.popup .extensions_info .extension_text_block {
+  white-space: normal;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body.blue-on
+  dialog.popup
+  .extension_text_block
+  :is(.extension_enabled, .extension_name) {
+  font-weight: 500;
+  font-size: 1em;
+}
+body.blue-on
+  dialog.popup
+  .extension_text_block
+  :is(
+    .extension_disabled,
+    .extension_missing,
+    .extension_modules,
+    .extension_author,
+    .extension_version
+  ) {
+  color: var(--q-gray);
+  font-weight: 400;
+}
+body.blue-on
+  dialog.popup
+  .extension_text_block
+  :is(.extension_modules, .extension_author, .extension_version) {
+  font-size: var(--q-small);
+  opacity: 1;
+  line-height: 1.6;
+}
+body.blue-on dialog.popup .extension_text_block .extension_version {
+  margin-left: 6px;
+}
+body.blue-on dialog.popup .extensions_info .extension_actions {
+  grid-column: 3;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+body.blue-on dialog.popup .extensions_info .extension_actions:empty {
+  display: none;
+}
+body.blue-on dialog.popup .extension_actions .menu_button {
+  border: none !important;
+  border-radius: 10px !important;
+  background: var(--q-soft) !important;
+  color: var(--q-ink) !important;
+  box-shadow: none !important;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+  align-items: center;
+}
+body.blue-on dialog.popup .extension_actions .btn_delete.menu_button {
+  color: #df545d !important;
+}
+@media (max-height: 480px) {
+  body.blue-on dialog.popup .extensions_info .extensions_toolbar {
+    position: static;
+  }
+}
+body.blue-on dialog.popup:has(.extensions_info) .popup-content:focus {
+  outline: none !important;
+}
+body.blue-on dialog.popup:has(.extensions_info) .popup-content:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--q-rule);
+}
+body.blue-on dialog.popup .popup-controls .menu_button.popup-button-ok {
+  border-radius: 12px !important;
+  padding: 7px 16px;
+  min-height: 36px;
+  box-shadow: none !important;
+  border: 0 !important;
+  font-size: var(--b-ui);
+}
+body.blue-on dialog.popup .extensions_info .extension_text_block a {
+  text-decoration: none;
+}
+body.blue-on
+  dialog.popup
+  .extensions_info
+  .extension_text_block
+  .extension_modules {
+  white-space: normal;
+}
+body.blue-on #shadow_select_chat_popup #select_chat_popup {
+  box-sizing: border-box;
+  max-width: min(96vw, 750px);
+  max-height: 92dvh;
+  margin: auto;
+}
+body.blue-on #select_chat_popup #select_chat_search {
+  padding: 9px 12px;
+}
+body.blue-on #select_chat_popup #select_chat_div {
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+body.blue-on dialog.popup .popup-input {
+  padding: 9px 12px;
+  box-sizing: border-box;
+}
+body.blue-on
+  dialog.popup:has(.extensions_info)
+  .popup-button-close:not(.displayNone) {
+  right: 10px;
+  top: 10px;
+}
+body.blue-on #select_chat_popup > [name="selectChatPopupHeader"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: center;
+}
+body.blue-on #select_chat_popup #select_chat_import {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+body.blue-on #select_chat_popup #selectChatPopupHeaderText {
+  grid-area: 1/1/2/3;
+  text-align: left;
+  font-size: 1.1em;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+body.blue-on #select_chat_popup #select_chat_cross {
+  grid-area: 1/3;
+  justify-self: end;
+  color: var(--q-gray);
+  padding: 6px;
+  background: none;
+  border: none;
+}
+body.blue-on #select_chat_popup #select_chat_search {
+  grid-area: 3/1/4/-1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+body.blue-on
+  #select_chat_popup
+  :is(#newChatFromManageScreenButton, #chat_import_button) {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  justify-content: center;
+  white-space: normal;
+}
+body.blue-on #select_chat_popup #newChatFromManageScreenButton {
+  grid-area: 2/1;
+}
+body.blue-on #select_chat_popup #chat_import_button {
+  grid-area: 2/2/3/4;
+}
+@media (max-height: 480px) {
+  body.blue-on #select_chat_popup > [name="selectChatPopupHeader"] {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+  }
+  body.blue-on #select_chat_popup #select_chat_cross {
+    grid-area: 1/4;
+  }
+  body.blue-on #select_chat_popup #chat_import_button {
+    grid-area: 2/2;
+  }
+  body.blue-on #select_chat_popup #select_chat_search {
+    grid-area: 2/3/3/-1;
+  }
+}
