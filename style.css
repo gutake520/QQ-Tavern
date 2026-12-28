@@ -2,7 +2,6 @@
 .blue * {
   box-sizing: border-box;
   text-shadow: none !important;
-  font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
   letter-spacing: normal;
 }
 .blue {
@@ -23,7 +22,9 @@ button.blue,
   background: transparent;
   box-shadow: none;
   outline-offset: -2px;
-  font: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: inherit;
   color: inherit;
   padding: 0;
   min-width: 0;
@@ -767,10 +768,9 @@ body.blue-on
   width: auto !important;
   height: auto !important;
   margin: 5px 0 -2px !important;
-  line-height: 1.35 !important;
-  font:
-    normal 11px/1.4 system-ui,
-    sans-serif !important;
+  font-size: 11px !important;
+  font-weight: normal !important;
+  line-height: 1.4 !important;
   text-align: right !important;
   color: #72839a !important;
   background: none !important;
@@ -799,7 +799,9 @@ body.blue-on
   content: attr(data-blue-name) !important;
   position: static !important;
   display: block !important;
-  font: 600 12px/1.5 system-ui !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1.5 !important;
   color: #267aca !important;
   margin: 0 0 5px !important;
 }
@@ -1259,7 +1261,8 @@ body.blue-on #sheld #send_form #send_but {
   display: block;
   min-width: 0;
   width: 100%;
-  font: 12px/26px monospace;
+  font-size: 12px;
+  line-height: 26px;
   text-align: center;
   color: #4c6079;
   background: #f4f7fb;
@@ -1305,7 +1308,8 @@ body.blue-on
   > .ch_name::before {
   content: "不发给 AI";
   color: #5d6f84;
-  font: 12px/18px system-ui;
+  font-size: 12px;
+  line-height: 18px;
   padding: 2px 6px;
   flex-basis: 100%;
 }
@@ -1750,7 +1754,9 @@ dialog.bx::backdrop {
   flex: 1;
 }
 .bx .bx-body :is(input:not([type="file"]), textarea, select) {
-  font: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: inherit;
   background: var(--bx-soft, #f3f6fa);
   color: inherit;
   border: 0;
@@ -2255,12 +2261,37 @@ body.bd-dark.blue-on #sheld #chat {
     animation: none !important;
   }
 }
-.blue,
-.blue *:not(.fa-solid),
-body.blue-on #send_textarea,
-body.blue-on #sheld #chat .mes .mes_text {
-  font-family:
-    BlueCustom, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif !important;
+/* Leave host and plugin typography in control unless an uploaded face loaded. */
+:where(.blue)
+  :is(input, button, textarea, select):where(
+    :not([class*="fa-"], .fa, .fas, .far, .fab)
+  ),
+:where(button.blue) {
+  font-family: inherit;
+}
+body.blue-font:is(.blue-on, .q-host)
+  :where(.blue, .q-page, #sheld, #options, #extensionsMenu) {
+  --mainFontFamily: BlueCustom, sans-serif;
+}
+body.blue-font:is(.blue-on, .q-host)
+  :is(
+    .blue,
+    .q-page,
+    #options,
+    #extensionsMenu,
+    #send_textarea,
+    #chat .mes_text
+  ),
+body.blue-font:is(.blue-on, .q-host)
+  :is(.blue, .q-page)
+  :is(input, button, textarea, select, label):not(
+    [class*="fa-"],
+    .fa,
+    .fas,
+    .far,
+    .fab
+  ) {
+  font-family: BlueCustom, sans-serif;
 }
 #blue-home,
 #blue-bar,
@@ -2452,7 +2483,6 @@ dialog.blue {
   --q-soft: var(--bx-soft, #eff3f9);
   --q-rule: color-mix(in srgb, var(--q-ink) 8%, transparent);
   --q-glass: color-mix(in srgb, var(--q-paper) 83%, transparent);
-  --q-font: BlueCustom, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
   --q-small: max(11px, calc(var(--b-ui) - 2px));
 }
 body.blue-on .blue,
@@ -2569,25 +2599,6 @@ body.blue-on #sheld #chat {
 body.blue-on.bd-wall #sheld #chat {
   background: transparent !important;
 }
-body.blue-on
-  #sheld
-  #chat
-  .mes[is_user]
-  > .mes_block
-  > .mes_text
-  > :is(p, ul, ol, blockquote),
-body.blue-on
-  #sheld
-  #chat
-  .mes[is_user]
-  > .mes_block
-  > .mes_text
-  :is(q, em, strong) {
-  font-family: var(--q-font) !important;
-}
-body.blue-on #sheld #chat .mes .mes_text {
-  font-family: var(--q-font) !important;
-}
 body.blue-on #sheld #form_sheld #send_form {
   padding: 8px 12px 3px !important;
   background: color-mix(in srgb, var(--q-soft) 76%, transparent) !important;
@@ -2604,7 +2615,8 @@ body.blue-on #sheld #send_form #nonQRFormItems #send_textarea {
   width: 100% !important;
   min-height: 37px !important;
   padding: 8px 14px !important;
-  font: var(--b-ui)/1.45 var(--q-font) !important;
+  font-size: var(--b-ui) !important;
+  line-height: 1.45 !important;
   background: var(--q-paper) !important;
   color: var(--q-ink) !important;
   border: 1px solid var(--q-rule) !important;
@@ -2637,7 +2649,10 @@ body.blue-on #sheld #send_form #rightSendForm #send_but {
 }
 body.blue-on #sheld #send_form #send_but::before {
   content: "发送" !important;
-  font: 500 var(--b-ui)/1 var(--q-font) !important;
+  font-size: var(--b-ui) !important;
+  line-height: 1 !important;
+  font-weight: 500 !important;
+  font-family: var(--mainFontFamily, sans-serif);
   letter-spacing: 0;
 }
 body.blue-on #sheld #send_form #nonQRFormItems #leftSendForm {
@@ -2703,7 +2718,6 @@ body.blue-on :is(#options, #extensionsMenu) {
   border-radius: 15px !important;
   box-shadow: 0 9px 32px #17274319 !important;
   --SmartThemeBodyColor: var(--q-ink);
-  font-family: var(--q-font);
   font-size: var(--b-ui);
 }
 /* Contact card */
@@ -3095,7 +3109,6 @@ body.q-host #top-settings-holder .q-active .q-page.openDrawer {
   --SmartThemeShadowColor: transparent;
   --SmartThemeEmColor: var(--q-gray);
   --SmartThemeQuoteColor: var(--b-theme);
-  --mainFontFamily: var(--q-font);
   --mainFontSize: var(--b-ui);
   --black30a: var(--q-soft);
   --black50a: var(--q-soft);
@@ -3119,7 +3132,8 @@ body.q-host #top-settings-holder .q-active .q-page.openDrawer {
   max-height: calc(var(--blue-height) - var(--q-top)) !important;
   box-sizing: border-box;
   padding: 10px 16px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
-  font: var(--b-ui)/1.5 var(--q-font);
+  font-size: var(--b-ui);
+  line-height: 1.5;
   text-shadow: none !important;
   scrollbar-color: #91a2ba41 transparent;
   scrollbar-width: thin;
@@ -3141,7 +3155,6 @@ body.q-host
     textarea,
     button:not([class*="fa-"])
   ) {
-  font-family: var(--q-font) !important;
   text-shadow: none !important;
 }
 body.q-host .q-page :is(h3, h4) {
@@ -3707,7 +3720,9 @@ dialog.blue:has(.qs-cardtext) .q-original {
   display: block;
   min-width: 0;
   margin: 0;
-  font: inherit !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+  font-weight: inherit !important;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
