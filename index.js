@@ -3,6 +3,14 @@
   const $ = (s) => document.querySelector(s),
     ctx = () => window.SillyTavern?.getContext?.();
   const shapes = {
+    shirt: "M8 3a4 4 0 0 0 8 0l6 3-2 5-3-1v11H7V10l-3 1-2-5Z",
+    id: "M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM8 8a2 2 0 1 0 .1 0M5 16q3-5 6 0M15 9h4m-4 5h4",
+    plus: "M12 3a9 9 0 1 1-.01 0M7.5 12h9M12 7.5v9",
+    ring: "M5 17a9 9 0 1 1 14 0M3 21l4-5m14 5-4-5",
+    type: "M2 6V4h13v2M8.5 4v16M5 20h7m1-9h9m-4.5 0v9m-2.5 0h5",
+    swap: "M4 8h16l-4-4M20 16H4l4 4",
+    pin: "M14 3l7 7-5 1-3 6-6-6 6-3ZM3 21l7-7",
+
     floor: "M4 8h16M3 16h16M10 3 6 21M18 3l-4 18",
     clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 6v6l4 2",
     palette:
@@ -40,7 +48,7 @@
     let n = el("span", "b-icon");
     n.innerHTML =
       '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' +
-      (k === "more" ? 4 : 1.8) +
+      (k === "more" ? 3.3 : 1.55) +
       '" stroke-linecap="round" stroke-linejoin="round"><path d="' +
       shapes[k] +
       '"/></svg>';
@@ -294,15 +302,15 @@
     chatRoot.addEventListener("keydown", toggleTools, true);
     const defaults = {
       mode: "auto",
-      size: 16,
-      theme: "#147ff5",
-      mine: "#1689ff",
+      size: 15,
+      theme: "#1689ed",
+      mine: "#1689ed",
       theirs: "#ffffff",
       selfFrame: "",
       botFrame: "",
       scale: 125,
-      ui: 16,
-      radius: 16,
+      ui: 14,
+      radius: 13,
       width: 100,
       opacity: 100,
       shade: 45,
@@ -313,6 +321,7 @@
       bg: "",
       messages: "",
       contacts: "",
+      profileCover: "",
       cover: "",
       font: "",
     };
@@ -497,7 +506,7 @@
       for (const [k, [min, max]] of Object.entries(bounds))
         if (Number.isInteger(raw?.[k]))
           p[k] = Math.max(min, Math.min(max, raw[k]));
-      for (const k of ["bg", "messages", "contacts", "cover"])
+      for (const k of ["bg", "messages", "contacts", "cover", "profileCover"])
         if (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(raw?.[k]))
           p[k] = raw[k];
       if (/^data:font\/ttf;base64,[A-Za-z0-9+/=]+$/.test(raw?.font))
@@ -513,7 +522,7 @@
           let c = parseInt(v, 16) / 255;
           return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
         });
-      return r * 0.2126 + g * 0.7152 + b * 0.0722 > 0.183
+      return r * 0.2126 + g * 0.7152 + b * 0.0722 > 0.32
         ? "#101827"
         : "#ffffff";
     }
@@ -556,13 +565,17 @@
         URL.revokeObjectURL(url);
       }
     }
-    function appearance(scope = "global") {
+    function appearance(scope = "global", initial = "", subject = null) {
+      const peer = subject || active(),
+        role = peer?.key || "",
+        local = role === current(),
+        onChat = !!(role && local && chatKey() && scope === child());
       if (!loaded) return notice("装扮正在加载，请稍后重试");
       if (typeof scope !== "string") scope = "global";
       const global = scope === "global",
         parent = global
           ? defaults
-          : scope === current()
+          : scope === role
             ? prefs
             : { ...prefs, ...looks[current()] };
       if ($("#blue-look")) return;
@@ -591,12 +604,16 @@
               (k === "self" ? ctx().name1 : active()?.name) || "友",
             )[0],
           );
+        if (k === "self")
+          a.replaceChildren(personaImage(personas?.user_avatar, ctx().name1));
+        else if (peer) a.replaceChildren(avatar(peer));
         r.append(a, el("span", "bl-message", text));
         sample.append(r);
       }
       function change() {
         applyLook(draft);
         sample.dataset.mode = draft.mode;
+        updateSummary();
       }
       function row(name, control) {
         let line = el("label", "bl-row");
@@ -635,12 +652,23 @@
         range.max = max;
         range.step = step;
         range.setAttribute("aria-label", name);
-        row(name, range).append(out);
+        const slideLine = row(name, range);
+        slideLine.dataset.slider = k;
+        slideLine.append(out);
         controls.push(() => {
           range.value = draft[k];
           out.textContent = draft[k] + unit;
         });
         range.oninput = () => {
+          if (k === "ui") {
+            draft.size = Math.min(
+              26,
+              Math.max(12, draft.size + Number(range.value) - draft.ui),
+            );
+            draft.ui = Number(range.value);
+            refreshLook();
+            return;
+          }
           draft[k] = Number(range.value);
           out.textContent = range.value + unit;
           change();
@@ -739,10 +767,10 @@
       const scopeRow = el("div", "bl-modes");
       for (const [id, title] of [
         ["global", "全局"],
-        [current(), active()?.group ? "这个群" : "这个角色"],
-        [chatKey() ? child() : "", "本聊天"],
+        [role, peer?.group ? "群聊" : "角色"],
+        [local && chatKey() ? child() : "", "本聊天"],
       ]) {
-        if (!id || (id !== "global" && !current())) continue;
+        if (!id || (id !== "global" && !role)) continue;
         const b = btn(title, () => {
           if (scope === id || pending) return;
           if (
@@ -750,7 +778,9 @@
             !confirm("切换范围会放弃未保存的装扮，继续吗？")
           )
             return;
-          dlg.addEventListener("close", () => appearance(id), { once: true });
+          dlg.addEventListener("close", () => appearance(id, "", peer), {
+            once: true,
+          });
           dlg.close();
         });
         b.setAttribute("aria-pressed", String(scope === id));
@@ -788,6 +818,7 @@
         pick.setAttribute("aria-label", "上传" + name);
         remove.setAttribute("aria-label", "移除" + name);
         r.append(preview, el("span", "", name), pick, remove, file);
+        r.dataset.asset = k;
         extra.append(r);
         controls.push(() => {
           remove.disabled = !draft[k];
@@ -819,6 +850,7 @@
         upload("font", "全局字体", fontFile, ".ttf,.otf,.woff,.woff2");
         slider("ui", "界面字号", 12, 24, 1, "px");
       }
+      if (!global && !onChat) upload("profileCover", "资料封面");
       upload("bg", "聊天背景");
       for (const [k, label, unit] of [
         ["shade", "背景遮罩", "%"],
@@ -895,7 +927,7 @@
           await saveSkin(scope, { ...draft }, parent);
         } catch {
           done.disabled = false;
-          note.textContent = "保存失败，请检查可用存储空间。";
+          err.textContent = "保存失败，请检查可用存储空间。";
           return;
         }
 
@@ -911,9 +943,126 @@
         }),
         done,
       );
-      dlg.append(top, sample, pane, bottom);
+      const index = el("div", "q-index"),
+        sections = new Map(),
+        nav = btn("返回", back, "back"),
+        title = el("strong", "", "个性装扮");
+      let currentSection = "";
+      const hints = {};
+      function section(name, key) {
+        const node = el("section", "q-settings");
+        const b = line(name, key, () => visit(name));
+        hints[name] = b.querySelector("small");
+        sections.set(name, node);
+        index.append(b);
+        return node;
+      }
+      const font = global ? section("全局字体", "text") : null,
+        sizes = section("字号", "type"),
+        theme = section("主题色", "palette"),
+        bubbles = section("聊天气泡", "list"),
+        frames = section("头像框", "ring"),
+        wall = section("背景设置", "image"),
+        files = section("导入与导出", "swap");
+      const groups = {
+        ui: sizes,
+        size: sizes,
+        scale: frames,
+        radius: bubbles,
+        width: bubbles,
+        opacity: bubbles,
+      };
+      const lead = scopeRow.nextElementSibling,
+        modeHint = modes.nextElementSibling,
+        ioHint = io.nextElementSibling;
+      for (const r of pane.querySelectorAll(".bl-row")) {
+        if (r.dataset.asset) {
+          (r.dataset.asset === "font" ? font : wall).append(r);
+        } else if (r.dataset.slider)
+          (groups[r.dataset.slider] || wall).append(r);
+        else frames.append(r);
+      }
+      frames.append(note);
+      const chips = el("div", "q-chips");
+      for (const v of ["#1689ed", "#8970cd", "#d75f90", "#16897e", "#bd7724"]) {
+        const b = btn(v, () => {
+          draft.mine = draft.theme = v;
+          refreshLook();
+        });
+        b.style.background = v;
+        chips.append(b);
+      }
+      theme.append(
+        chips,
+        colors,
+        el("small", "", "点选色板可同时调整主题和我的气泡，也可分别输入色号。"),
+      );
+      bubbles.prepend(modes, modeHint);
+      files.append(io, ioHint);
+      const reset = bottom.firstChild,
+        err = el("small", "q-error");
+      reset.classList.add("q-reset");
+      index.append(reset);
+      done.classList.add("q-save");
+      top.replaceChildren(nav, title, done);
+      scopeRow.classList.add("q-scope");
+      pane.replaceChildren(index, ...sections.values(), lead);
+      const picker = el("div", "q-tabs");
+      picker.append(scopeRow);
+      dlg.replaceChildren(top, picker, sample, err, pane);
+      function updateSummary() {
+        if (global)
+          hints["全局字体"].textContent = draft.font ? "自定义" : "系统默认";
+        hints["字号"].textContent = (global ? draft.ui : draft.size) + " px";
+        hints["头像框"].textContent =
+          draft.botFrame || draft.selfFrame ? "已设置" : "无";
+        hints["聊天气泡"].textContent = {
+          auto: "自动",
+          below: "头像下方",
+          side: "头像旁",
+        }[draft.mode];
+        hints["主题色"].replaceChildren();
+        for (const c of [
+          draft.theme,
+          "#d6cafa",
+          "#ffcddd",
+          "#aee7d6",
+          "#ffe4a7",
+        ]) {
+          const dot = el("i");
+          dot.style.background = c;
+          hints["主题色"].append(dot);
+        }
+        hints["背景设置"].textContent = draft.bg ? "已设置" : "";
+        for (const b of chips.children)
+          b.setAttribute("aria-pressed", String(b.title === draft.theme));
+      }
+      function visit(key) {
+        currentSection = sections.has(key) ? key : "";
+        title.textContent = currentSection || "个性装扮";
+        index.hidden = !!currentSection;
+        lead.hidden = !!currentSection;
+        picker.hidden = !!currentSection;
+        for (const [k, n] of sections) n.hidden = k !== currentSection;
+        pane.scrollTop = 0;
+        updateSummary();
+      }
+      function back() {
+        if (currentSection) visit("");
+        else cancel();
+      }
+      dlg.oncancel = (e) => {
+        if (currentSection) {
+          e.preventDefault();
+          back();
+        }
+      };
+      visit(initial);
+
       dlg.onclose = () => {
         live(true);
+        if (home.querySelector(".q-hero") && peer)
+          profile(peer, home.dataset.fromChat === "true");
         dlg.remove();
       };
       document.body.append(dlg);
@@ -986,11 +1135,16 @@
           },
           "back",
         ),
-        btn(i?.name || "选择一个会话", () => i && profile(i), "", "b-title"),
+        btn(
+          data.profiles[i?.key]?.alias || i?.name || "选择一个会话",
+          () => i && profile(i),
+          "",
+          "b-title",
+        ),
         ...(origin?.key === conversation()
           ? [btn("返回原位", () => jump(0, true), "", "bx-return")]
           : []),
-        btn("表情和贴图", stickers, "smile"),
+
         btn("会话选项", () => menu(i), "more"),
       );
     }
@@ -1185,6 +1339,7 @@
     data.floors ??= 0;
     data.members ??= {};
     data.cards ??= {};
+    data.profiles ??= {};
     put();
     const days = () => Math.floor((Date.now() - data.born) / 86400000) + 1;
     function flip(key, value) {
@@ -1294,6 +1449,12 @@
         oldFilter = filter,
         oldQuery = query;
       enable(false);
+      const panelNode = holder.querySelector(".drawer-content");
+      if (panelNode) {
+        body.classList.add("q-host");
+        holder.classList.add("q-active");
+        panelNode.classList.add("q-page");
+      }
       const ret = btn(
         "返回蓝信",
         () => {
@@ -1310,6 +1471,19 @@
         "blue bd-return",
       );
       ret.id = "bd-return";
+      if (panelNode) {
+        const title = baseLinks.find((a) => a[0] === key)?.[1] || "角色管理";
+        ret.replaceChildren(icon("back"), el("span", "", title));
+        const clean = new MutationObserver(() => {
+          if (!ret.isConnected) {
+            clean.disconnect();
+            body.classList.remove("q-host");
+            holder.classList.remove("q-active");
+            panelNode.classList.remove("q-page");
+          }
+        });
+        clean.observe(body, { childList: true });
+      }
       body.append(ret);
       if (!holder.querySelector(".openDrawer")) toggle.click();
       after?.();
@@ -1969,7 +2143,9 @@
             : filter === 3
               ? data.stars.includes(i.key)
               : Boolean(i.group) === (filter === 2)) &&
-          i.name.toLowerCase().includes(query.trim().toLowerCase()),
+          (i.name + " " + (data.profiles[i.key]?.alias || ""))
+            .toLowerCase()
+            .includes(query.trim().toLowerCase()),
       );
       const stamp = (i) =>
         Math.max(Number(recent[i.key]) || 0, millis(i.a.date_last_chat));
@@ -2035,7 +2211,7 @@
           let b = btn(i.name, () => (tab ? profile(i) : open(i)), "", "b-info"),
             top = el("div");
           top.append(
-            el("strong", "", i.name),
+            el("strong", "", data.profiles[i.key]?.alias || i.name),
             el(
               "small",
               "",
@@ -2110,69 +2286,196 @@
         busy = false;
       }
     }
-    async function profile(i) {
+    function profile(i, fromChat = body.classList.contains("blue-chat")) {
+      home.dataset.fromChat = String(fromChat);
       view = null;
       body.classList.remove("blue-chat");
       tray.hidden = true;
-      const box = el("div", "b-scroll b-profile"),
-        intro = el("section"),
-        desc = el("div", "b-bio");
-      home.replaceChildren(head(i.group ? "群资料" : "个人资料", true), box);
-      intro.append(avatar(i), el("h2", "", i.name));
-      const actions = el("div", "b-profile-actions");
-      actions.append(
-        btn("发消息", () => open(i), "", "b-action"),
-        btn(
-          pins.includes(i.key) ? "取消置顶" : "置顶会话",
-          () => {
-            pins = pins.includes(i.key)
-              ? pins.filter((x) => x !== i.key)
-              : [...pins, i.key];
-            save("pins", pins);
-            profile(i);
-          },
+      const info = (data.profiles[i.key] ??= {}),
+        refreshCard = () => profile(i, fromChat);
+      const edit = (label, k) => {
+        const { box, d } = modal(label),
+          input = el(k === "bio" ? "textarea" : "input");
+        input.value = info[k] || "";
+        input.placeholder = k === "alias" ? i.name : "留空可清除";
+        input.maxLength = k === "bio" ? 8000 : 64;
+        if (k === "bio") input.rows = 7;
+        box.append(
+          input,
+          el("small", "", "只更改蓝信中的展示，不修改角色卡。"),
+          btn(
+            "保存",
+            () => {
+              info[k] = input.value.trim();
+              put();
+              d.close();
+              refreshCard();
+              refresh();
+            },
+            "",
+            "bx-ok",
+          ),
+        );
+        input.focus();
+      };
+      const details = async () => {
+        const { box, d } = modal(i.group ? "群成员" : "角色卡原文");
+        box.classList.add("q-original");
+        box.textContent = "正在读取…";
+        if (i.group) {
+          box.textContent =
+            (i.a.members || [])
+              .map(
+                (a) => ctx().characters.find((c) => c?.avatar === a)?.name || a,
+              )
+              .join("、") || "暂无成员";
+          return;
+        }
+        try {
+          await ctx().unshallowCharacter?.(i.id);
+        } catch {}
+        const a = ctx().characters.find((a) => a?.avatar === i.a.avatar) || i.a;
+        if (d.open)
+          box.textContent =
+            [
+              a.data?.creator_notes,
+              a.description || a.data?.description,
+              a.personality || a.data?.personality,
+            ]
+              .filter(Boolean)
+              .join("\n\n") || "暂无个人简介";
+      };
+      const move = () => {
+        const { box, d } = modal("好友分组");
+        for (const g of [{ name: "我的好友", id: "" }, ...data.groups])
+          box.append(
+            btn(
+              g.name,
+              () => {
+                if (g.id) data.members[i.key] = g.id;
+                else delete data.members[i.key];
+                put();
+                d.close();
+                refreshCard();
+              },
+              "",
+              g.id === (data.members[i.key] || "") ? "bx-ok" : "",
+            ),
+          );
+      };
+      async function inChat(fn) {
+        if (current() !== i.key) await open(i);
+        if (current() === i.key) {
+          body.classList.add("blue-chat");
+          fn();
+        }
+      }
+      const title = i.group ? "群资料" : "个人资料",
+        header = head(title, true),
+        card = el("section", "q-card"),
+        hero = btn(
+          "设置封面",
+          () => appearance(i.key, "背景设置", i),
           "",
-          "b-action alt",
+          "q-hero",
         ),
-      );
-      home.firstChild.append(
+        face = el("div", "q-portrait"),
+        foot = el("footer", "q-foot"),
+        starred = data.stars.includes(i.key);
+      header.firstChild.onclick = () => {
+        show();
+        if (fromChat && current() === i.key) body.classList.add("blue-chat");
+      };
+      header.append(
         btn(
           "管理",
           () =>
-            i.group
-              ? open(i).then(() => {
-                  if (current() === i.key)
+            sheet(title, [
+              [
+                pins.includes(i.key) ? "取消置顶" : "置顶会话",
+                "pin",
+                () => {
+                  pins = pins.includes(i.key)
+                    ? pins.filter((k) => k !== i.key)
+                    : pins.concat(i.key);
+                  save("pins", pins);
+                },
+              ],
+              ["编辑签名", "edit", () => edit("个性签名", "sign")],
+              ["编辑简介", "book", () => edit("个人简介", "bio")],
+              [
+                i.group ? "群管理" : "角色管理",
+                "people",
+                () =>
+                  inChat(() =>
                     nativePanel("char", () =>
                       $("#rm_button_selected_ch")?.click(),
-                    );
-                })
-              : contact(i),
+                    ),
+                  ),
+              ],
+              ["设置封面", "image", () => appearance(i.key, "背景设置", i)],
+              [
+                data.silent.includes(i.key) ? "恢复提醒" : "免打扰",
+                "moon",
+                () => flip("silent", i.key),
+              ],
+            ]),
           "more",
         ),
       );
-      box.append(intro, actions, desc);
-      if (i.group) {
-        desc.textContent =
-          "群成员\n" +
-          (i.a.members || [])
-            .map(
-              (a) => ctx().characters.find((x) => x?.avatar === a)?.name || a,
-            )
-            .join("、");
-        return;
-      }
-      try {
-        await ctx().unshallowCharacter?.(i.id);
-      } catch {}
-      const a = ctx().characters.find((a) => a?.avatar === i.a.avatar) || i.a;
-      desc.textContent =
-        [
-          a.data?.creator_notes,
-          a.description || a.data?.description,
-          a.personality || a.data?.personality,
-        ]
-          .filter(Boolean)
-          .join("\n\n") || "暂无个人简介";
+      const top = el("div", "q-cardtop"),
+        sheetBody = el("div", "q-detail"),
+        groupName =
+          data.groups.find((g) => g.id === data.members[i.key])?.name ||
+          "我的好友";
+      if (looks[i.key]?.profileCover)
+        hero.style.backgroundImage = url(looks[i.key].profileCover);
+      hero.replaceChildren();
+      face.append(avatar(i));
+      frameFor(face, i.key);
+      const star = btn(
+        starred ? "取消关心" : "特别关心",
+        () => {
+          flip("stars", i.key);
+          refreshCard();
+        },
+        "feed",
+        starred ? "marked" : "",
+      );
+      star.append(el("span", "", star.title));
+      top.append(face, star);
+      sheetBody.append(
+        top,
+        el("h2", "", info.alias || i.name),
+        btn(
+          info.sign || "暂无个性签名",
+          () => edit("个性签名", "sign"),
+          "",
+          "q-sign",
+        ),
+      );
+      if (info.bio)
+        sheetBody.append(
+          btn(info.bio, () => edit("个人简介", "bio"), "", "q-bio"),
+        );
+      sheetBody.append(
+        line(
+          "设置备注",
+          "edit",
+          () => edit("设置备注", "alias"),
+          info.alias ? i.name : "",
+        ),
+      );
+      if (!i.group)
+        sheetBody.append(line("好友分组", "people", move, groupName));
+      sheetBody.append(
+        line("聊天装扮", "shirt", () => appearance(i.key, "", i)),
+        line("聊天记录", "clock", () => inChat(historyList)),
+        line(i.group ? "群成员" : "查看角色卡", "id", details),
+      );
+      card.append(sheetBody);
+      foot.append(btn("发消息", () => open(i), "", "q-primary"));
+      home.replaceChildren(hero, header, card, foot);
     }
     function feed(box) {
       const form = el("div", "b-compose"),
@@ -2444,6 +2747,43 @@
           : []),
       ]);
     }
+    function installTools() {
+      const left = $("#leftSendForm");
+      if (!left || left.querySelector(".q-tool")) return;
+      const attach = () => {
+        const f = $("#file_form_input");
+        if (f) f.click();
+        else notice("当前酒馆未提供附件入口");
+      };
+      const more = () =>
+        sheet("更多功能", [
+          ["聊天记录", "clock", historyList],
+          ["楼层收藏", "feed", bookmarks],
+          [
+            "个性装扮",
+            "shirt",
+            () =>
+              appearance(
+                current() ? (chatKey() ? child() : current()) : "global",
+              ),
+          ],
+          ["酒馆扩展", "grid", () => nativePanel("extensions")],
+          ["预设选择", "tune", () => nativePanel("preset")],
+          ["API 连接", "plug", () => nativePanel("api")],
+          ["世界书", "book", () => nativePanel("world")],
+          ["蓝信设置", "palette", controls],
+        ]);
+      for (const [name, key, fn, order] of [
+        ["图片与附件", "image", attach, 2],
+        ["楼层跳转", "floor", floorPicker, 3],
+        ["表情和贴图", "smile", stickers, 5],
+        ["更多功能", "plus", more, 6],
+      ]) {
+        const b = btn(name, fn, key, "blue q-tool");
+        b.style.order = order;
+        left.append(b);
+      }
+    }
     function stickers() {
       if (!panel("faces")) return;
       function insert(s) {
@@ -2625,7 +2965,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 2.1 · QQ-Tavern"),
+        el("small", "", "蓝信 3.0 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -2713,6 +3053,7 @@
         if (installEntries() || ++tries >= 60) clearInterval(retry);
       }, 500);
     }
+    installTools();
     initSkin();
     enable(defaultOn);
     if (defaultOn) startupArt();
