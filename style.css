@@ -3610,3 +3610,207 @@ body.blue-on .blue .q-status .q-custom {
   color: var(--q-gray);
   font-size: inherit;
 }
+/* Transparent native actions, including the host's optional continue button. */
+body.blue-on
+  #sheld
+  #form_sheld
+  #send_form
+  #nonQRFormItems
+  #leftSendForm
+  :is(#options_button, #extensionsMenuButton, .q-tool, .qs-extra) {
+  background: transparent !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  outline-offset: -2px;
+  color: var(--q-ink) !important;
+  filter: none !important;
+  text-shadow: none !important;
+  min-height: 40px;
+  min-width: 0;
+  flex: 1 0 38px !important;
+  max-width: 72px;
+  padding: 0 !important;
+  margin: 0 !important;
+  align-items: center;
+  justify-content: center;
+}
+body.blue-on #sheld #send_form #leftSendForm .qs-extra {
+  order: 4;
+  height: 40px !important;
+  font-size: 19px !important;
+}
+body.blue-on
+  #sheld
+  #send_form
+  #leftSendForm
+  :is(#options_button, #extensionsMenuButton)::before {
+  background: currentColor !important;
+  opacity: 1 !important;
+}
+body.blue-on
+  #sheld
+  #send_form
+  #leftSendForm
+  :is(#mes_continue, #mes_impersonate)::before {
+  background: transparent !important;
+  color: inherit !important;
+}
+body.blue-on #sheld #send_form #leftSendForm #mes_continue::before {
+  content: "" !important;
+  display: block;
+  width: 22px;
+  height: 22px;
+  background: currentColor !important;
+  --qs-moon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='1.6' stroke-linejoin='round' d='M14 3A9 9 0 1 0 21 16A8 8 0 0 1 14 3Z M18 3v6M15 6h6'/%3E%3C/svg%3E");
+  mask: var(--qs-moon) center/contain no-repeat;
+  -webkit-mask: var(--qs-moon) center/contain no-repeat;
+}
+body.blue-on
+  #sheld
+  #send_form
+  #leftSendForm
+  .qs-extra:not(.displayNone):is(#mes_continue, #mes_impersonate) {
+  align-content: center;
+  text-align: center;
+}
+body.blue-on #sheld #send_form #leftSendForm #mes_continue:before {
+  margin: auto;
+}
+body.blue-on #sheld #send_form #leftSendForm .q-tool:active {
+  opacity: 0.6;
+}
+body.blue-on #sheld #send_form #send_textarea::placeholder {
+  text-overflow: ellipsis;
+}
+.q-original .qs-cardtext {
+  min-height: 0;
+  overflow: auto;
+  flex: 1 1 auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+dialog.blue:has(.qs-cardtext) .q-original {
+  overflow: hidden;
+  flex: 1;
+}
+#blue-home .qs-name,
+#blue-bar .b-title .qs-name {
+  display: flex !important;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+  max-width: 100%;
+}
+#blue-home .qs-name .qs-label,
+#blue-bar .qs-name .qs-label {
+  color: inherit !important;
+  display: block;
+  min-width: 0;
+  margin: 0;
+  font: inherit !important;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#blue-home .qs-name .qs-badge,
+#blue-bar .qs-name .qs-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  color: var(--q-ink) !important;
+  font-size: 12px !important;
+  margin: 0;
+  line-height: 1.35;
+  cursor: pointer;
+  min-height: 22px;
+  padding: 0 3px;
+  border-radius: 7px;
+}
+.qs-badge b {
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.qs-flame,
+.qs-flame svg {
+  display: inline-block;
+  width: 15px;
+  height: 18px;
+  vertical-align: middle;
+}
+.qs-warn {
+  font-size: 10px;
+  font-style: normal;
+  margin-left: 3px;
+  color: #d46c30;
+}
+#blue-home .b-info .qs-warn {
+  display: none;
+}
+.qs-hero {
+  text-align: center;
+  padding: 15px 0;
+  background: linear-gradient(150deg, #ffad6419, #ff766209);
+  border-radius: 16px;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+.qs-hero .qs-flame,
+.qs-hero svg {
+  width: 48px;
+  height: 56px;
+}
+.qs-hero strong {
+  font-size: 1.2em;
+  font-weight: 550;
+}
+.qs-milestones {
+  display: flex;
+  justify-content: space-around;
+  margin: 4px 0;
+}
+.qs-milestones div {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.qs-milestones .qs-flame,
+.qs-milestones svg {
+  width: 21px;
+  height: 25px;
+}
+.qs-locked .qs-flame {
+  opacity: 0.4;
+}
+.qs-stat {
+  border-bottom: 1px solid var(--q-rule);
+  padding: 0 2px 9px;
+}
+.qs-stat strong {
+  font-weight: 500;
+}
+.qs-dialog small {
+  line-height: 1.65;
+}
+@media (max-width: 350px) {
+  #blue-bar .qs-warn {
+    display: none;
+  }
+}
+#blue-home .b-info .qs-due::after {
+  content: "";
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ed8634;
+  margin-left: 1px;
+}
+@media (max-width: 350px) {
+  #blue-bar .qs-due::after {
+    content: "!";
+    color: #ed8634;
+    font-size: 12px;
+  }
+}
