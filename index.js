@@ -1276,7 +1276,7 @@
       box.append(hero, milestones);
       const stats = [
         ["火花记录天数", (r ? Math.max(1, today - r.first + 1) : 0) + " 天"],
-        ["累计聊天楼层", (r?.floors || 0) + " 楼"],
+        ["火花记录楼层", (r?.floors || 0) + " 楼"],
         ["当前连续", days + " 天"],
         ["最长连续", (r?.best || 0) + " 天"],
       ];
@@ -2275,6 +2275,7 @@
     }
     function personal() {
       const { box, d, top } = modal("个人主页", "bd-me");
+      sideMotion(d, -1);
       top.prepend(btn("编辑功能", () => editLinks(draw), "edit"));
       const foot = el("footer");
       function draw() {
@@ -3376,7 +3377,218 @@
         { passive: true },
       );
     }
-    function relationshipStats(chat) {
+    function sideMotion(d, side) {
+      const reduced =
+        matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        body.classList.contains("no-animation");
+      let motion,
+        drag,
+        closing = false;
+      const move = (from, to, ms, done) => {
+        motion?.cancel();
+        d.style.transform = "translate3d(" + to + "px,0,0)";
+        if (reduced || !d.animate) {
+          done?.();
+          return;
+        }
+        motion = d.animate(
+          [
+            { transform: "translate3d(" + from + "px,0,0)" },
+            { transform: d.style.transform },
+          ],
+          { duration: ms, easing: "cubic-bezier(.2,.78,.24,1)" },
+        );
+        motion.onfinish = done || null;
+      };
+      const width = () => d.getBoundingClientRect().width;
+      move(side * width(), 0, 290);
+      const leave = (offset = 0) => {
+        if (closing) return;
+        closing = true;
+        move(offset, side * width(), 190, () => d.close());
+      };
+      d.addEventListener("cancel", (e) => {
+        e.preventDefault();
+        leave();
+      });
+      d.addEventListener(
+        "touchstart",
+        (e) => {
+          if (drag) reset();
+          if (
+            closing ||
+            e.touches.length !== 1 ||
+            e.target.closest("button,input,select,textarea,a,[contenteditable]")
+          )
+            return;
+          const t = e.touches[0];
+          drag = { x: t.clientX, y: t.clientY, w: width(), offset: 0 };
+        },
+        { passive: true },
+      );
+      const reset = () => {
+        if (drag?.offset) move(drag.offset, 0, 170);
+        drag = null;
+      };
+      d.addEventListener(
+        "touchmove",
+        (e) => {
+          if (!drag || closing) return;
+          if (e.touches.length !== 1) return reset();
+          const t = e.touches[0],
+            x = (t.clientX - drag.x) * side,
+            y = Math.abs(t.clientY - drag.y);
+          if (!drag.active) {
+            if ((y > 9 && y >= x) || x < -8) return reset();
+            if (x < 9 || x < 1.5 * y) return;
+            drag.active = true;
+            motion?.cancel();
+          }
+          if (e.cancelable) e.preventDefault();
+          drag.offset = side * Math.max(0, Math.min(drag.w, x));
+          d.style.transform = "translate3d(" + drag.offset + "px,0,0)";
+        },
+        { passive: false },
+      );
+      d.addEventListener("touchcancel", reset);
+      d.addEventListener("touchend", () => {
+        if (
+          drag?.active &&
+          Math.abs(drag.offset) >= Math.min(drag.w * 0.24, 88)
+        ) {
+          leave(drag.offset);
+          drag = null;
+        } else reset();
+      });
+      d.querySelector('header [title="关闭"]').onclick = () => leave();
+      return () => leave();
+    }
+
+    const fileStats = new Map();
+    async function scanHistory(i, live, signal) {
+      const avatar_url = i.a.avatar,
+        ch_name = i.name;
+      const norm = (s) => String(s || "").replace(/\.jsonl$/i, "");
+      const activeFile = norm(chatKey());
+      const host = await import("/script.js").catch(() => ({}));
+      const post = async (url, body) => {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: ctx().getRequestHeaders?.() ||
+            host.getRequestHeaders?.() || {
+              "Content-Type": "application/json",
+            },
+          body: JSON.stringify(body),
+          signal,
+          cache: "no-store",
+        });
+        if (!res.ok) throw Error("history");
+        const result = await res.json();
+        if (!result || result.error) throw Error("history");
+        return result;
+      };
+      const list = Object.values(
+        await post("/api/characters/chats", { avatar_url }),
+      );
+      const tt =
+        typeof host.isBoundedChatSurfaceView === "function"
+          ? await import("/scripts/chat-payload-transport.js").catch(() => null)
+          : null;
+      const seen = new Set();
+      let total = 0,
+        earliest = live.first ?? Infinity,
+        partial = false;
+      for (const item of list) {
+        if (signal.aborted) throw Error("closed");
+        const file_name = norm(item?.file_name);
+        if (!file_name) {
+          partial = true;
+          continue;
+        }
+        if (seen.has(file_name)) continue;
+        seen.add(file_name);
+        const key = JSON.stringify([i.key, file_name]),
+          rev = JSON.stringify([
+            item.last_mes,
+            item.file_size,
+            item.chat_items,
+          ]);
+        let stat = fileStats.get(key);
+        try {
+          if (
+            !stat ||
+            stat.rev !== rev ||
+            !item.last_mes ||
+            file_name === activeFile
+          ) {
+            const messages = tt?.loadCharacterChatPayload
+              ? await tt.loadCharacterChatPayload({
+                  characterName: ch_name,
+                  avatarUrl: avatar_url,
+                  fileName: file_name,
+                  coldSwipes: true,
+                })
+              : await post("/api/chats/get", {
+                  avatar_url,
+                  ch_name,
+                  file_name,
+                });
+            if (
+              !Array.isArray(messages) ||
+              (!messages.length && Number(item.chat_items) > 0)
+            )
+              throw Error("chat");
+            if (signal.aborted) throw Error("closed");
+            const { first, count } = relationshipStats(messages, true);
+            stat = { first, count, rev };
+            fileStats.set(key, stat);
+          }
+          earliest = Math.min(earliest, stat.first ?? Infinity);
+          total +=
+            file_name === activeFile
+              ? Math.max(stat.count, live.count)
+              : stat.count;
+        } catch {
+          partial = true;
+          if (file_name === activeFile) total += live.count;
+        }
+      }
+      if (!seen.has(activeFile) && (activeFile || !seen.size))
+        total += live.count;
+      return { total: Math.max(total, live.count), earliest, partial };
+    }
+    function anniversary(key, today, auto, refresh) {
+      const { d, box } = modal("初遇日期"),
+        input = el("input");
+      const iso = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
+      input.type = "date";
+      input.required = true;
+      input.max = iso(today);
+      input.min = "1900-01-01";
+      input.setAttribute("aria-label", "初遇日期");
+      input.value = iso(data.anniversary[key] ?? auto ?? today);
+      const commit = (n) => {
+        if (n === null) delete data.anniversary[key];
+        else data.anniversary[key] = n;
+        put();
+        refresh();
+        d.close();
+      };
+      box.append(
+        input,
+        btn(
+          "保存日期",
+          () => {
+            if (input.reportValidity() && Number.isFinite(input.valueAsNumber))
+              commit(input.valueAsNumber / 86400000);
+          },
+          "",
+          "bx-ok",
+        ),
+        btn("恢复自动计算", () => commit(null)),
+      );
+    }
+    function relationshipStats(chat, summaryOnly = false) {
       const days = new Map(),
         today = localDay();
       let count = 0,
@@ -3421,6 +3633,7 @@
         const day = localDay(new Date(ms));
         if (day > today) continue;
         first = Math.min(first ?? day, day);
+        if (summaryOnly) continue;
         if (!days.has(day)) days.set(day, []);
         days.get(day).push(ms);
       }
@@ -3458,8 +3671,8 @@
           .slice(0, 10)
           .replaceAll("-", " · ");
       const { d, box, top } = modal("好友关系", "qr-bond");
-      relationshipSwipe(d, 1, () => d.close());
-      const back = btn("返回聊天", () => d.close(), "back");
+      const leave = sideMotion(d, 1);
+      const back = btn("返回聊天", leave, "back");
       top.replaceChildren(back, el("strong", "", "好友关系"), el("span"));
       back.focus();
       const hero = el("div", "qr-hero"),
@@ -3471,19 +3684,35 @@
         avatar(i),
       );
       const headline = el("div", "qr-since");
-      if (known)
-        headline.append("我们相识的第 ", el("b", "", today - first + 1), " 天");
-      else headline.textContent = "我们的初遇";
+      data.anniversary ??= {};
+      const stamp = btn(
+        "修改初遇日期",
+        () => anniversary(i.key, today, data.met[i.key], paintDate),
+        "",
+        "qr-date",
+      );
+      function paintDate() {
+        const day = data.anniversary[i.key] ?? data.met[i.key];
+        headline.replaceChildren();
+        if (day != null)
+          headline.append("我们相识的第 ", el("b", "", today - day + 1), " 天");
+        else headline.textContent = "我们的初遇";
+        stamp.replaceChildren(
+          el("small", "", day != null ? date(day) + "  初遇" : "设置初遇日期"),
+          icon("edit"),
+        );
+      }
+      paintDate();
       hero.append(
         pair,
         el("div", "qr-names", (ctx().name1 || "我") + "  ×  " + name),
         headline,
-        el("small", "", known ? date(first) + "  初遇" : "还没有可用的日期"),
+        stamp,
       );
       const row = btn("查看火花纪录", () => sparkSheet(i), "", "qr-metrics");
       row.replaceChildren();
       for (const [label, n] of [
-        ["累计楼层", r?.floors || 0],
+        ["累计楼层", "…"],
         ["连续聊天", days + " 天"],
         ["最长连续", (r?.best || 0) + " 天"],
       ]) {
@@ -3541,16 +3770,26 @@
         );
         note.append(expand);
       }
-      const help = el("details", "qr-info");
-      help.append(
-        el("summary", "", "统计说明"),
-        el(
-          "small",
-          "qr-help",
-          "初遇取已查看的关系页和火花记录中最早的日期。累计楼层和连续天数来自好友火花。聊天时长按同一天相邻消息的间隔估算，超过 30 分钟的间隔不计。",
-        ),
-      );
-      box.append(help);
+      const controller = new AbortController(),
+        id = child();
+      d.addEventListener("close", () => controller.abort(), { once: true });
+      const count = row.querySelector("b"),
+        label = row.querySelector("small");
+      scanHistory(i, stats, controller.signal)
+        .then(({ total, earliest, partial }) => {
+          if (!d.open || id !== child()) return;
+          if (earliest < (data.met[i.key] ?? Infinity)) {
+            data.met[i.key] = earliest;
+            put();
+            paintDate();
+          }
+          count.textContent = total;
+          if (partial) label.textContent = "已读楼层";
+        })
+        .catch(() => {
+          count.textContent = stats.count;
+          label.textContent = "当前楼层";
+        });
     }
     const slideOpen = () => {
       if (
@@ -3803,7 +4042,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.3 · QQ-Tavern"),
+        el("small", "", "蓝信 3.4 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
