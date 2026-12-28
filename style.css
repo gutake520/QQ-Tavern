@@ -3957,27 +3957,25 @@ dialog.qr-bond .bx-body button.qr-expand {
   color: var(--b-theme) !important;
   background: none;
 }
-.qr-help {
-  line-height: 1.75;
+body.blue-on dialog.blue.bx:is(.bd-me, .qr-bond)[open] {
+  animation: none !important;
+  transition: none !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  translate: none !important;
+  overscroll-behavior: contain;
 }
-@media (prefers-reduced-motion: no-preference) {
-  dialog.qr-bond[open] {
-    animation: qr-enter 0.23s ease-out;
-  }
+dialog.blue.qr-bond .bx-body button.qr-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 8px;
+  background: transparent !important;
+  color: var(--q-gray) !important;
 }
-@keyframes qr-enter {
-  from {
-    opacity: 0.5;
-    transform: translateX(25%);
-  }
-}
-.qr-info summary {
-  font-size: var(--q-small);
-  color: var(--q-gray);
-  cursor: pointer;
-  padding: 6px 0;
-}
-.qr-info {
-  background: transparent;
-  border: none;
+.qr-date .b-icon,
+.qr-date svg {
+  width: 13px;
+  height: 13px;
 }
