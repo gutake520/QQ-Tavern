@@ -562,3 +562,177 @@ body.blue-on #sheld #chat .mes[is_user="true"] .ch_name .name_text {
 body.blue-on #sheld #chat .mes .ch_name {
   display: flex;
 }
+
+/* 1.1 头像入口与气泡内信息。保留宿主节点，编辑和流式输出仍由酒馆负责。 */
+#blue-home .b-face > img {
+  inset: 0 !important;
+  position: absolute !important;
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: cover !important;
+  object-position: center !important;
+  transform: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+}
+body.blue-on #sheld #chat .mes:not([is_system="true"]) > .mesAvatarWrapper {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex-direction: column !important;
+  align-self: flex-start !important;
+  box-sizing: border-box !important;
+  min-width: 39px !important;
+  max-width: 39px !important;
+  overflow: visible !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+}
+body.blue-on
+  #sheld
+  #chat
+  .mes:not([is_system="true"])
+  > .mesAvatarWrapper
+  > .avatar,
+body.blue-on
+  #sheld
+  #chat
+  .mes:not([is_system="true"])
+  > .mesAvatarWrapper
+  > .avatar
+  > img {
+  display: block !important;
+  box-sizing: border-box !important;
+  position: relative !important;
+  inset: auto !important;
+  flex: none !important;
+  width: 39px !important;
+  height: 39px !important;
+  max-width: none !important;
+  max-height: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  transform: none !important;
+  overflow: hidden !important;
+  object-fit: cover !important;
+  object-position: 50% 50% !important;
+  border-radius: 50% !important;
+  cursor: pointer;
+}
+body.blue-on #sheld #chat .mes.blue-tools > .mesAvatarWrapper > .avatar {
+  outline: 2px solid #1997fa;
+  outline-offset: 2px;
+}
+body.blue-on
+  #sheld
+  #chat
+  .mes:not([is_system="true"])
+  > .mesAvatarWrapper
+  > :is(.mesIDDisplay, .tokenCounterDisplay, .mes_timer),
+body.blue-on
+  #sheld
+  #chat
+  .mes:not([is_system="true"])
+  > .mes_block
+  > .ch_name
+  > :first-child,
+body.blue-on
+  #sheld
+  #chat
+  .mes:not([is_system="true"]):not(.blue-tools)
+  > .mes_block:not(:has(.edit_textarea, .reasoning_edit_textarea))
+  > :is(.ch_name, .mes_reasoning_details) {
+  display: none !important;
+}
+body.blue-on #sheld #chat .mes:not([is_system="true"]) > .mes_block > .ch_name {
+  background: white !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  max-width: 100%;
+  border-radius: 14px !important;
+  padding: 6px !important;
+  margin: 0 0 8px !important;
+  justify-content: flex-start;
+  box-sizing: border-box;
+}
+body.blue-on
+  #sheld
+  #chat
+  .mes.blue-tools
+  .ch_name
+  :is(.mes_buttons, .mes_edit_buttons, .extraMesButtons) {
+  flex-wrap: wrap !important;
+  min-width: 0;
+  max-width: 100% !important;
+  overflow: visible !important;
+  justify-content: flex-start !important;
+  gap: 3px !important;
+}
+body.blue-on #sheld #chat .mes.blue-tools .ch_name .extraMesButtons {
+  display: contents !important;
+}
+body.blue-on #sheld #chat .mes.blue-tools .ch_name .extraMesButtonsHint {
+  display: none !important;
+}
+body.blue-on #sheld #chat .mes.blue-tools .ch_name .mes_button {
+  padding: 7px !important;
+  filter: none !important;
+  opacity: 1 !important;
+  color: #375677 !important;
+}
+body.blue-on #sheld #chat .mes.blue-tools .mes_reasoning_details {
+  margin: 0 0 8px !important;
+  max-width: 100%;
+  color: #405471 !important;
+}
+body.blue-on
+  #sheld
+  #chat
+  .mes:not([is_system="true"])
+  > .mes_block
+  > .mes_text[data-blue-meta]:not(:empty):not(:has(.edit_textarea))::after {
+  content: attr(data-blue-meta) !important;
+  display: block !important;
+  position: static !important;
+  clear: both;
+  width: auto !important;
+  height: auto !important;
+  margin: 5px 0 -2px !important;
+  line-height: 1.35 !important;
+  font:
+    normal 11px/1.4 system-ui,
+    sans-serif !important;
+  text-align: right !important;
+  color: #72839a !important;
+  background: none !important;
+  border: 0 !important;
+  white-space: normal;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+body.blue-on
+  #sheld
+  #chat
+  .mes[is_user="true"]:not([is_system="true"])
+  > .mes_block
+  > .mes_text[data-blue-meta]:not(:empty):not(:has(.edit_textarea))::after {
+  color: #e1f4ff !important;
+}
+body.blue-on
+  #sheld
+  #chat
+  .mes
+  .mes_text[data-blue-name]:not([data-blue-name=""]):not(:empty)::before {
+  content: attr(data-blue-name) !important;
+  position: static !important;
+  display: block !important;
+  font: 600 12px/1.5 system-ui !important;
+  color: #267aca !important;
+  margin: 0 0 5px !important;
+}
