@@ -5720,13 +5720,40 @@ dialog.zs-modal .bx-body button.zs-primary {
 #blue-home .bf-tools .b-icon {
   color: var(--b-theme);
 }
-#blue-home button.bf-switch {
-  border: 0;
-  border-radius: 14px;
+#blue-home .bf-top {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr) 80px;
+}
+#blue-home .bf-actions {
+  display: flex;
+}
+dialog.bf-modal .bf-friends button {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 4px;
+  min-height: 50px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--q-rule);
+  background: transparent;
+}
+dialog.bf-modal .bf-friends button:active {
   background: var(--q-soft);
+}
+dialog.bf-modal .bf-name {
+  flex: 1;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+dialog.bf-modal .bf-friends small,
+dialog.bf-modal .bf-friends .b-icon {
+  flex: none;
   color: var(--q-ink);
-  padding: 8px 14px;
-  font-size: var(--q-small);
+  opacity: 0.7;
+}
+dialog.bf-modal .bf-empty {
+  line-height: 1.7;
 }
 #blue-home .bf-note {
   padding: 10px 15px;
@@ -5764,10 +5791,6 @@ dialog.bf-modal .bf-line button:last-child {
   border-radius: 13px;
   min-width: 72px;
   font-size: var(--q-small);
-}
-dialog.bf-modal .bf-line button[aria-pressed="true"] {
-  background: var(--b-theme);
-  color: var(--b-theme-ink);
 }
 .bf-record {
   white-space: pre-line;
