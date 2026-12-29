@@ -5550,3 +5550,229 @@ dialog.zs-modal .bx-body button.zs-primary {
   justify-content: flex-start;
   text-align: left;
 }
+#blue-home .bf-hub {
+  background: var(--q-soft);
+}
+#blue-home .bf-hub .b-search {
+  margin: 14px;
+  background: var(--q-paper);
+}
+#blue-home button.bf-entry {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  background: var(--q-paper);
+  color: var(--q-ink);
+  padding: 18px;
+  gap: 14px;
+  border: 0;
+  border-radius: 0;
+  font-size: var(--b-ui);
+}
+#blue-home .bf-entry[hidden] {
+  display: none;
+}
+#blue-home .bf-entry small {
+  margin-left: auto;
+  color: var(--q-gray);
+  font-size: var(--q-small);
+}
+#blue-home .bf-entry .b-icon:last-child {
+  color: var(--q-gray);
+}
+#blue-home .bf-entry .b-icon:first-child {
+  color: var(--b-theme);
+}
+#blue-home .bf-entry + .bf-entry {
+  border-top: 1px solid var(--q-rule);
+}
+#blue-home .bf-garden {
+  background: var(--q-paper);
+  color: var(--q-ink);
+  text-align: center;
+}
+#blue-home .bf-garden > * {
+  max-width: 490px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+#blue-home .bf-top,
+#blue-home .bf-tools,
+#blue-home .bf-stats,
+.bf-modal .bf-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#blue-home .bf-top {
+  padding: calc(5px + env(safe-area-inset-top, 0px)) 12px 5px;
+}
+#blue-home .bf-top strong {
+  font-size: var(--b-ui);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#blue-home .bf-top button {
+  color: inherit;
+  background: none;
+  border: 0;
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+#blue-home .bf-scene {
+  position: relative;
+}
+#blue-home .bf-garden canvas,
+.bf-modal canvas {
+  image-rendering: pixelated;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#blue-home .bf-stats {
+  position: absolute;
+  top: 9%;
+  left: 4%;
+  color: #53391d;
+  font-size: 12px;
+  line-height: 1.5;
+}
+#blue-home .bf-stats > * {
+  background: #fff9e1;
+  border: 2px solid #925f39;
+  border-radius: 6px;
+  box-shadow: 0 2px #90522a;
+  padding: 2px 6px;
+}
+#blue-home .bf-stats b {
+  background: #ffe292;
+}
+#blue-home .bf-coins:before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  background: #ffc329;
+  width: 9px;
+  height: 9px;
+  border: 2px solid #c67816;
+  border-radius: 50%;
+  margin-right: 4px;
+  box-shadow: inset 2px 1px #fff394;
+}
+#blue-home .bf-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px 3% 14px;
+  background: linear-gradient(#b7dd69, #9bcb5f);
+  border-bottom: 5px solid #75aa52;
+}
+#blue-home .bf-grid button.bf-slot {
+  position: relative;
+  display: block;
+  min-width: 0;
+  width: 100%;
+  background: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+  touch-action: manipulation;
+}
+#blue-home .bf-slot:active {
+  transform: translateY(2px);
+}
+#blue-home .bf-slot span {
+  position: absolute;
+  left: 0;
+  bottom: 10%;
+  width: 100%;
+  color: #fff9df;
+  text-shadow:
+    0 1px 2px #481b00,
+    1px 0 #623518;
+  font-size: clamp(10px, 3vw, 13px);
+  line-height: 1.15;
+  white-space: nowrap;
+  font-weight: 500;
+}
+#blue-home .bf-slot.bf-ready span {
+  color: #fff589;
+  font-weight: 700;
+}
+#blue-home .bf-tools {
+  justify-content: space-around;
+  padding: 14px 8px 8px;
+}
+#blue-home .bf-tools button {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  font-size: var(--q-small);
+  color: var(--q-ink);
+  border: 0;
+  background: none;
+}
+#blue-home .bf-tools .b-icon {
+  color: var(--b-theme);
+}
+#blue-home button.bf-switch {
+  border: 0;
+  border-radius: 14px;
+  background: var(--q-soft);
+  color: var(--q-ink);
+  padding: 8px 14px;
+  font-size: var(--q-small);
+}
+#blue-home .bf-note {
+  padding: 10px 15px;
+  font-size: var(--q-small);
+  opacity: 0.8;
+  overflow-wrap: anywhere;
+}
+dialog.bf-modal .bf-line {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--q-rule);
+}
+dialog.bf-modal .bf-line canvas {
+  width: 38px;
+  flex: none;
+}
+dialog.bf-modal .bf-line > div,
+dialog.bf-modal .bf-line > button:first-child {
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+  justify-content: flex-start;
+  min-width: 0;
+  white-space: normal;
+}
+dialog.bf-modal .bf-line small {
+  display: block;
+  font-size: 11px;
+  opacity: 0.78;
+}
+dialog.bf-modal .bf-line button:last-child {
+  flex: none;
+  justify-content: center;
+  background: var(--q-soft);
+  padding: 6px 10px;
+  border-radius: 13px;
+  min-width: 72px;
+  font-size: var(--q-small);
+}
+dialog.bf-modal .bf-line button[aria-pressed="true"] {
+  background: var(--b-theme);
+  color: var(--b-theme-ink);
+}
+.bf-record {
+  white-space: pre-line;
+  line-height: 1.65;
+  font-size: var(--q-small);
+  padding: 7px 0;
+  border-bottom: 1px solid var(--q-rule);
+}
