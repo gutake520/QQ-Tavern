@@ -222,7 +222,7 @@
         messageFace(m, avatar);
         avatar.setAttribute("role", "button");
         avatar.tabIndex = 0;
-        avatar.setAttribute("aria-label", "更换头像、消息操作与思维链");
+        avatar.setAttribute("aria-label", "更换头像、头像框、消息操作与思维链");
         avatar.setAttribute(
           "aria-expanded",
           String(m.classList.contains("blue-tools")),
@@ -319,8 +319,25 @@
         if (!item || item.group) return notice("请点群成员的头像。");
         chooseFace(item.key, () => avatar(item, true));
       });
-      tools.append(mine);
-      if (!isGroup(ctx()) || target()) tools.append(peer);
+      const self = m.getAttribute("is_user") === "true";
+      tools.append(
+        btn("换头像", () => {
+          const choices = [mine, peer];
+          if (isGroup(ctx()) && !target()) return mine.click();
+          if (!self) choices.reverse();
+          const { d, box } = modal("换头像", "bx-sheet");
+          for (const b of choices)
+            box.append(
+              action(b.title, "image", () => {
+                d.close();
+                b.click();
+              }),
+            );
+        }),
+        btn("头像框", () => {
+          if (valid()) quickFrame(m, self ? "self" : "bot");
+        }),
+      );
       host.prepend(tools);
     }
     function toggleTools(e) {
@@ -351,6 +368,10 @@
       theirs: "#ffffff",
       selfFrame: "",
       botFrame: "",
+      selfFrameX: 0,
+      selfFrameY: 0,
+      botFrameX: 0,
+      botFrameY: 0,
       scale: 125,
       ui: 14,
       radius: 13,
@@ -369,6 +390,10 @@
       font: "",
     };
     const bounds = {
+      botFrameY: [-50, 50],
+      botFrameX: [-50, 50],
+      selfFrameY: [-50, 50],
+      selfFrameX: [-50, 50],
       ui: [12, 24],
       radius: [0, 32],
       width: [65, 100],
@@ -407,6 +432,14 @@
       a.dataset.bdAvatar = id;
       const style = looks[id] || {};
       a.style.setProperty("--frame", url(style.botFrame ?? prefs.botFrame));
+      a.style.setProperty(
+        "--frameX",
+        (style.botFrameX ?? prefs.botFrameX) + "%",
+      );
+      a.style.setProperty(
+        "--frameY",
+        (style.botFrameY ?? prefs.botFrameY) + "%",
+      );
       a.style.setProperty("--factor", (style.scale ?? prefs.scale) + "%");
     }
     function url(v) {
@@ -597,6 +630,10 @@
           .join("");
       set("q-peer", tint(p.theirs, [24, 25, 28], 0.075));
       set("q-me", tint(p.mine, [24, 25, 28], 0.56));
+      set("selfFrameX", p.selfFrameX + "%");
+      set("selfFrameY", p.selfFrameY + "%");
+      set("botFrameX", p.botFrameX + "%");
+      set("botFrameY", p.botFrameY + "%");
       set("scale", p.scale + "%");
       for (const k of ["selfFrame", "botFrame"])
         set(k, p[k] ? 'url("' + p[k] + '")' : "none");
@@ -626,6 +663,158 @@
       } finally {
         URL.revokeObjectURL(url);
       }
+    }
+    function editFrame(side, source, portrait, commit, hint) {
+      const key = side + "Frame",
+        x = key + "X",
+        y = key + "Y";
+      const draft = {
+        [key]: source[key],
+        [x]: source[x] ?? 0,
+        [y]: source[y] ?? 0,
+      };
+      const { d, box } = modal(
+        side === "self" ? "我的头像框" : "对方头像框",
+        "bf-edit",
+      );
+      const stage = el("div", "bf-stage"),
+        face = el("div", "bf-face"),
+        ring = el("div", "bf-ring"),
+        info = el("output"),
+        file = el("input"),
+        actions = el("div", "bf-actions"),
+        pad = el("div", "bf-pad"),
+        error = el("small", "bp-error");
+      if (portrait) face.style.backgroundImage = url(portrait);
+      ring.style.width = source.scale + "%";
+      face.append(ring);
+      stage.append(face);
+      file.type = "file";
+      file.hidden = true;
+      file.accept = "image/png,image/jpeg,image/webp";
+      const pick = btn("上传头像框", () => file.click()),
+        clear = btn("移除", () => {
+          draft[key] = "";
+          move(0, 0);
+        }),
+        save = btn(
+          "保存",
+          async () => {
+            busy(true);
+            try {
+              await commit(draft);
+              d.close();
+            } catch {
+              error.textContent = "保存失败，请检查存储空间或重新打开聊天。";
+            } finally {
+              busy(false);
+            }
+          },
+          "",
+          "bf-save",
+        );
+      function move(a, b) {
+        const limit = (n) => Math.max(-50, Math.min(50, Math.round(n)));
+        draft[x] = limit(a);
+        draft[y] = limit(b);
+        ring.style.left = 50 + draft[x] + "%";
+        ring.style.top = 50 + draft[y] + "%";
+        info.textContent = draft[key]
+          ? "水平 " + draft[x] + "%　垂直 " + draft[y] + "%"
+          : "建议上传透明底 PNG";
+        clear.disabled = !draft[key];
+        pad.hidden = !draft[key];
+      }
+      function busy(on) {
+        error.textContent = on ? "" : error.textContent;
+        stage.inert = on;
+        for (const b of box.querySelectorAll("button")) b.disabled = on;
+        if (!on) {
+          ring.style.backgroundImage = url(draft[key]);
+          pick.textContent = draft[key] ? "更换" : "上传头像框";
+          move(draft[x], draft[y]);
+        }
+      }
+      file.onchange = async () => {
+        const f = file.files[0];
+        if (!f) return;
+        busy(true);
+        try {
+          draft[key] = await pngFrame(f);
+          move(0, 0);
+        } catch (e) {
+          error.textContent = e.message;
+        } finally {
+          file.value = "";
+          busy(false);
+        }
+      };
+      let drag;
+      stage.onpointerdown = (e) => {
+        if (!draft[key] || !e.isPrimary || e.button !== 0) return;
+        stage.setPointerCapture(e.pointerId);
+        drag = {
+          id: e.pointerId,
+          a: e.clientX,
+          b: e.clientY,
+          x: draft[x],
+          y: draft[y],
+          unit: 100 / face.getBoundingClientRect().width,
+        };
+      };
+      stage.onpointermove = (e) => {
+        if (drag?.id === e.pointerId)
+          move(
+            drag.x + (e.clientX - drag.a) * drag.unit,
+            drag.y + (e.clientY - drag.b) * drag.unit,
+          );
+      };
+      stage.onlostpointercapture = () => (drag = null);
+      for (const [name, label, a, b] of [
+        ["左移", "←", -1, 0],
+        ["上移", "↑", 0, -1],
+        ["居中", "居中", 0, 0],
+        ["下移", "↓", 0, 1],
+        ["右移", "→", 1, 0],
+      ]) {
+        const button = btn(name, () =>
+          a || b ? move(draft[x] + a, draft[y] + b) : move(0, 0),
+        );
+        button.textContent = label;
+        pad.append(button);
+      }
+      actions.append(pick, clear, save);
+      box.append(
+        stage,
+        info,
+        pad,
+        el("small", "", hint + " · 拖动头像框或点箭头微调"),
+        file,
+        actions,
+        error,
+      );
+      busy(false);
+    }
+    function quickFrame(m, side) {
+      if (!loaded || !current()) return notice("请稍后再试");
+      const scope = chatKey() ? child() : current(),
+        owner = child();
+      const src =
+        faceImage(messageFaceKey(m)) ||
+        m.querySelector(".mesAvatarWrapper .avatar img")?.src;
+      editFrame(
+        side,
+        effective(scope),
+        src,
+        async (patch) => {
+          if (owner !== child()) throw Error();
+          const parent =
+            scope === current() ? prefs : { ...prefs, ...looks[current()] };
+          await saveSkin(scope, { ...looks[scope], ...patch }, parent);
+          live(true);
+        },
+        scope === current() ? "当前角色" : "仅本聊天",
+      );
     }
     function appearance(scope = "global", initial = "", subject = null) {
       const peer = subject || active(),
@@ -809,8 +998,9 @@
           select.disabled = true;
           try {
             draft[key] = await pngFrame(file.files[0]);
+            draft[key + "X"] = draft[key + "Y"] = 0;
             if (dlg.open) {
-              note.textContent = "已加载，可调整头像框大小。";
+              note.textContent = "已加载，可调整头像框大小与位置。";
               refreshLook();
             }
           } catch (err) {
@@ -821,7 +1011,24 @@
             done.disabled = --pending > 0;
           }
         };
-        line.append(el("span", "", title), select, remove, file);
+        const adjust = btn("调整", () => {
+          const side = key === "selfFrame" ? "self" : "bot";
+          const src =
+            faceImage(side === "self" ? "p:" + personas?.user_avatar : role) ||
+            sample.querySelector(".bl-" + side + " img")?.src;
+          editFrame(
+            side,
+            draft,
+            src,
+            (patch) => {
+              Object.assign(draft, patch);
+              refreshLook();
+            },
+            "预览",
+          );
+        });
+        adjust.setAttribute("aria-label", "调整" + title);
+        line.append(el("span", "", title), select, adjust, remove, file);
         pane.append(line);
       }
       slider("scale", "框大小", 100, 155, 5, "%");
@@ -5156,7 +5363,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.10 · QQ-Tavern"),
+        el("small", "", "蓝信 3.11 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
