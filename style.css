@@ -980,11 +980,11 @@ body.blue-on
 #blue-look .bl-avatar::after {
   content: "";
   position: absolute;
-  left: 50%;
-  top: 50%;
   width: var(--b-scale);
   height: var(--b-scale);
   transform: translate(-50%, -50%);
+  left: calc(50% + var(--b-botFrameX));
+  top: calc(50% + var(--b-botFrameY));
   background: var(--b-botFrame) center/contain no-repeat !important;
   pointer-events: none;
   z-index: 2;
@@ -999,6 +999,8 @@ body.blue-on
   )
   > .mesAvatarWrapper::after,
 #blue-look .bl-self .bl-avatar::after {
+  left: calc(50% + var(--b-selfFrameX));
+  top: calc(50% + var(--b-selfFrameY));
   background-image: var(--b-selfFrame) !important;
 }
 /* 回复切换按钮保留原生事件，独占底部一行 */
@@ -1324,10 +1326,10 @@ body.blue-on
   position: absolute;
   width: var(--b-scale);
   height: var(--b-scale);
-  top: 50%;
-  left: 50%;
   transform: translate(-50%, -50%);
   pointer-events: none;
+  left: calc(50% + var(--b-selfFrameX));
+  top: calc(50% + var(--b-selfFrameY));
   background: var(--b-selfFrame) center/contain no-repeat;
 }
 .blue .bp-image {
@@ -2321,11 +2323,11 @@ body.blue-on #sheld #send_form #send_textarea {
 .bd-face:after {
   content: "";
   position: absolute;
-  left: 50%;
-  top: 50%;
   transform: translate(-50%, -50%);
   width: var(--factor, var(--b-scale));
   aspect-ratio: 1;
+  left: calc(50% + var(--frameX, var(--b-selfFrameX)));
+  top: calc(50% + var(--frameY, var(--b-selfFrameY)));
   background: var(--frame, var(--b-selfFrame)) center/contain no-repeat;
   pointer-events: none;
   z-index: 1;
@@ -2788,11 +2790,11 @@ body.blue-on :is(#options, #extensionsMenu) {
 .q-portrait:after {
   content: "";
   position: absolute;
-  top: 50%;
-  left: 50%;
   transform: translate(-50%, -50%);
   width: var(--factor);
   aspect-ratio: 1;
+  left: calc(50% + var(--frameX, var(--b-selfFrameX)));
+  top: calc(50% + var(--frameY, var(--b-selfFrameY)));
   background: var(--frame) center/contain no-repeat;
   pointer-events: none;
 }
@@ -4944,4 +4946,73 @@ body.blue-on dialog.blue.bx.qr-bond.qr-wall {
 .qr-bond .qr-wall-actions button.qr-wall-save {
   background: var(--b-theme);
   color: var(--b-theme-ink);
+}
+dialog.blue.bx.bf-edit .bx-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px 20px;
+}
+.bf-edit .bf-stage {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 100%;
+  height: clamp(165px, 32vh, 280px);
+  border-radius: 18px;
+  background: var(--q-soft);
+  touch-action: none;
+  cursor: move;
+  user-select: none;
+}
+.bf-stage .bf-face {
+  width: min(38%, 12vh, 108px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  position: relative;
+  background: #99afca center/cover no-repeat;
+}
+.bf-face .bf-ring {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  background: center/contain no-repeat;
+  pointer-events: none;
+}
+.bf-edit :is(.bf-pad, .bf-actions) {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  width: 100%;
+}
+.bf-edit [hidden],
+.bf-edit .bp-error:empty {
+  display: none !important;
+}
+dialog.bf-edit .bx-body button {
+  background: var(--q-soft);
+  color: var(--q-ink);
+  border-radius: 14px;
+  height: 42px;
+  flex: 1;
+  padding: 0 4px;
+  border: none;
+  box-shadow: none;
+}
+dialog.bf-edit .bx-body button.bf-save {
+  background: var(--b-theme);
+  color: var(--b-theme-ink);
+}
+.bf-edit button:disabled {
+  opacity: 0.4;
+}
+.bf-edit small,
+.bf-edit output {
+  font-size: var(--q-small);
+  color: var(--q-gray);
+}
+#blue-look .bl-row:has([aria-label^="调整"]) {
+  flex-wrap: wrap;
+  gap: 4px;
 }
