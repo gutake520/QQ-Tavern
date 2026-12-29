@@ -29,6 +29,9 @@
     list: "M21 11a9 8 0 0 1-9 8H5l-3 2 1.5-6A8 8 0 1 1 21 11Z M8 10h8 M8 14h5",
     people:
       "M15 20v-2a6 5 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M16 4q6 3 0 7 M17 14q5 1 4 6",
+    thumb:
+      "M7 10v11H3V10h4zm0 1 4-4 1-5c3 0 4 2 3 7h5q2 0 1 4l-2 6q-.5 2-3 2H7",
+    forward: "M3 19c1-7 4-11 12-11V3l7 8-7 8v-5c-6 0-9 1-12 5Z",
     feed: "M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z",
     back: "m15 4-8 8 8 8",
     exit: "M10 4H4v16h6 M9 12h12 M16 7l5 5-5 5",
@@ -210,6 +213,7 @@
       const box = m.querySelector(":scope > .mes_block"),
         text = box?.querySelector(":scope > .mes_text");
       if (!text) return;
+      zoneHooks.mask(m, text);
       pixelShow.mask(m, text);
       const long =
         text.textContent.trim().length >= 80 ||
@@ -481,6 +485,7 @@
       } finally {
         loaded = true;
         live(true);
+        zoneRefresh();
       }
     }
     async function saveSkin(scope, draft, parent) {
@@ -1451,7 +1456,10 @@
           });
       }
       body.classList.toggle("blue-on", on);
-      if (!on) pixelShow.disable();
+      if (!on) {
+        zoneHooks.clear();
+        pixelShow.disable();
+      }
       alignActions();
       night();
       dismissPanel?.();
@@ -3403,6 +3411,11 @@
           b = btn(
             name,
             () => {
+              if (j === 2) {
+                zoneFilter = "全部";
+                zoneLimit = 30;
+                zoneProfile = "";
+              }
               tab = j;
               query = "";
               filter = 0;
@@ -3414,7 +3427,15 @@
         b.append(el("span", "", name));
         nav.append(b);
       });
+      zoneDot();
       if (tab === 2) {
+        home.querySelector(".b-head")?.remove();
+        if (!personas)
+          getPersonas()
+            .then(() => {
+              if (box.isConnected) zoneRefresh();
+            })
+            .catch(() => {});
         feed(box);
         return;
       }
@@ -4104,54 +4125,857 @@
       foot.append(btn("发消息", () => open(i), "", "q-primary"));
       home.replaceChildren(hero, header, card, foot);
     }
-    function feed(box) {
-      const form = el("div", "b-compose"),
+    // Space posts are separate from the host transcript. Old private notes stay private.
+    const zoneFlags = read("spaceFlags", {}),
+      zoneSigns = read("spaceSigns", {});
+    const zoneId = () => personas?.user_avatar || "";
+    const zoneMe = () => ({ persona: zoneId(), name: ctx().name1 || "我" });
+    const zoneOn = (key = current()) =>
+      !!zoneFlags[key] && key.startsWith("c:");
+    const zoneOwner = (p) => p.author || "p:" + (p.persona || "");
+    const zoneMine = (p) => !p.author && (!p.persona || p.persona === zoneId());
+    function zoneVisible(p) {
+      if (zoneMine(p)) return true;
+      if (p.scope === "公开") return true;
+      if (!zoneId()) return false;
+      if (p.scope === "仅指定可见") return p.ids?.includes(zoneId());
+      if (p.scope === "不给谁看")
+        return !!p.ids?.length && !p.ids.includes(zoneId());
+      return false;
+    }
+    const zoneKey = () => "space:" + zoneId();
+    let zoneFilter = "全部",
+      zoneProfile = "",
+      zoneLimit = 30;
+    function zoneDot() {
+      const nav = home.querySelector('nav [title="动态"]');
+      nav?.classList.toggle(
+        "zs-new",
+        posts.some((p) => p.unread && zoneVisible(p)),
+      );
+    }
+    function zoneSave() {
+      try {
+        storage.setItem("blue1.posts", JSON.stringify(posts));
+        return true;
+      } catch {
+        window.toastr?.warning("空间存储不足，本次变更未保存。");
+        return false;
+      }
+    }
+    function zoneRefresh(reset = false) {
+      const box = home.querySelector(".zs-space");
+      if (box) {
+        const top = box.scrollTop;
+        feed(box);
+        box.scrollTop = reset ? 0 : top;
+      }
+      zoneDot();
+    }
+    function zoneToggle(key) {
+      if (!key.startsWith("c:")) return;
+      if (
+        !zoneFlags[key] &&
+        (!ctx().setExtensionPrompt ||
+          !C.eventTypes?.GENERATION_STARTED ||
+          !C.eventTypes?.MESSAGE_RECEIVED)
+      )
+        return notice("当前版本缺少动态所需的消息接口。");
+      zoneFlags[key] = !zoneFlags[key];
+      save("spaceFlags", zoneFlags);
+      if (key === current()) zoneHooks.clear();
+      zoneRefresh();
+    }
+    function setupSpace() {
+      let pending = null,
+        activePrompt = false;
+      const promptKey = "blue_space_posts";
+      const rules = [
+        "【蓝信空间】仅当你自己想分享时，在全部回复末尾另起一行追加一条或多条说说。完全可以不发。若有QQ秀指令，将动态放在它前面。",
+        "用符合人物性格和所处时代的自然口吻。可以只发几个字、吐槽生活小事、连续碎碎念，重要的事可以长写。你有自己的生活，无须总围绕对话对象。不要复述剧情或泄露私聊隐私。",
+        "正文、对话、旁白、番外和状态栏都不要提及这项功能、指令或操作。每条以</动态>结束，以<动态>开始，块内只写：可见范围｜说说正文｜配图描述。范围只选公开、仅你可见、仅自己可见、不给你看。你指当前聊天对象。配图仅用文字描绘画面，可用两个分号分隔多张。正文和配图可任选其一留空，保留两个分隔符。禁止代码围栏。",
+      ].join("\n");
+      function clear() {
+        pending = null;
+        release();
+      }
+      function release() {
+        if (activePrompt)
+          ctx().setExtensionPrompt(promptKey, "", 1, 1, false, 0);
+        activePrompt = false;
+      }
+      function on(k, fn) {
+        const e = C.eventTypes?.[k];
+        if (e) C.eventSource.on(e, fn);
+      }
+      const blocks = /<动态>([\s\S]*?)<\/动态>/g;
+      function clean(v) {
+        if (typeof v !== "string" || !v.includes("<动态>")) return v;
+        return v
+          .replace(blocks, "")
+          .replace(/<动态>[^<>]*$/, "")
+          .trimEnd();
+      }
+      function scrub(m) {
+        if (!m || m.is_user || m.is_system) return;
+        m.mes = clean(m.mes);
+        if (Array.isArray(m.swipes))
+          m.swipes.forEach((v, j) => {
+            m.swipes[j] = clean(v);
+          });
+      }
+      function parse(raw, session) {
+        const fields = raw.trim().split(/[｜|]/);
+        let scope = "仅指定可见",
+          ids = [session.persona];
+        if (fields.length > 1) {
+          const access = fields.shift().trim();
+          if (access === "公开") scope = "公开";
+          else if (access === "仅自己可见") scope = "仅自己可见";
+          else if (access === "不给你看") scope = "不给谁看";
+          else if (!["仅你可见", "仅对方可见"].includes(access)) return;
+        }
+        if (scope !== "公开" && !session.persona) return;
+        const text = fields.shift()?.trim() || "",
+          pics = fields
+            .join("｜")
+            .split(/;;|；；/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 9);
+        if (!text && !pics.length) return;
+        return {
+          id: uid(),
+          at: Date.now(),
+          name: session.name,
+          author: session.key,
+          text,
+          pics,
+          scope,
+          ids,
+          unread: true,
+        };
+      }
+      on("CHAT_CHANGED", clear);
+      on("GENERATION_STARTED", () => {
+        clear();
+        if (current() in zoneFlags) for (const m of ctx().chat || []) scrub(m);
+      });
+      on(
+        C.eventTypes?.GENERATION_AFTER_COMMANDS
+          ? "GENERATION_AFTER_COMMANDS"
+          : "GENERATION_STARTED",
+        (type, opt, dry) => {
+          if (
+            !body.classList.contains("blue-on") ||
+            !zoneOn() ||
+            dry ||
+            opt?.quiet_prompt ||
+            ["quiet", "impersonate"].includes(type)
+          )
+            return;
+          pending = {
+            key: current(),
+            chat: child(),
+            name: active()?.name || ctx().name2,
+            persona: zoneId(),
+          };
+          ctx().setExtensionPrompt(promptKey, rules, 1, 1, false, 0);
+          activePrompt = true;
+        },
+      );
+      on("GENERATION_ENDED", release);
+      on("GENERATION_STOPPED", clear);
+      on("CHAT_COMPLETION_PROMPT_READY", (data) => {
+        if (!(current() in zoneFlags) || !Array.isArray(data?.chat)) return;
+        for (const m of data.chat) {
+          if (m?.role !== "assistant") continue;
+          if (Array.isArray(m.content)) {
+            for (const item of m.content)
+              if (item?.type === "text") item.text = clean(item.text);
+          } else m.content = clean(m.content);
+        }
+      });
+      on("GENERATE_AFTER_DATA", (data) => {
+        if (current() in zoneFlags && typeof data?.prompt === "string")
+          data.prompt = data.prompt.replace(/<动态>[^<>]*<\/动态>/g, "");
+      });
+      on("MESSAGE_RECEIVED", (id, type) => {
+        if (!(current() in zoneFlags) || type === "first_message") return;
+        const c = ctx(),
+          m = c.chat?.[id];
+        if (!m || m.is_system || m.is_user || typeof m.mes !== "string") return;
+        const raw = m.mes;
+        const session = pending;
+        if (Number(id) === c.chat.length - 1) pending = null;
+        scrub(m);
+        if (m.mes === raw) return;
+        if (
+          session &&
+          session.key === current() &&
+          zoneOn() &&
+          session.chat === child() &&
+          Number(id) === c.chat.length - 1 &&
+          session.persona === zoneId()
+        ) {
+          const tail =
+            raw.match(
+              /(?:\s*<(?:动态|QQ秀)>[^<>]*<\/(?:动态|QQ秀)>)+\s*$/,
+            )?.[0] || "";
+          const list = Array.from(tail.matchAll(blocks), (match) =>
+            parse(match[1], session),
+          ).filter(Boolean);
+          if (list.length) {
+            posts.unshift(...list.reverse());
+            if (!zoneSave()) posts.splice(0, list.length);
+            zoneRefresh(true);
+          }
+        }
+        if (chatRoot.querySelector('.mes[mesid="' + Number(id) + '"]'))
+          try {
+            c.updateMessageBlock?.(Number(id), m);
+          } catch {}
+      });
+      function mask(m, text) {
+        if (
+          !(current() in zoneFlags) ||
+          m.getAttribute("is_user") !== "false" ||
+          text.querySelector("textarea")
+        )
+          return;
+        const pos = text.textContent.indexOf("<动态>");
+        if (pos < 0) return;
+        const walk = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+        let at = 0;
+        while (walk.nextNode()) {
+          const n = walk.currentNode,
+            end = at + n.length;
+          if (end > pos) n.data = n.data.slice(0, Math.max(0, pos - at));
+          at = end;
+        }
+      }
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && home.querySelector(".zs-space")) zoneRefresh();
+      });
+      return { clear, mask };
+    }
+    function zonePeople() {
+      return {
+        ...ctx().powerUserSettings?.personas,
+        ...(zoneId() ? { [zoneId()]: zoneMe().name } : {}),
+      };
+    }
+    function zoneName(p, map) {
+      return p.author
+        ? data.profiles[p.author]?.alias || map.get(p.author)?.name || p.name
+        : zonePeople()[p.persona] || p.name || "我";
+    }
+    function zoneFace(p, map) {
+      const item = map.get(p.author);
+      const node = el("span", "zs-face");
+      node.append(
+        item
+          ? avatar(item)
+          : personaImage(p.author ? "" : p.persona, zoneName(p, map)),
+      );
+      if (p.author) {
+        frameFor(node, p.author);
+        if (current() === p.author) {
+          const look = effective();
+          node.style.setProperty("--frame", url(look.botFrame));
+          node.style.setProperty("--factor", look.scale + "%");
+          for (const axis of ["X", "Y"])
+            node.style.setProperty(
+              "--frame" + axis,
+              look["botFrame" + axis] + "%",
+            );
+        }
+      }
+      return node;
+    }
+    function zoneDesign() {
+      if (!loaded) return notice("装扮正在加载，请稍后重试。");
+      const key = zoneKey(),
+        { box, d } = modal("空间装扮", "zs-modal"),
+        draft = { ...looks[key] };
+      const sign = el("input"),
+        error = el("small", "bp-error");
+      sign.placeholder = "写一句个性签名";
+      sign.maxLength = 60;
+      sign.value = zoneSigns[key] || "";
+      box.append(sign);
+      let busy = 0;
+      const submit = btn(
+        "保存",
+        async () => {
+          if (busy) return;
+          submit.disabled = true;
+          try {
+            await saveSkin(key, draft, {});
+            zoneSigns[key] = sign.value.trim();
+            save("spaceSigns", zoneSigns);
+            d.close();
+            zoneRefresh();
+          } catch {
+            error.textContent = "保存失败，请检查本机存储空间。";
+            submit.disabled = false;
+          }
+        },
+        "",
+        "zs-primary",
+      );
+      for (const [prop, label] of [
+        ["cover", "空间封面"],
+        ["wall", "动态底图"],
+      ]) {
+        const file = el("input"),
+          row = el("div", "zs-upload"),
+          preview = el("span");
+        file.type = "file";
+        file.hidden = true;
+        file.accept = "image/jpeg,image/webp,image/png";
+        const pick = btn("上传", () => file.click()),
+          reset = btn("恢复默认", () => {
+            delete draft[prop];
+            paint();
+          });
+        function paint() {
+          preview.style.backgroundImage = url(draft[prop]);
+          reset.disabled = !draft[prop];
+        }
+        file.onchange = async () => {
+          const f = file.files[0];
+          if (!f) return;
+          busy++;
+          pick.disabled = reset.disabled = submit.disabled = true;
+          try {
+            draft[prop] = await wallpaper(f);
+            error.textContent = "";
+          } catch (e) {
+            error.textContent = e.message;
+          } finally {
+            file.value = "";
+            pick.disabled = false;
+            submit.disabled = --busy > 0;
+            paint();
+          }
+        };
+        pick.setAttribute("aria-label", "上传" + label);
+        file.setAttribute("aria-label", label);
+        row.append(preview, el("span", "", label), pick, reset, file);
+        box.append(row);
+        paint();
+      }
+      box.append(error, submit);
+    }
+    function zoneSettings() {
+      const { box } = modal("好友动态", "zs-modal"),
+        search = el("input"),
+        list = el("div", "zs-people");
+      search.placeholder = "搜索好友";
+      box.append(
+        el("small", "", "只在开启的单聊中随回复生成，不额外请求。"),
+        search,
+        list,
+      );
+      const friends = entries()
+        .filter((i) => !i.group)
+        .sort((a, b) => Number(zoneOn(b.key)) - Number(zoneOn(a.key)));
+      function draw() {
+        list.replaceChildren();
+        const matches = friends.filter((i) =>
+          (i.name + " " + (data.profiles[i.key]?.alias || ""))
+            .toLowerCase()
+            .includes(search.value.trim().toLowerCase()),
+        );
+        let end = 0;
+        function next() {
+          const more = btn("加载更多", () => {
+            more.remove();
+            next();
+          });
+          for (const i of matches.slice(end, end + 40)) {
+            const row = btn(i.name, () => {
+              zoneToggle(i.key);
+              row.setAttribute("aria-checked", String(zoneOn(i.key)));
+            });
+            row.setAttribute("role", "switch");
+            row.setAttribute("aria-checked", String(zoneOn(i.key)));
+            row.replaceChildren(
+              avatar(i),
+              el("span", "", data.profiles[i.key]?.alias || i.name),
+              el("i"),
+            );
+            list.append(row);
+          }
+          end += 40;
+          if (end < matches.length) list.append(more);
+        }
+        next();
+        if (!matches.length) list.append(el("small", "", "没有找到好友"));
+      }
+      search.oninput = draw;
+      draw();
+    }
+    function zoneCompose(ref = null, withPicture = false) {
+      const { box, d } = modal(ref ? "转发说说" : "发说说", "zs-modal");
+      const msg = el("textarea"),
+        pics = el("div", "zs-fields"),
+        mode = el("select"),
+        people = el("div", "zs-choices"),
+        err = el("small", "bp-error");
+      const author = zoneMe();
+      msg.placeholder = ref ? "说说转发的理由…" : "分享新鲜事…";
+      msg.rows = 4;
+      function add() {
+        if (pics.children.length >= 9) return;
+        const pic = el("textarea");
+        pic.placeholder = "用文字描绘一张照片…";
+        pic.rows = 2;
+        pics.append(pic);
+        pic.focus();
+      }
+      const more = btn("添加文字配图", add, "image", "zs-addpic");
+      more.append(el("span", "", "添加文字配图"));
+      for (const label of ["公开", "仅自己可见", "仅指定可见", "不给谁看"])
+        mode.append(el("option", "", label));
+      mode.value = "仅自己可见";
+      mode.setAttribute("aria-label", "谁可以看");
+      for (const [id, name] of Object.entries(zonePeople())) {
+        if (id === author.persona) continue;
+        const line = el("label"),
+          check = el("input");
+        check.type = "checkbox";
+        check.value = id;
+        line.append(check, el("span", "", name || id));
+        people.append(line);
+      }
+      if (!people.childElementCount)
+        people.append(el("small", "", "暂无可选择的其他身份。"));
+      mode.onchange = () => (people.hidden = mode.selectedIndex < 2);
+      mode.onchange();
+      const publish = btn(
+        "发布",
+        () => {
+          const text = msg.value.trim(),
+            pictures = Array.from(pics.children, (n) => n.value.trim()).filter(
+              Boolean,
+            );
+          const ids = Array.from(
+            people.querySelectorAll(":checked"),
+            (n) => n.value,
+          );
+          if (!author.persona || author.persona !== zoneId())
+            return (err.textContent = "请先确认当前身份，再重新打开发说说。");
+          if (!text && !pictures.length && !ref)
+            return (err.textContent = "写点什么，或添一张文字配图吧。");
+          if (!people.hidden && !ids.length)
+            return (err.textContent = "请选择可见范围内的身份。");
+          if (ref && (!posts.includes(ref) || ref.scope !== "公开"))
+            return (err.textContent = "原动态已不可转发。");
+          posts.unshift({
+            ...author,
+            id: uid(),
+            text,
+            pics: pictures,
+            scope: mode.value,
+            ids,
+            ref: ref?.id,
+            at: Date.now(),
+          });
+          if (!zoneSave()) {
+            posts.shift();
+            return;
+          }
+          zoneFilter = "全部";
+          zoneProfile = "";
+          zoneLimit = 30;
+          d.close();
+          zoneRefresh(true);
+        },
+        "",
+        "zs-primary",
+      );
+      box.append(msg, pics, more);
+      if (ref)
+        box.append(
+          el(
+            "small",
+            "",
+            "转发自 " +
+              ref.name +
+              " · " +
+              (ref.text || "文字配图").slice(0, 64),
+          ),
+        );
+      box.append(
+        mode,
+        people,
+        el(
+          "small",
+          "",
+          "可见范围按蓝信本地身份区分。自己发布的内容不发给 AI。",
+        ),
+        err,
+        publish,
+      );
+      if (withPicture) add();
+      else msg.focus();
+    }
+    function zoneReply(p, ref) {
+      const { box, d } = modal(ref ? "回复 " + ref.name : "评论", "zs-modal"),
         input = el("textarea");
-      input.placeholder = "分享今天的心情…";
-      input.maxLength = 1000;
-      form.append(
+      input.placeholder = "说点什么吧…";
+      input.rows = 3;
+      box.append(
         input,
         btn(
-          "发布",
+          "发送",
           () => {
-            if (input.value.trim()) {
-              posts.unshift({
-                name: ctx().name1 || "我",
-                persona: personas?.user_avatar,
-                text: input.value.trim(),
-                at: Date.now(),
-              });
-              save("posts", posts);
+            if (!input.value.trim() || !posts.includes(p) || !zoneVisible(p))
+              return;
+            (p.comments ??= []).push({
+              ...zoneMe(),
+              id: uid(),
+              reply: ref?.name,
+              text: input.value.trim(),
+            });
+            if (!zoneSave()) {
+              p.comments.pop();
+              return;
+            }
+            d.close();
+            zoneRefresh();
+          },
+          "",
+          "zs-primary",
+        ),
+      );
+      input.focus();
+    }
+    function zonePics(p) {
+      const grid = el("div", "zs-pics");
+      for (const [j, desc] of (p.pics || []).entries()) {
+        const pic = btn(
+          "查看配图 " + (j + 1),
+          () => {
+            const { box } = modal(
+              "文字配图 · " + (j + 1) + " / " + p.pics.length,
+              "zs-modal",
+            );
+            box.append(el("div", "zs-picture", desc));
+          },
+          "image",
+          "zs-pic",
+        );
+        pic.append(el("span", "", desc));
+        grid.append(pic);
+      }
+      return grid;
+    }
+    function feed(box) {
+      box.classList.add("zs-space");
+      const map = new Map(
+        entries()
+          .filter((i) => !i.group)
+          .map((i) => [i.key, i]),
+      );
+      const me = zoneMe(),
+        skin = looks[zoneKey()] || {};
+      const mine = zoneProfile
+        ? posts.find((p) => zoneOwner(p) === zoneProfile && zoneVisible(p)) ||
+          me
+        : me;
+      const all = posts.filter(zoneVisible);
+      const set = all.filter(
+        (p) => !zoneProfile || zoneOwner(p) === zoneProfile,
+      );
+      const filtered = set.filter((p) =>
+        zoneFilter === "我的"
+          ? zoneMine(p)
+          : zoneFilter === "相册"
+            ? p.pics?.length
+            : zoneFilter === "特别关心"
+              ? data.stars.includes(p.author)
+              : true,
+      );
+      const hero = el("div", "zs-hero"),
+        bar = el("div", "zs-top"),
+        profile = el("div", "zs-id"),
+        info = el("div");
+      box.style.setProperty("--zs-wall", url(skin.wall));
+      box.classList.toggle("zs-wall", !!skin.wall);
+      if (skin.cover) {
+        hero.style.setProperty("--zs-cover", url(skin.cover));
+        hero.classList.add("zs-cover");
+      }
+      const reset = () => {
+        zoneProfile = "";
+        zoneFilter = "全部";
+        zoneLimit = 30;
+        zoneRefresh(true);
+      };
+      bar.append(
+        btn(
+          "返回",
+          () => {
+            if (zoneProfile || zoneFilter !== "全部") reset();
+            else {
+              tab = 0;
               show();
             }
           },
+          "back",
+        ),
+        el("span", "", zoneProfile ? "好友空间" : "好友动态"),
+        btn("空间装扮", zoneDesign, "palette"),
+        btn("好友动态设置", zoneSettings, "tune"),
+      );
+      const sign = zoneProfile
+        ? data.profiles[zoneProfile]?.sign
+        : zoneSigns[zoneKey()];
+      info.append(
+        el("strong", "", zoneName(mine, map)),
+        el(
+          "span",
           "",
-          "b-action",
+          sign ||
+            "说说 " +
+              (zoneProfile ? set.length : all.filter(zoneMine).length) +
+              "  ·  相册 " +
+              all
+                .filter((p) =>
+                  zoneProfile ? zoneOwner(p) === zoneProfile : zoneMine(p),
+                )
+                .reduce((n, p) => n + (p.pics?.length || 0), 0),
         ),
       );
-      box.append(form, el("p", "b-empty", "仅自己可见 · 不发送给 AI"));
-      posts.forEach((p, j) => {
-        let n = el("article");
-        n.append(
-          p.persona ? personaImage(p.persona, p.name) : avatar(p),
-          el("strong", "", p.name),
-          el("small", "", time(p.at)),
-          el("p", "", p.text),
-          btn(p.like ? "♥ 已赞" : "♡ 赞", () => {
-            p.like = !p.like;
-            save("posts", posts);
-            show();
-          }),
-          btn("删除", () => {
-            if (confirm("删除这条动态？")) {
-              posts.splice(j, 1);
-              save("posts", posts);
-              show();
-            }
-          }),
+      profile.append(zoneFace(mine, map), info);
+      hero.append(bar, profile);
+      const tabs = el("div", "zs-tabs");
+      for (const [label, k] of zoneProfile
+        ? [
+            ["全部", "list"],
+            ["相册", "image"],
+            ["好友动态", "people"],
+          ]
+        : [
+            ["全部", "list"],
+            ["我的", "edit"],
+            ["相册", "image"],
+            ["特别关心", "feed"],
+          ]) {
+        const t = btn(
+          label,
+          () => {
+            if (label === "好友动态") return reset();
+            zoneFilter = label;
+            zoneLimit = 30;
+            zoneRefresh(true);
+          },
+          k,
         );
-        box.append(n);
-      });
+        t.append(el("span", "", label === "全部" ? "说说" : label));
+        t.classList.toggle("zs-active", zoneFilter === label);
+        tabs.append(t);
+      }
+      box.replaceChildren(hero, tabs);
+      if (!zoneProfile) {
+        const compose = el("div", "zs-compose");
+        compose.append(
+          btn("分享新鲜事…", () => zoneCompose()),
+          btn("发文字配图", () => zoneCompose(null, true), "image"),
+        );
+        box.append(compose);
+      }
+      if (!filtered.length) {
+        const empty = el("div", "zs-empty");
+        empty.append(
+          icon(zoneFilter === "相册" ? "image" : "list"),
+          el(
+            "span",
+            "",
+            zoneFilter === "相册" ? "相册还没有配图" : "这里还没有说说",
+          ),
+        );
+        if (!zoneProfile && zoneFilter === "全部")
+          empty.append(btn("选择可以发动态的好友", zoneSettings));
+        box.append(empty);
+      }
+      let readAny = false;
+      const byId = new Map(all.filter((p) => p.id).map((p) => [p.id, p]));
+      for (const p of filtered.slice(0, zoneLimit)) {
+        if (
+          p.unread &&
+          !document.hidden &&
+          body.classList.contains("blue-on") &&
+          (wide.matches || !body.classList.contains("blue-chat"))
+        ) {
+          p.unread = false;
+          readAny = true;
+        }
+        const card = el("div", "zs-post"),
+          top = el("div", "zs-author"),
+          label = el("div"),
+          name = zoneName(p, map);
+        const visit = btn(
+          "查看" + name + "的空间",
+          () => {
+            zoneProfile = zoneMine(p) ? "" : zoneOwner(p);
+            zoneFilter = zoneProfile ? "全部" : "我的";
+            zoneLimit = 30;
+            zoneRefresh(true);
+          },
+          "",
+          "zs-visit",
+        );
+        const access =
+          p.scope === "公开"
+            ? ""
+            : p.author
+              ? p.scope === "仅指定可见"
+                ? " · 仅你可见"
+                : ""
+              : " · " + (p.scope || "仅自己可见");
+        label.append(
+          el("strong", "", name),
+          el(
+            "small",
+            "",
+            new Date(p.at).toDateString() === new Date().toDateString()
+              ? "今天 " + time(p.at) + access
+              : new Date(p.at).toLocaleDateString() + access,
+          ),
+        );
+        visit.replaceChildren(zoneFace(p, map), label);
+        const del = btn(
+          "动态选项",
+          () =>
+            sheet("动态选项", [
+              ...(p.scope === "公开"
+                ? [["转发说说", "forward", () => zoneCompose(p)]]
+                : []),
+              [
+                p.author ? "移除此条动态" : "删除说说",
+                "close",
+                () => {
+                  if (!confirm("确定从本地删除这条动态？")) return;
+                  const i = posts.indexOf(p);
+                  if (i < 0) return;
+                  posts.splice(i, 1);
+                  if (!zoneSave()) posts.splice(i, 0, p);
+                  zoneRefresh();
+                },
+              ],
+            ]),
+          "more",
+        );
+        top.append(visit, del);
+        card.append(top);
+        if (p.text) {
+          const content = el("div", "zs-body", p.text);
+          card.append(content);
+          if (p.text.length > 180 || p.text.split("\n").length > 6) {
+            content.classList.add("zs-short");
+            const expand = btn(
+              "全文",
+              () => {
+                expand.textContent = content.classList.toggle("zs-short")
+                  ? "全文"
+                  : "收起";
+              },
+              "",
+              "zs-link",
+            );
+            card.append(expand);
+          }
+        }
+        if (p.pics?.length) card.append(zonePics(p));
+        if (p.ref) {
+          const src = byId.get(p.ref),
+            quote = el("div", "zs-quote");
+          if (src && src.scope === "公开") {
+            quote.append(
+              el("strong", "", zoneName(src, map)),
+              el("div", "zs-body", src.text),
+            );
+            if (src.pics?.length) quote.append(zonePics(src));
+          } else quote.textContent = "原动态已不可见";
+          card.append(quote);
+        }
+        const tools = el("div", "zs-actions"),
+          key = "p:" + zoneId();
+        if (p.like && !p.likes)
+          p.likes = { ["p:" + (p.persona || zoneId())]: p.name };
+        const liked = !!p.likes?.[key];
+        const like = btn(
+          liked ? "取消点赞" : "点赞",
+          () => {
+            p.likes ??= {};
+            if (liked) delete p.likes[key];
+            else p.likes[key] = me.name;
+            if (!zoneSave()) {
+              if (liked) p.likes[key] = me.name;
+              else delete p.likes[key];
+            }
+            zoneRefresh();
+          },
+          "thumb",
+        );
+        like.classList.toggle("zs-active", liked);
+        tools.append(
+          like,
+          btn("评论", () => zoneReply(p), "list"),
+        );
+        if (p.scope === "公开")
+          tools.append(btn("转发", () => zoneCompose(p), "forward"));
+        card.append(tools);
+        const likes = Object.values(p.likes || {});
+        if (likes.length || p.comments?.length) {
+          const thread = el("div", "zs-thread");
+          if (likes.length) {
+            const line = el("div", "zs-likes");
+            line.append(icon("thumb"), el("span", "", likes.join("、")));
+            thread.append(line);
+          }
+          for (const c of p.comments || []) {
+            const reply = btn(
+              "回复" + c.name,
+              () => zoneReply(p, c),
+              "",
+              "zs-comment",
+            );
+            reply.replaceChildren(
+              el(
+                "strong",
+                "",
+                c.name + (c.reply ? " 回复 " + c.reply : "") + "：",
+              ),
+              document.createTextNode(c.text),
+            );
+            thread.append(reply);
+          }
+          card.append(thread);
+        }
+        const quick = btn("说点什么吧…", () => zoneReply(p), "", "zs-quick");
+        quick.replaceChildren(zoneFace(me, map), el("span", "", "说点什么吧…"));
+        card.append(quick);
+        box.append(card);
+      }
+      if (filtered.length > zoneLimit)
+        box.append(
+          btn(
+            "查看更多",
+            () => {
+              zoneLimit += 30;
+              zoneRefresh();
+            },
+            "",
+            "zs-load",
+          ),
+        );
+      if (readAny) zoneSave();
+      zoneDot();
     }
     function panel(k) {
       if (!tray.hidden && tray.dataset.type === k) {
@@ -5131,6 +5955,18 @@
         ...(i && !i.group
           ? [
               [
+                zoneOn(i.key) ? "关闭空间动态" : "开启空间动态",
+                "feed",
+                () => {
+                  zoneToggle(i.key);
+                  notice(
+                    zoneOn(i.key)
+                      ? "此好友可随回复发说说"
+                      : "已关闭此好友的空间动态",
+                  );
+                },
+              ],
+              [
                 pixelShow.enabled() ? "关闭 QQ秀" : "开启 QQ秀",
                 "shirt",
                 pixelShow.toggle,
@@ -5386,7 +6222,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.14 · QQ-Tavern"),
+        el("small", "", "蓝信 3.15 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -7256,6 +8092,7 @@
       };
     }
 
+    const zoneHooks = setupSpace();
     const pixelShow = setupPixelShow();
     enable(defaultOn);
     setInterval(() => {
@@ -7302,6 +8139,16 @@
             watchStatus();
           }
           updateMe(name.startsWith("PERSONA_"));
+          if (name.startsWith("PERSONA_") || name === "CHAT_CHANGED") {
+            if (name === "PERSONA_CHANGED")
+              for (const d of document.querySelectorAll(
+                "dialog.zs-modal[open]",
+              ))
+                d.close();
+            zoneProfile = "";
+            zoneFilter = "全部";
+            zoneRefresh(true);
+          }
           if (name === "PERSONA_CHANGED") syncFaces();
           if (
             ["MESSAGE_SENT", "MESSAGE_RECEIVED"].includes(name) &&
