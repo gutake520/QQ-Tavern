@@ -5375,7 +5375,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.12.3 · QQ-Tavern"),
+        el("small", "", "蓝信 3.13 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -5522,47 +5522,237 @@
         pd = tint(p, -0.24),
         bl = tint(b, 0.48),
         shadow = tint(skin, -0.12);
-      if (hair === "马尾") block(hd, 26, 8, 8, 12);
-      if (hair === "长直发" || hair === "狼尾")
-        block(hd, 7, 13, 26, hair === "狼尾" ? 20 : 28);
-      if (hair === "双马尾" || hair === "马尾")
-        for (const x of hair === "马尾" ? [30] : [2, 30]) {
-          block(hd, x, 13, 8, 16);
-          block(h, x + 1, 11, 6, 14);
-          r(hl, x + 2, 14, 2, 5);
-          r(hd, x + 2, 29, 4, 2);
-          r(s, x + 1, 11, 6, 2);
-        }
+      const hairPaint = {
+        k: ink,
+        h,
+        d: hd,
+        l: hl,
+        v: tint(h, -0.46),
+        g: tint(h, 0.5),
+        s,
+        t: sd,
+        w: white,
+      };
+      function mirror(x, y, rows, palette = hairPaint) {
+        stamp(x, y, rows, palette);
+        stamp(
+          40 - x - rows[0].length,
+          y,
+          rows.map((row) => [...row].reverse().join("")),
+          palette,
+        );
+      }
+      if (hair === "狼尾") {
+        // Short crown, layered nape, outward flicks behind the ears.
+        r(hd, 10, 18, 20, 12);
+        mirror(5, 19, [
+          "..khhhhhhh",
+          "..klhhhhhd",
+          "..khhhhdhd",
+          "..khhhddhd",
+          ".khhhdhdhd",
+          "khhdhhdhhd",
+          ".kdhhdhhdd",
+          "..khhdhhdd",
+          "..khdhhddv",
+          ".khhdhhdvd",
+          "khhdhhdvdd",
+          ".kdhhdvdhd",
+          "..khdvdkhd",
+          ".kddkkdk.k",
+          "kkk..kk...",
+        ]);
+      }
+      if (hair === "长直发") {
+        block(hd, 7, 13, 26, 27);
+        mirror(6, 19, [
+          "khhdv",
+          "khhdv",
+          "klhdv",
+          "klhdv",
+          "klhdv",
+          "khhdv",
+          "khhdv",
+          "khldv",
+          "khldv",
+          "khhdv",
+          "khhdv",
+          "khhdv",
+          "khhdv",
+          "khdhv",
+          "khdhv",
+          "khdhv",
+          "khdhv",
+          "kddhv",
+          "kdddv",
+          "kvvdv",
+          "kdkvk",
+          ".k.k.",
+        ]);
+      }
+      if (hair === "马尾") {
+        stamp(
+          26,
+          2,
+          [
+            "..kkkkk.......",
+            ".khhhhlkk.....",
+            "khhllhhhlk....",
+            "khhdhhddhhk...",
+            "khhdkkhhdhlk..",
+            "kddk..khdhhk..",
+            ".kk....khlhhk.",
+            ".......khhlhk.",
+            ".......khdhhlk",
+            ".......khdhhlk",
+            ".......khdhhlk",
+            ".......khhdhk.",
+            ".......khdhhlk",
+            ".......khdhhlk",
+            "......khhdhhlk",
+            "......khhdhk..",
+            "......khlhhk..",
+            ".....khlhddk..",
+            "....khhddhk...",
+            "....khdhhk....",
+            "...khhdhhk....",
+            "...kddhhdhk...",
+            "...kkdkdhhkk..",
+            ".....k.kkdddk.",
+            ".........kkk..",
+          ],
+          hairPaint,
+        );
+      }
+      if (hair === "双马尾") {
+        mirror(1, 10, [
+          "...kkk....",
+          "..ksssk...",
+          "..kttskk..",
+          ".khhhhhlk.",
+          "khlhhddhk.",
+          "khhhdhhhk.",
+          "khlhdhlhk.",
+          "khlhdhlhk.",
+          "khlhdhhhk.",
+          "khhhdhhk..",
+          "khhdhhdk..",
+          ".khhdhdk..",
+          ".khhhdhk..",
+          ".klhhdhk..",
+          ".khhlhhk..",
+          "..khhlhhk.",
+          "..kdhhhhk.",
+          "...kdhhhk.",
+          "..kddhhdk.",
+          "..khhdkk..",
+          ".khhdkk...",
+          "kddkk.....",
+          ".kk.......",
+        ]);
+      }
+      if (hair === "侧编发") block(hd, 8, 13, 24, 14);
       if (!edge) {
         // Keep the head and back hair fixed while making room for the neck.
         g.save();
         g.translate(0, 4);
         for (const x of [12, 21]) {
           block(skin, x + 1, 39, 5, 8);
-          block(b, x, 47, 7, 3);
-          r(ink, x, 50, 7);
-          if (shoe === "靴子") {
-            block(b, x, 43, 7, 6);
-            r(bl, x, 43, 7);
-            r(bl, x + 1, 45, 1, 3);
-          }
-          if (shoe === "拖鞋") r(skin, x + 1, 46, 5, 2);
-          if (shoe === "运动鞋") {
-            r(white, x, 49, 7);
-            r(white, x + 2, 47, 3);
-          }
-          if (shoe === "皮鞋") r(bl, x + 1, 47, 2);
+          const shoePaint = {
+            k: ink,
+            b,
+            l: bl,
+            d: tint(b, -0.3),
+            w: white,
+            s: skin,
+            g: "#e8bb67",
+          };
+          const foot =
+            shoe === "靴子"
+              ? [
+                  ".kkkkkkk.",
+                  ".kbbbbbk.",
+                  ".kldddgk.",
+                  ".klbbbbk.",
+                  ".kbbbbdk.",
+                  ".klddddk.",
+                  "kbbbbbdk.",
+                  "kbbbbbdk.",
+                  "kddddddk.",
+                  "kkk..kkk.",
+                ]
+              : shoe === "运动鞋"
+                ? [
+                    "..kkkkk..",
+                    ".kbwwbbk.",
+                    "kbbwbbdk.",
+                    "kllbbbdk.",
+                    "kwwwwwwk.",
+                    "kkkkkkkk.",
+                  ]
+                : shoe === "皮鞋"
+                  ? [
+                      ".kkkkkkk.",
+                      "kbbllbbk.",
+                      "kbbbbbdk.",
+                      "kddddddk.",
+                      "kkkkkkkk.",
+                    ]
+                  : [
+                      ".ksssssk.",
+                      "kbbllbbk.",
+                      "kbbbbbkk.",
+                      "kddddddk.",
+                      "kkkkkkkk.",
+                    ];
+          stamp(
+            x - 1,
+            52 - foot.length,
+            x === 12 ? foot : foot.map((v) => [...v].reverse().join("")),
+            shoePaint,
+          );
         }
-        if (pants === "百褶裙") {
+        const pl = tint(p, 0.27);
+        if (pants === "双层花边裙") {
+          for (let j = 0; j < 8; j++) {
+            const x = 11 - Math.floor(j * 0.55);
+            r(ink, x - 1, 38 + j, 42 - x * 2);
+            r(j === 4 ? pd : p, x, 38 + j, 40 - x * 2);
+          }
+          for (let i = 0; i < 6; i++) {
+            const x = 8 + i * 4;
+            r(pd, x, 42, 1, 3);
+            r(pl, x + 1, 43, 1, 2);
+            stamp(x, 45, ["wwlw", "kwwk", ".kk."], { w: white, l: pl, k: ink });
+          }
+          for (let i = 0; i < 5; i++)
+            stamp(10 + i * 4, 39, ["dlpp", "dlpp", "lwwl", ".dd."], {
+              d: pd,
+              l: pl,
+              p,
+              w: white,
+            });
+        } else if (pants === "百褶裙") {
           block(p, 11, 37, 18, 5);
           block(p, 10, 40, 20, 3);
-          for (let i = 12; i < 30; i += 4) r(pd, i, 40, 2, 4);
+          for (let i = 12; i < 30; i += 4) {
+            r(pd, i, 39, 1, 5);
+            r(pl, i + 1, 40, 1, 3);
+          }
+          r(pl, 10, 43, 20);
         } else
           for (const x of [12, 21]) {
             const height = pants === "长裤" ? 9 : 5;
             block(p, x, 37, 7, height);
             r(pd, x + 5, 37, 2, height);
-            r(tint(p, 0.22), x, 36 + height, 7);
+            r(pl, x, 36 + height, 7);
+            r(pl, x + 1, 39, 1, 2);
+            r(pd, x + 2, 40, 2);
+            if (height === 9) {
+              r(pd, x + 1, 43, 3);
+              r(pd, x, 44, 2);
+              r(pd, x, 46, 7);
+            }
           }
         for (const x of [8, 27]) {
           block(skin, x, 36, 5, 4);
@@ -5635,13 +5825,45 @@
             r(sd, 15, 34, 2, 3);
           }
         }
+        pair(trim, 9, 31, 2, 1);
+        pair(sd, 9, 34, 2);
+        pair(trim, 9, 36, 3);
+        if (shirt === "卫衣") {
+          r(sd, 15, 36, 10);
+          pair(sd, 14, 37, 2);
+          r(trim, 16, 36, 8);
+          pair("#e8bb67", 17, 31, 1);
+        } else if (shirt === "衬衫") {
+          r(sd, 22, 34, 4);
+          r(trim, 22, 35, 4);
+          r(sd, 23, 36, 2);
+        } else if (shirt === "毛衣") {
+          for (let j = 12; j < 28; j += 2) r(sd, j, 37);
+          pair(trim, 12, 32, 2);
+        } else {
+          r(white, 23, 34, 3);
+          r("#efc275", 23, 32);
+          r("#f16272", 19, 31, 2);
+        }
         if (pants === "背带裤") {
           for (const x of [14, 24]) {
             r(p, x, 29, 2, 8);
             r("#ffcd59", x, 34, 2, 2);
           }
           r(p, 14, 35, 12, 4);
-          r(pd, 18, 36, 4, 2);
+          r(pd, 17, 36, 6, 3);
+          r(pl, 18, 37, 4);
+          r("#ffcd59", 19, 38, 2);
+        }
+        if (pants === "双层花边裙") {
+          r(pd, 12, 38, 16);
+          stamp(16, 37, ["ll...ll", "lpwgwpl", "dd.w.dd", "..w.w.."], {
+            l: pl,
+            p,
+            d: pd,
+            w: white,
+            g: "#ffcd59",
+          });
         }
         g.restore();
       }
@@ -5668,53 +5890,210 @@
       r(shadow, 10, 14, 20, 2);
       for (const x of [10, 26]) r("#ed9a92", x, 23, 4, 2);
       r(h, 8, 10, 24, 5);
-      const bangs = {
-        碎发: [5, 2, 4, 1, 3, 2, 5],
-        狼尾: [6, 3, 1, 4, 2, 3, 6],
-        双马尾: [5, 2, 2, 2, 2, 2, 5],
-        马尾: [5, 3, 2, 1, 0, 2, 4],
-        长直发: [6, 2, 2, 2, 2, 2, 6],
-        短卷发: [4, 1, 3, 2, 3, 1, 4],
+      // Lower contour of the fringe, one entry per pixel column.
+      const fringe = {
+        碎发: [
+          9, 7, 5, 4, 3, 2, 3, 3, 2, 1, 2, 3, 5, 3, 2, 3, 1, 2, 3, 3, 4, 5, 5,
+          8,
+        ],
+        狼尾: [
+          10, 8, 5, 5, 3, 2, 3, 2, 1, 1, 0, 1, 2, 3, 5, 3, 1, 1, 2, 3, 4, 5, 8,
+          10,
+        ],
+        马尾: [
+          8, 6, 4, 5, 4, 3, 3, 2, 2, 1, 1, 0, 0, 0, 0, 1, 2, 2, 3, 3, 4, 5, 6,
+          8,
+        ],
+        双马尾: [
+          9, 6, 4, 4, 3, 3, 3, 2, 3, 3, 3, 3, 2, 3, 3, 3, 3, 2, 3, 3, 4, 4, 6,
+          9,
+        ],
+        长直发: [
+          11, 10, 5, 4, 4, 4, 4, 4, 3, 4, 4, 4, 4, 4, 4, 4, 3, 4, 4, 4, 4, 5,
+          10, 11,
+        ],
+        短卷发: [
+          7, 6, 4, 5, 5, 4, 3, 4, 4, 3, 2, 3, 4, 4, 3, 2, 3, 4, 5, 5, 4, 5, 6,
+          7,
+        ],
+        侧编发: [
+          9, 7, 5, 4, 4, 4, 3, 3, 3, 2, 2, 2, 1, 1, 0, 0, 1, 2, 2, 3, 4, 5, 6,
+          9,
+        ],
       }[hair];
-      bangs.forEach((height, i) => {
-        let x = 9 + i * 3;
-        r(h, x, 13, 4, height + 1);
-        r(hd, x, 14 + height, 3);
-        r(ink, x + 1, 15 + height, 2);
+      fringe.forEach((n, i) => {
+        r(h, i + 8, 12, 1, n + 1);
+        r(hd, i + 8, 13 + n);
+        r(ink, i + 8, 14 + n);
+        if (i > 0 && n > fringe[i - 1] + 1) r(hd, i + 8, 12 + n, 1, 2);
       });
-      r(hl, 11, 9, 5, 2);
-      r(hl, 16, 8, 3);
-      r(hl, 24, 9, 4);
-      r(hl, 10, 11, 2);
-      if (hair === "碎发" || hair === "狼尾") {
-        r(ink, 18, 3, 2, 2);
-        r(ink, 16, 2, 3);
-        r(h, 18, 4, 2, 2);
+      const shine = hair === "侧编发" || hair === "马尾";
+      stamp(
+        10,
+        7,
+        shine
+          ? [
+              "..........llh",
+              ".......lllh..",
+              "....lllgh....",
+              "..lllgh......",
+              "lllh.........",
+            ]
+          : [
+              ".....llll....",
+              "..llghhh..l..",
+              ".lghh..l.....",
+              "lh..l........",
+            ],
+        hairPaint,
+      );
+      stamp(24, 8, [".ll...", "..hgl.", "....ll"], hairPaint);
+      if (hair === "狼尾" || hair === "碎发") {
+        stamp(
+          12,
+          1,
+          hair === "狼尾"
+            ? ["........kkk", "..kk..kkhk.", ".khhkkhhk..", "..khhhhhhh."]
+            : [".kkk....", "..khk.kk", "...khkhk", "...hhhhh"],
+          hairPaint,
+        );
+        mirror(4, 11, [
+          ".k..",
+          "khkk",
+          ".khh",
+          "..kh",
+          ".khh",
+          "khhd",
+          ".khd",
+          "..kd",
+        ]);
+        if (hair === "狼尾") {
+          stamp(
+            16,
+            5,
+            ["....dd", "...ddh", "..ddhh", ".ddhh.", "dhhh.."],
+            hairPaint,
+          );
+          mirror(7, 16, [
+            "khhd",
+            "khhd",
+            "khdk",
+            "khd.",
+            "khd.",
+            "kd..",
+            "k...",
+          ]);
+        }
+      }
+      if (hair === "短卷发") {
+        mirror(5, 12, [
+          "..kk.",
+          ".khlh",
+          "khhhd",
+          "khddh",
+          ".kdhh",
+          ".khld",
+          ".khhd",
+          "..kk.",
+        ]);
+        stamp(
+          14,
+          4,
+          [".kkk...kkk.", "khhhkkkhhhk", "khlhhkhhlhh", ".kdhhhhdhh."],
+          hairPaint,
+        );
+      }
+      if (hair === "长直发")
+        mirror(7, 14, [
+          "khhd",
+          "klhd",
+          "khhd",
+          "khhd",
+          "khhd",
+          "khhd",
+          "khhd",
+          "khd.",
+          "khd.",
+          "khd.",
+          "khd.",
+          "khd.",
+          "kdd.",
+          "kd..",
+          "k...",
+        ]);
+      if (hair === "侧编发") {
+        stamp(
+          27,
+          17,
+          [
+            "....khhd",
+            "....khld",
+            "....khhd",
+            "....khd.",
+            "...khhd.",
+            "...khd..",
+            "..khhd..",
+            ".khhd...",
+          ],
+          hairPaint,
+        );
+        for (let i = 0; i < (edge ? 2 : 4); i++)
+          stamp(
+            28 - (i % 2),
+            24 + i * 3,
+            [".khhddk", "khlhhdk", "kdhhhlk", ".kddhhk", "..kkdk."],
+            hairPaint,
+          );
+        if (!edge)
+          stamp(
+            26,
+            36,
+            [
+              "ss..ss",
+              "stwwts",
+              ".skks.",
+              "skhlks",
+              ".khdk.",
+              "khdhk.",
+              ".kk.k.",
+            ],
+            hairPaint,
+          );
+        stamp(8, 12, ["w...w", ".w.w.", "..w..", ".w.w.", "w...w"], hairPaint);
       }
       for (const x of [13, 23]) {
         if (blink || eye === "眯眯眼") {
           r(ink, x, 21, 4);
           r(e, x + 1, 20, 2);
+          r(ink, x === 13 ? x - 1 : x + 4, 20);
           continue;
         }
         if (eye === "豆豆眼") {
           block(e, x + 1, 20, 2, 2);
           r(white, x + 1, 20);
+          r(tint(e, 0.35), x + 2, 21);
           continue;
         }
         const iris =
           eye === "星星眼"
             ? [".kkk.", "keeek", "kewek", "ewwwe", "dewed", ".ddd."]
-            : [".kkk.", "kweee", "kweed", "keeed", "kllld", ".ddd."];
-        stamp(x - 1, 18, iris, {
-          k: ink,
-          e,
-          w: white,
-          d: tint(e, -0.35),
-          l: tint(e, 0.45),
-        });
+            : eye === "下垂眼"
+              ? ["..kkk", ".kddd", "kweed", "keeld", ".dlll", "..dd."]
+              : [".kkk.", "kwddd", "kweed", "keelw", "kllld", ".ddd."];
+        stamp(
+          x - 1,
+          18,
+          x === 23 ? iris.map((v) => [...v].reverse().join("")) : iris,
+          {
+            k: ink,
+            e,
+            w: white,
+            d: tint(e, -0.35),
+            l: tint(e, 0.45),
+          },
+        );
         if (eye === "下垂眼") r(ink, x === 13 ? x - 2 : x + 4, 20);
-        if (eye === "圆眼") r(ink, x + 4, 19, 1, 4);
+        if (eye === "圆眼") r(ink, x === 13 ? x + 4 : x - 2, 19, 1, 4);
       }
       stamp(
         17,
@@ -5723,48 +6102,106 @@
           微笑: ["k...k", ".kkk."],
           猫猫嘴: ["k.k.k", ".k.k."],
           撇嘴: [".kkk.", "k...k"],
-          露虎牙: ["kkkkk", "kwmmk", ".kkk."],
-          惊讶: [".kkk.", ".kmk.", ".kkk."],
+          露虎牙: ["kkkkk", "kwmdk", "kmmmk", ".kkk."],
+          惊讶: [".kkk.", ".kdk.", ".kmk.", ".kkk."],
         }[mouth],
-        { k: ink, w: white, m },
+        { k: ink, w: white, m, d: tint(m, -0.35) },
       );
       if (mouth !== "惊讶" && mouth !== "露虎牙")
         r(m, 19, mouth === "撇嘴" ? 24 : 25);
+      const detail = {
+        k: ink,
+        a,
+        d: tint(a, -0.32),
+        l: tint(a, 0.37),
+        w: white,
+        g: "#ffcf75",
+        p: "#f599a2",
+      };
       if (acc === "猫耳")
-        for (let j = 0; j < 7; j++)
-          for (const x of [8, 31 - j]) {
-            r(ink, x, 2 + j, j + 1);
-            if (j > 1) r(a, x + 1, 2 + j, j - 1);
-          }
+        mirror(
+          7,
+          1,
+          [
+            ".kk......",
+            "klakk....",
+            "klhaak...",
+            "klapaak..",
+            "kapppakk.",
+            "kappppak.",
+            "kdppppddk",
+            "kdddddkkk",
+          ],
+          { ...detail, h: a },
+        );
       if (acc === "耳机") {
-        for (const x of [5, 30]) {
-          block(a, x, 16, 5, 8);
-          r(white, x + 1, 17, 1, 5);
-          r(a, x + 2, 9, 2, 7);
-        }
-        r(a, 11, 5, 18, 2);
+        r(ink, 12, 3, 16);
+        r(a, 11, 4, 18, 2);
+        r(detail.l, 14, 4, 12);
+        mirror(
+          4,
+          5,
+          [
+            ".....kkka",
+            "....kaalk",
+            "...kalk..",
+            "..kalk...",
+            "..kak....",
+            "..kak....",
+            "..kak....",
+            "..kak....",
+            "..kak....",
+            "..kak....",
+            ".kkkkk...",
+            "klllaak..",
+            "klaaakk..",
+            "klaaadk..",
+            "kawawdk..",
+            "kaawadk..",
+            "kaaaadk..",
+            "kdaaadk..",
+            ".kdddk...",
+            "..kkk....",
+          ],
+          detail,
+        );
       }
       if (acc === "蝴蝶结")
         stamp(
-          23,
-          5,
-          ["aa.....aa", "aaaa.aaaa", "aaawwwaaa", "aaaa.aaaa", "aa.....aa"],
-          { a, w: white },
+          22,
+          4,
+          [
+            "kkk......kkk",
+            "klakk..kkalk",
+            "klaaakkaaalk",
+            "kaddaggaaddk",
+            "kaadaggadaak",
+            "kdakkkkkkadk",
+            "kkkd....dkkk",
+            "..da....ad..",
+            ".ad......da.",
+          ],
+          detail,
         );
       if (acc === "眼镜") {
-        for (const x of [10, 21]) {
-          r(a, x, 18, 9);
-          r(a, x, 23, 9);
-          r(a, x, 18, 1, 5);
-          r(a, x + 8, 18, 1, 5);
-        }
-        r(a, 19, 20, 2);
+        mirror(
+          9,
+          17,
+          [
+            "..aaaaaaa.",
+            "kaaw....ak",
+            "ka......ak",
+            ".a......a.",
+            ".a......a.",
+            ".a......a.",
+            "..adddda..",
+          ],
+          detail,
+        );
+        r(a, 18, 20, 4);
+        r(detail.l, 19, 20, 2);
       }
-      if (acc === "腮红")
-        for (const x of [10, 26]) {
-          r(a, x, 23, 4, 2);
-          r(white, x + 1, 23);
-        }
+      if (acc === "腮红") mirror(10, 23, [".aaaa", "alal.", "aaa.."], detail);
       if (edge) {
         // Reuse the dressed head only. Pivot it above a fixed shoulder and grip.
         const head = el("canvas");
@@ -5834,12 +6271,12 @@
     }
     function setupPixelShow() {
       const options = {
-        发型: ["碎发", "狼尾", "马尾", "双马尾", "长直发", "短卷发"],
+        发型: ["碎发", "狼尾", "马尾", "双马尾", "长直发", "短卷发", "侧编发"],
         眼睛: ["圆眼", "星星眼", "下垂眼", "豆豆眼", "眯眯眼"],
         嘴巴: ["微笑", "猫猫嘴", "撇嘴", "露虎牙", "惊讶"],
         装饰: ["无", "猫耳", "耳机", "蝴蝶结", "眼镜", "腮红"],
         上衣: ["卫衣", "衬衫", "毛衣", "西装"],
-        下装: ["短裤", "长裤", "百褶裙", "背带裤"],
+        下装: ["短裤", "长裤", "百褶裙", "背带裤", "双层花边裙"],
         鞋子: ["运动鞋", "皮鞋", "靴子", "拖鞋"],
         肤色: ["肤色"],
       };
