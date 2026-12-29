@@ -5055,19 +5055,13 @@ body #sheld > button.b-pixel-show.dragging {
   filter: drop-shadow(0 2px 1px #20163833);
   transform-origin: 50% 95%;
 }
-.b-pixel-show[data-edge="left"] {
-  --peek: 13px;
-}
-.b-pixel-show[data-edge="right"] {
-  --peek: -13px;
-}
 @media (prefers-reduced-motion: no-preference) {
   .b-pixel-show:not(.dragging) canvas {
     animation: blue-breathe 4s steps(2, end) infinite;
   }
   .b-pixel-show:not(.dragging):is([data-edge="left"], [data-edge="right"])
     canvas {
-    animation: blue-peek 12s ease-in-out infinite;
+    animation: none;
   }
 }
 @keyframes blue-breathe {
@@ -5077,18 +5071,6 @@ body #sheld > button.b-pixel-show.dragging {
   }
   50% {
     transform: translateY(-2px);
-  }
-}
-@keyframes blue-peek {
-  0%,
-  75%,
-  94%,
-  100% {
-    transform: none;
-  }
-  81%,
-  88% {
-    transform: translateX(var(--peek)) translateY(-3px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
