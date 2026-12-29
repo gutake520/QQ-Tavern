@@ -4502,7 +4502,6 @@
             row.setAttribute("role", "switch");
             row.setAttribute("aria-checked", String(zoneOn(i.key)));
             row.replaceChildren(
-              avatar(i),
               el("span", "", data.profiles[i.key]?.alias || i.name),
               el("i"),
             );
