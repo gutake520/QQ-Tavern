@@ -5135,6 +5135,17 @@
                 "shirt",
                 pixelShow.toggle,
               ],
+              ...(pixelShow.enabled()
+                ? [
+                    [
+                      pixelShow.classic()
+                        ? "QQ秀衣柜 · 古风"
+                        : "QQ秀衣柜 · 现代",
+                      "palette",
+                      pixelShow.chooseEra,
+                    ],
+                  ]
+                : []),
             ]
           : []),
         ...(i && !i.group ? [["好友关系", "bond", () => relationship(i)]] : []),
@@ -5375,7 +5386,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.13 · QQ-Tavern"),
+        el("small", "", "蓝信 3.14 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -5652,7 +5663,361 @@
         ]);
       }
       if (hair === "侧编发") block(hd, 8, 13, 24, 14);
-      if (!edge) {
+      const han = ["交领长衫", "窄袖劲装", "广袖襦衫", "云纹披风"].includes(
+        shirt,
+      );
+      const gold = "#ebbc69",
+        jade = "#8cdac5",
+        wine = "#bd4352";
+      const silk = {
+        ...hairPaint,
+        g: gold,
+        j: jade,
+        f: wine,
+        u: tint(h, 0.17),
+      };
+      if (hair === "玉冠束发" || hair === "半束披发") {
+        const long = hair === "半束披发";
+        block(hd, 7, 16, 26, long ? 26 : 18);
+        mirror(
+          5,
+          21,
+          [
+            "..khdd",
+            "..khhd",
+            ".khlhd",
+            ".khhdd",
+            ".khdhd",
+            "khlhdd",
+            "khhhdd",
+            "khhddd",
+            "khdhdd",
+            "khddhd",
+            "khdhdd",
+            "khhddd",
+            ".khddd",
+            "..kddk",
+          ],
+          silk,
+        );
+        if (long)
+          mirror(
+            4,
+            32,
+            [
+              ".khhdd",
+              ".klhdd",
+              ".khhdd",
+              "khhddd",
+              "khddhd",
+              "khdhdd",
+              "khdhdd",
+              "kdhdhv",
+              "kdhdhv",
+              "kdhddk",
+              "kdkkdk",
+              "kk..k.",
+            ],
+            silk,
+          );
+      }
+      if (hair === "高马尾束带") {
+        stamp(
+          27,
+          1,
+          [
+            "..kkkkkk....",
+            ".khllhhhkk..",
+            "khhhddhhhhk.",
+            "khdkkkhhlhhk",
+            "kk....khdhlk",
+            "......khdhhk",
+            "......khhdhk",
+            ".....khlhdhk",
+            ".....khhhddk",
+            ".....khhddhk",
+            ".....khhdhhk",
+            ".....khdhhk.",
+            ".....khdhhk.",
+            ".....khhlhk.",
+            ".....khhlhhk",
+            ".....khhdhhk",
+            ".....khdhhhk",
+            ".....khdhhdk",
+            ".....khhdhdk",
+            ".....khhdhdk",
+            ".....khhdhk.",
+            "....khhdhdk.",
+            "....khdhhk..",
+            "...khdhhk...",
+            "..khhdhk....",
+            ".khdhdk.....",
+            "kdhdk.......",
+            "kkk.........",
+          ],
+          silk,
+        );
+        stamp(
+          30,
+          18,
+          [
+            "..khdhlhk",
+            "..khdhlhk",
+            "..khdhhdk",
+            "..khhdhdk",
+            "..khhddk.",
+            ".khhddhk.",
+            ".khlhdhk.",
+            "khhhdhdk.",
+            "khhdhdk..",
+            "kdhhdk...",
+            ".kddhk...",
+            "..kkdk...",
+            "....kk...",
+          ],
+          silk,
+        );
+        stamp(
+          27,
+          5,
+          [
+            "ggg......",
+            "fffg.....",
+            ".fffgg...",
+            "...fffg..",
+            ".....fffg",
+            "...fff...",
+            "..ff.....",
+          ],
+          silk,
+        );
+      }
+      if (hair === "双环髻")
+        mirror(
+          3,
+          2,
+          [
+            "..kkkkkk..",
+            ".khhllhhk.",
+            "khhdkkdhhk",
+            "khlk..kdhk",
+            "khhk..kdhk",
+            "kdhhkkhhdk",
+            ".kdhhhddk.",
+            "..kkggkk..",
+            "...fffg...",
+            "..ff.ff...",
+          ],
+          silk,
+        );
+      if (!edge && han) {
+        const pl = tint(p, 0.28),
+          trim = tint(s, 0.32),
+          tight = shirt === "窄袖劲装",
+          wide = shirt === "广袖襦衫",
+          cloak = shirt === "云纹披风";
+        const palette = {
+          k: ink,
+          b,
+          d: tint(b, -0.35),
+          l: bl,
+          w: white,
+          g: gold,
+          f: wine,
+          p,
+          dark: pd,
+        };
+        mirror(
+          11,
+          shoe === "皂靴" ? 45 : 49,
+          shoe === "皂靴"
+            ? [
+                ".kkkkkkk",
+                ".kgggggk",
+                ".kbbbbbk",
+                ".klbbbdk",
+                ".klbbbdk",
+                "kkbbbbdk",
+                "kblbbbdk",
+                "kddddddk",
+                "kwwwwwwk",
+                "kkkkkkkk",
+              ]
+            : [
+                "..kkkkkk",
+                ".kbbfgbk",
+                "kblgfbbk",
+                "kbbbbbdk",
+                "kwwwwwwk",
+                "kkkkkkkk",
+              ],
+          palette,
+        );
+        if (pants === "束脚裤") {
+          for (const x of [12, 21]) {
+            block(p, x, 40, 7, 6);
+            r(pd, x + 4, 42, 3, 4);
+            r(pl, x + 1, 43, 2);
+            r(pd, x, 45, 7);
+            if (shoe !== "皂靴") {
+              block(pd, x + 1, 47, 5, 2);
+              r(pl, x + 1, 48, 5);
+            }
+          }
+        } else {
+          const skirt = pants === "绣花长裙";
+          for (let j = 0; j < 9; j++) {
+            const left = 12 - Math.floor(j * (skirt ? 0.79 : 0.5));
+            r(ink, left - 1, 41 + j, 42 - 2 * left);
+            r(j === 8 ? pd : p, left, 41 + j, 40 - 2 * left);
+            for (const n of [1, 5]) {
+              const x = 16 + n - Math.floor(j * 0.34);
+              r(pd, x, 41 + j);
+              r(pl, x + 1, 41 + j);
+            }
+          }
+          r(ink, skirt ? 6 : 8, 50, skirt ? 28 : 24);
+          if (skirt) {
+            mirror(8, 45, ["..w...", "wfgw..", ".wf..g", "g....w"], {
+              w: white,
+              g: gold,
+              f: pl,
+            });
+            r(pl, 6, 48, 28);
+          } else {
+            r(gold, 9, 48, 22);
+            r(p, 16, 42, 8, 7);
+            r(pd, 15, 42, 1, 8);
+            r(pd, 24, 42, 1, 8);
+            stamp(17, 45, ["..gg..", ".g..g.", "gggggg"], { g: pl });
+          }
+        }
+        block(tint(skin, -0.22), 17, 28, 6, 5);
+        for (let j = 0; j < 9; j++) {
+          const x = Math.max(11, 14 - j);
+          r(ink, x - 1, 32 + j, 42 - x * 2);
+          r(s, x, 32 + j, 40 - x * 2);
+          r(sd, x, 32 + j, 2);
+          r(trim, 38 - x, 32 + j, 2);
+        }
+        for (let j = 0; j < 6; j++) {
+          r(sd, 14 + j, 32 + j, 4);
+          r(white, 15 + j, 32 + j, 2);
+          r(sd, 22 - j, 32 + j, 4);
+          r(white, 22 - j, 32 + j, 2);
+        }
+        mirror(
+          6,
+          33,
+          tight
+            ? [
+                "....kkk",
+                "...ksst",
+                "..kslst",
+                "..kssst",
+                "..kssst",
+                "..ktttt",
+                "..kgggg",
+                "..ktttt",
+                "..ktttt",
+                "..kgggg",
+                "...kcck",
+                "...kkkk",
+              ]
+            : wide
+              ? [
+                  "....kkk",
+                  "..kkssl",
+                  ".ksslsl",
+                  ".ksslsl",
+                  "kssslst",
+                  "kssslst",
+                  "klsssst",
+                  "klsssst",
+                  "ksslsst",
+                  "ksswsst",
+                  "kwwgwwt",
+                  "ksswsst",
+                  "ktttttt",
+                  "kgggggg",
+                  "kkkkkkk",
+                ]
+              : [
+                  "....kkk",
+                  "...kssl",
+                  "..kslsl",
+                  ".ksslsl",
+                  ".ksssst",
+                  ".klssst",
+                  ".ksssst",
+                  ".ksssst",
+                  ".kttttt",
+                  ".kggggg",
+                  ".kwwwww",
+                  "..kkkkk",
+                ],
+          { k: ink, s, t: sd, l: trim, g: gold, c: skin, w: white },
+        );
+        if (wide)
+          mirror(
+            4,
+            36,
+            [
+              ".kss",
+              "kssl",
+              "ksls",
+              "ksls",
+              "kssl",
+              "kssl",
+              "ksls",
+              "kssl",
+              "kwws",
+              "ktts",
+              "kggg",
+              ".kkk",
+            ],
+            { k: ink, s, l: trim, w: white, g: gold, t: sd },
+          );
+        if (cloak) {
+          mirror(
+            6,
+            31,
+            [
+              "......kkk",
+              "....kkwww",
+              "...kwwwwg",
+              "..kwwggss",
+              ".kwwgssst",
+              "kwgsssstt",
+              "ksssttstt",
+              "ksggstsst",
+              "kgssgssst",
+              "kssgggsst",
+              "ksssttsst",
+              "ksssttsst",
+              "ktttttttt",
+              "kkkkkkkkk",
+            ],
+            { k: ink, s, t: sd, g: gold, w: white },
+          );
+        }
+        if (!wide)
+          mirror(cloak ? 6 : 8, cloak ? 44 : 43, ["kccck", ".kkk."], {
+            k: ink,
+            c: skin,
+          });
+        r(ink, 12, 39, 16, 3);
+        r(tight ? pd : sd, 12, 40, 16);
+        r(gold, 18, 39, 4, 3);
+        r(jade, 19, 40, 2);
+        if (wide || cloak) {
+          r(wine, 21, 42, 2, 5);
+          r(gold, 21, 46, 2);
+        } else if (!tight) {
+          r(gold, 25, 41, 1, 4);
+          block(jade, 24, 45, 3, 2);
+        }
+      } else if (!edge) {
         // Keep the head and back hair fixed while making room for the neck.
         g.save();
         g.translate(0, 4);
@@ -5892,6 +6257,22 @@
       r(h, 8, 10, 24, 5);
       // Lower contour of the fringe, one entry per pixel column.
       const fringe = {
+        玉冠束发: [
+          8, 5, 3, 2, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 5,
+          8,
+        ],
+        高马尾束带: [
+          8, 6, 3, 4, 2, 3, 3, 2, 2, 1, 1, 0, 0, 1, 2, 2, 3, 1, 2, 3, 4, 4, 6,
+          8,
+        ],
+        半束披发: [
+          9, 6, 4, 4, 3, 3, 2, 2, 2, 1, 1, 0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 6,
+          9,
+        ],
+        双环髻: [
+          9, 6, 4, 4, 3, 3, 2, 2, 3, 3, 3, 3, 3, 2, 2, 2, 3, 3, 3, 4, 4, 4, 6,
+          9,
+        ],
         碎发: [
           9, 7, 5, 4, 3, 2, 3, 3, 2, 1, 2, 3, 5, 3, 2, 3, 1, 2, 3, 3, 4, 5, 5,
           8,
@@ -6118,6 +6499,121 @@
         g: "#ffcf75",
         p: "#f599a2",
       };
+      if (hair === "高马尾束带")
+        stamp(
+          28,
+          3,
+          [
+            "ggff.......",
+            ".ggff......",
+            "..ggff.....",
+            "...ggff....",
+            "....ffgg...",
+            ".....fffg..",
+            "......fffg.",
+            ".......gffg",
+            ".......g..f",
+            "........g..",
+            "........ff.",
+            ".........f.",
+          ],
+          silk,
+        );
+      if (hair === "玉冠束发") {
+        stamp(
+          13,
+          0,
+          [
+            "....kkkkkk....",
+            "...khllllhk...",
+            "...khdhhddk...",
+            "...kggggggk...",
+            "ggggjwwwwjgggg",
+            "...kgjjjjgk...",
+            "....kkkkkk....",
+          ],
+          silk,
+        );
+      }
+      if (hair === "半束披发" || hair === "玉冠束发") {
+        mirror(
+          7,
+          13,
+          [
+            ".khh",
+            ".khl",
+            ".khh",
+            ".khd",
+            ".khd",
+            ".khd",
+            ".khd",
+            ".khk",
+            ".kdk",
+            "khd.",
+            "kd..",
+            "k...",
+          ],
+          silk,
+        );
+      }
+      if (hair === "双环髻") {
+        mirror(
+          3,
+          10,
+          [
+            "..fwwf.",
+            ".wfggfw",
+            "..wffw.",
+            "...g...",
+            "...w...",
+            "...g...",
+            "...f...",
+            "...f...",
+          ],
+          silk,
+        );
+      }
+      if (hair === "半束披发") {
+        stamp(8, 8, [".......gg", "....gjg..", ".gjg.....", "j........"], silk);
+        mirror(
+          5,
+          22,
+          [
+            "khhd",
+            "klhd",
+            "khhd",
+            "khhd",
+            "khdk",
+            "khd.",
+            "khk.",
+            "khd.",
+            "khd.",
+            ".kd.",
+            ".k..",
+          ],
+          silk,
+        );
+      }
+      if (acc === "步摇")
+        stamp(
+          26,
+          6,
+          [
+            ".....ggww",
+            "...ggwaaw",
+            "..g.waala",
+            ".g...wadw",
+            "g....wg.g",
+            "......a.g",
+            "......g.a",
+            "......w.g",
+            "......a.w",
+            "........a",
+            "........a",
+          ],
+          detail,
+        );
+      if (acc === "花钿") stamp(18, 16, [".a.", "ala", ".a."], detail);
       if (acc === "猫耳")
         mirror(
           7,
@@ -6227,7 +6723,7 @@
         r(ink, 0, 47, 2);
         r(shadow, 1, 34, 5, 4);
         r(skin, 2, 37, 4);
-        if (shirt === "西装" || shirt === "衬衫") {
+        if (han || shirt === "西装" || shirt === "衬衫") {
           r(white, 4, 38, 4, 2);
           r(white, 4, 40, 2);
           r(sd, 6, 41, 2);
@@ -6280,6 +6776,15 @@
         鞋子: ["运动鞋", "皮鞋", "靴子", "拖鞋"],
         肤色: ["肤色"],
       };
+      const classicOptions = {
+        ...options,
+        发型: ["玉冠束发", "高马尾束带", "半束披发", "双环髻"],
+        装饰: ["无", "步摇", "花钿", "腮红"],
+        上衣: ["交领长衫", "窄袖劲装", "广袖襦衫", "云纹披风"],
+        下装: ["暗纹袍摆", "束脚裤", "绣花长裙"],
+        鞋子: ["皂靴", "绣鞋"],
+      };
+      const wardrobe = (state) => (state.classic ? classicOptions : options);
       const names = Object.keys(options),
         colors = [
           "#634960",
@@ -6295,14 +6800,28 @@
         store = () => save("pixelShow", states);
       const hex = /^#[0-9a-f]{6}$/i;
       function outfit(state) {
+        const library = wardrobe(state);
+        const saved = state.classic ? state.classicWear : state.wear;
+        const palette = state.classic
+          ? [
+              "#353147",
+              colors[1],
+              colors[2],
+              "#cb4556",
+              "#8cbebb",
+              "#405870",
+              "#393547",
+              colors[7],
+            ]
+          : colors;
         return Object.fromEntries(
           names.map((name, i) => {
-            const [part, color] = state.wear?.[name] || [];
+            const [part, color] = saved?.[name] || [];
             return [
               name,
               [
-                options[name].includes(part) ? part : options[name][0],
-                hex.test(color) ? color : colors[i],
+                library[name].includes(part) ? part : library[name][0],
+                hex.test(color) ? color : palette[i],
               ],
             ];
           }),
@@ -6319,14 +6838,17 @@
             );
           if (!match) continue;
           const [, key, part, color] = match;
-          if ((!color && !part) || (part && !options[key].includes(part)))
+          if (
+            (!color && !part) ||
+            (part && !wardrobe(state)[key].includes(part))
+          )
             continue;
           if (part) wear[key][0] = part;
           if (color) wear[key][1] = color.replace(/\s/g, "");
           changed = true;
         }
         if (changed) {
-          state.wear = wear;
+          state[state.classic ? "classicWear" : "wear"] = wear;
           store();
           render();
         }
@@ -6338,10 +6860,13 @@
           "这项功能与故事完全隔离。严禁在正文、对话、旁白、内心独白、番外、状态栏等任何地方提及QQ秀、装扮操作、指令或选择理由。",
           "仅需变化时，在所有内容结束后另起一行输出结束标记为 </QQ秀>、开始标记为 <QQ秀> 的唯一指令块。块内每行只写一个变化的部位，格式为 部位：款式，#六位十六进制颜色。颜色可省略，肤色只写色号。不要加代码围栏或解释。块内示例：",
           "眼睛：星星眼，#566856\n肤色：#ffd8b5",
-          "可选：" +
+          state.classic
+            ? "【古风专用】当前为古风衣柜。根据人物身份和场景自行搭配古风服饰，禁止现代造型。"
+            : "【现代专用】当前为现代衣柜。禁止古风造型，不因提到古装、历史等内容切换时代。",
+          "只可使用下列准确名称，禁止跨衣柜混搭。可选：" +
             names
               .slice(0, -1)
-              .map((k) => k + "：" + options[k].join("、"))
+              .map((k) => k + "：" + wardrobe(state)[k].join("、"))
               .join("；"),
           "目前：" +
             names
@@ -6702,6 +7227,29 @@
             s.on
               ? "QQ秀 已开启 · 拖到边缘可收起一半"
               : "QQ秀 已关闭 · 已保留装扮",
+          );
+        },
+        classic: () => !!states[current()]?.classic,
+        chooseEra() {
+          const key = current(),
+            state = states[key];
+          if (!state?.on) return;
+          sheet(
+            "QQ秀衣柜 · 仅当前角色",
+            ["现代", "古风"].map((name, i) => [
+              name + (!!state.classic === !!i ? "（当前）" : ""),
+              "shirt",
+              () => {
+                if (key !== current() || !state.on || !!state.classic === !!i)
+                  return;
+                owner = "";
+                clear();
+                state.classic = !!i;
+                store();
+                render();
+                notice("已切换到" + name + "衣柜，具体造型由角色选择。");
+              },
+            ]),
           );
         },
         enabled: () => !!states[current()]?.on,
