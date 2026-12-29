@@ -210,6 +210,7 @@
       const box = m.querySelector(":scope > .mes_block"),
         text = box?.querySelector(":scope > .mes_text");
       if (!text) return;
+      pixelShow.mask(m, text);
       const long =
         text.textContent.trim().length >= 80 ||
         !!text.querySelector(
@@ -1450,6 +1451,7 @@
           });
       }
       body.classList.toggle("blue-on", on);
+      if (!on) pixelShow.disable();
       alignActions();
       night();
       dismissPanel?.();
@@ -5126,6 +5128,15 @@
     function menu(i) {
       tray.hidden = true;
       sheet("会话选项", [
+        ...(i && !i.group
+          ? [
+              [
+                pixelShow.enabled() ? "关闭 QQ秀" : "开启 QQ秀",
+                "shirt",
+                pixelShow.toggle,
+              ],
+            ]
+          : []),
         ...(i && !i.group ? [["好友关系", "bond", () => relationship(i)]] : []),
         ...(i ? [["查看资料", "people", () => profile(i)]] : []),
         [
@@ -5215,6 +5226,7 @@
     function sync() {
       if (!body.classList.contains("blue-on")) return;
       live();
+      pixelShow.render();
       let c = ctx(),
         k = current(),
         m = c.chat?.at(-1);
@@ -5363,7 +5375,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.11 · QQ-Tavern"),
+        el("small", "", "蓝信 3.12 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -5458,6 +5470,664 @@
       new MutationObserver(alignActions).observe(rightActions, {
         childList: true,
       });
+    // One 40 × 52 pixel sprite, drawn back to front. No image requests.
+    function drawShow(canvas, wear, blink = false) {
+      const g = canvas.getContext("2d");
+      g.clearRect(0, 0, 40, 52);
+      const ink = "#32283f",
+        white = "#fffaf2";
+      function tint(c, t) {
+        const n = parseInt(c.slice(1), 16);
+        return (
+          "rgb(" +
+          [16, 8, 0]
+            .map((k) =>
+              Math.round(
+                ((n >> k) & 255) * (1 - Math.abs(t)) + (t > 0 ? 255 * t : 0),
+              ),
+            )
+            .join(",") +
+          ")"
+        );
+      }
+      function r(c, x, y, w = 1, h = 1) {
+        g.fillStyle = c;
+        g.fillRect(x, y, w, h);
+      }
+      function block(c, x, y, w, h) {
+        r(ink, x - 1, y, w + 2, h);
+        r(ink, x, y - 1, w, h + 2);
+        r(c, x, y, w, h);
+      }
+      function stamp(x, y, rows, palette) {
+        rows.forEach((line, j) =>
+          [...line].forEach((p, i) => {
+            if (palette[p]) r(palette[p], x + i, y + j);
+          }),
+        );
+      }
+      const [
+        [hair, h],
+        [eye, e],
+        [mouth, m],
+        [acc, a],
+        [shirt, s],
+        [pants, p],
+        [shoe, b],
+        [, skin],
+      ] = Object.values(wear);
+      const hd = tint(h, -0.28),
+        hl = tint(h, 0.27),
+        sd = tint(s, -0.22),
+        pd = tint(p, -0.24),
+        bl = tint(b, 0.48),
+        shadow = tint(skin, -0.12);
+      for (const x of [12, 21]) {
+        block(skin, x + 1, 39, 5, 8);
+        block(b, x, 47, 7, 3);
+        r(ink, x, 50, 7);
+        if (shoe === "靴子") {
+          block(b, x, 43, 7, 6);
+          r(bl, x, 43, 7);
+          r(bl, x + 1, 45, 1, 3);
+        }
+        if (shoe === "拖鞋") r(skin, x + 1, 46, 5, 2);
+        if (shoe === "运动鞋") {
+          r(white, x, 49, 7);
+          r(white, x + 2, 47, 3);
+        }
+        if (shoe === "皮鞋") r(bl, x + 1, 47, 2);
+      }
+      if (hair === "马尾") block(hd, 26, 8, 8, 12);
+      if (hair === "长直发" || hair === "狼尾")
+        block(hd, 7, 13, 26, hair === "狼尾" ? 17 : 24);
+      if (hair === "双马尾" || hair === "马尾")
+        for (const x of hair === "马尾" ? [30] : [2, 30]) {
+          block(hd, x, 13, 8, 16);
+          block(h, x + 1, 11, 6, 14);
+          r(hl, x + 2, 14, 2, 5);
+          r(hd, x + 2, 29, 4, 2);
+          r(s, x + 1, 11, 6, 2);
+        }
+      if (pants === "百褶裙") {
+        block(p, 11, 37, 18, 5);
+        block(p, 10, 40, 20, 3);
+        for (let i = 12; i < 30; i += 4) r(pd, i, 40, 2, 4);
+      } else
+        for (const x of [12, 21]) {
+          const height = pants === "长裤" ? 9 : 5;
+          block(p, x, 37, 7, height);
+          r(pd, x + 5, 37, 2, height);
+          r(tint(p, 0.22), x, 36 + height, 7);
+        }
+      for (const x of [8, 27]) {
+        block(skin, x, 36, 5, 4);
+        block(s, x, 30, 5, 7);
+        r(sd, x, 35, 5, 2);
+        r(white, x + 1, 36, 3);
+      }
+      block(s, 12, 28, 16, 10);
+      r(sd, 12, 37, 16);
+      r(sd, 26, 29, 2, 8);
+      if (shirt === "卫衣") {
+        block(s, 10, 27, 20, 4);
+        r(sd, 12, 30, 16, 2);
+        for (const x of [17, 22]) r(white, x, 31, 1, 4);
+        r(sd, 16, 36, 8);
+      } else if (shirt === "毛衣") {
+        for (let x = 13; x < 27; x += 3) {
+          r(white, x, 33);
+          r(white, x + 1, 34);
+        }
+        r(sd, 12, 31, 16);
+        r(sd, 12, 36, 16);
+      } else {
+        r(shirt === "西装" ? white : sd, 18, 30, 4, 8);
+        for (let y = 30; y < 38; y += 3) r(ink, 20, y);
+        for (let j = 0; j < 4; j++) {
+          r(white, 14 + j, 30 + j, 3);
+          r(white, 23 - j, 30 + j, 3);
+        }
+        if (shirt === "西装") {
+          r("#ad375b", 19, 32, 2, 5);
+          r(sd, 15, 34, 2, 3);
+        }
+      }
+      if (pants === "背带裤") {
+        for (const x of [14, 24]) {
+          r(p, x, 29, 2, 8);
+          r("#ffcd59", x, 34, 2, 2);
+        }
+        r(p, 14, 35, 12, 4);
+        r(pd, 18, 36, 4, 2);
+      }
+      // Hair silhouette and face.
+      block(h, 7, 9, 26, 14);
+      block(h, 9, 6, 22, 10);
+      block(h, 13, 4, 14, 9);
+      r(h, 8, 9, 24, 6);
+      r(h, 10, 6, 20, 5);
+      if (hair === "短卷发")
+        for (const x of [6, 11, 17, 23, 28])
+          block(h, x, x === 6 || x === 28 ? 10 : 5, 6, 5);
+      for (const x of [6, 30]) block(shadow, x, 19, 4, 5);
+      block(skin, 9, 14, 22, 11);
+      block(skin, 11, 22, 18, 5);
+      block(skin, 14, 25, 12, 4);
+      r(skin, 10, 18, 20, 7);
+      r(skin, 12, 24, 16, 3);
+      r(shadow, 14, 28, 12);
+      r(shadow, 10, 14, 20, 2);
+      for (const x of [10, 26]) r("#ed9a92", x, 23, 4, 2);
+      r(h, 8, 10, 24, 5);
+      const bangs = {
+        碎发: [5, 2, 4, 1, 3, 2, 5],
+        狼尾: [6, 3, 1, 4, 2, 3, 6],
+        双马尾: [5, 2, 2, 2, 2, 2, 5],
+        马尾: [5, 3, 2, 1, 0, 2, 4],
+        长直发: [6, 2, 2, 2, 2, 2, 6],
+        短卷发: [4, 1, 3, 2, 3, 1, 4],
+      }[hair];
+      bangs.forEach((height, i) => {
+        let x = 9 + i * 3;
+        r(h, x, 13, 4, height + 1);
+        r(hd, x, 14 + height, 3);
+        r(ink, x + 1, 15 + height, 2);
+      });
+      r(hl, 11, 9, 5, 2);
+      r(hl, 16, 8, 3);
+      r(hl, 24, 9, 4);
+      r(hl, 10, 11, 2);
+      if (hair === "碎发" || hair === "狼尾") {
+        r(ink, 18, 3, 2, 2);
+        r(ink, 16, 2, 3);
+        r(h, 18, 4, 2, 2);
+      }
+      for (const x of [13, 23]) {
+        if (blink || eye === "眯眯眼") {
+          r(ink, x, 21, 4);
+          r(e, x + 1, 20, 2);
+          continue;
+        }
+        if (eye === "豆豆眼") {
+          block(e, x + 1, 20, 2, 2);
+          r(white, x + 1, 20);
+          continue;
+        }
+        const iris =
+          eye === "星星眼"
+            ? [".kkk.", "keeek", "kewek", "ewwwe", "dewed", ".ddd."]
+            : [".kkk.", "kweee", "kweed", "keeed", "kllld", ".ddd."];
+        stamp(x - 1, 18, iris, {
+          k: ink,
+          e,
+          w: white,
+          d: tint(e, -0.35),
+          l: tint(e, 0.45),
+        });
+        if (eye === "下垂眼") r(ink, x === 13 ? x - 2 : x + 4, 20);
+        if (eye === "圆眼") r(ink, x + 4, 19, 1, 4);
+      }
+      stamp(
+        17,
+        24,
+        {
+          微笑: ["k...k", ".kkk."],
+          猫猫嘴: ["k.k.k", ".k.k."],
+          撇嘴: [".kkk.", "k...k"],
+          露虎牙: ["kkkkk", "kwmmk", ".kkk."],
+          惊讶: [".kkk.", ".kmk.", ".kkk."],
+        }[mouth],
+        { k: ink, w: white, m },
+      );
+      if (mouth !== "惊讶" && mouth !== "露虎牙")
+        r(m, 19, mouth === "撇嘴" ? 24 : 25);
+      if (acc === "猫耳")
+        for (let j = 0; j < 7; j++)
+          for (const x of [8, 31 - j]) {
+            r(ink, x, 2 + j, j + 1);
+            if (j > 1) r(a, x + 1, 2 + j, j - 1);
+          }
+      if (acc === "耳机") {
+        for (const x of [5, 30]) {
+          block(a, x, 16, 5, 8);
+          r(white, x + 1, 17, 1, 5);
+          r(a, x + 2, 9, 2, 7);
+        }
+        r(a, 11, 5, 18, 2);
+      }
+      if (acc === "蝴蝶结")
+        stamp(
+          23,
+          5,
+          ["aa.....aa", "aaaa.aaaa", "aaawwwaaa", "aaaa.aaaa", "aa.....aa"],
+          { a, w: white },
+        );
+      if (acc === "眼镜") {
+        for (const x of [10, 21]) {
+          r(a, x, 18, 9);
+          r(a, x, 23, 9);
+          r(a, x, 18, 1, 5);
+          r(a, x + 8, 18, 1, 5);
+        }
+        r(a, 19, 20, 2);
+      }
+      if (acc === "腮红")
+        for (const x of [10, 26]) {
+          r(a, x, 23, 4, 2);
+          r(white, x + 1, 23);
+        }
+    }
+    function setupPixelShow() {
+      const options = {
+        发型: ["碎发", "狼尾", "马尾", "双马尾", "长直发", "短卷发"],
+        眼睛: ["圆眼", "星星眼", "下垂眼", "豆豆眼", "眯眯眼"],
+        嘴巴: ["微笑", "猫猫嘴", "撇嘴", "露虎牙", "惊讶"],
+        装饰: ["无", "猫耳", "耳机", "蝴蝶结", "眼镜", "腮红"],
+        上衣: ["卫衣", "衬衫", "毛衣", "西装"],
+        下装: ["短裤", "长裤", "百褶裙", "背带裤"],
+        鞋子: ["运动鞋", "皮鞋", "靴子", "拖鞋"],
+        肤色: ["肤色"],
+      };
+      const names = Object.keys(options),
+        colors = [
+          "#634960",
+          "#46759b",
+          "#d96b77",
+          "#ed809d",
+          "#709de9",
+          "#414663",
+          "#4367a5",
+          "#ffdec6",
+        ];
+      const states = read("pixelShow", {}),
+        store = () => save("pixelShow", states);
+      const hex = /^#[0-9a-f]{6}$/i;
+      function outfit(state) {
+        return Object.fromEntries(
+          names.map((name, i) => {
+            const [part, color] = state.wear?.[name] || [];
+            return [
+              name,
+              [
+                options[name].includes(part) ? part : options[name][0],
+                hex.test(color) ? color : colors[i],
+              ],
+            ];
+          }),
+        );
+      }
+      function apply(state, command) {
+        const wear = outfit(state);
+        let changed = false;
+        for (const line of command.split(/[\n;；]/)) {
+          const match = line
+            .trim()
+            .match(
+              /^(发型|眼睛|嘴巴|装饰|上衣|下装|鞋子|肤色)\s*[:：]\s*([\u4e00-\u9fff]+)?\s*[,，]?\s*(#\s*[0-9a-fA-F]{6})?$/,
+            );
+          if (!match) continue;
+          const [, key, part, color] = match;
+          if ((!color && !part) || (part && !options[key].includes(part)))
+            continue;
+          if (part) wear[key][0] = part;
+          if (color) wear[key][1] = color.replace(/\s/g, "");
+          changed = true;
+        }
+        if (changed) {
+          state.wear = wear;
+          store();
+          render();
+        }
+      }
+      function promptFor(state) {
+        const wear = outfit(state);
+        return [
+          "【蓝信·QQ秀】你可依照自己的喜好和当下想法自主选择外观或表情。无需每次更换，保持不变时不要输出任何指令。只由你决定。",
+          "这项功能与故事完全隔离。严禁在正文、对话、旁白、内心独白、番外、状态栏等任何地方提及QQ秀、装扮操作、指令或选择理由。",
+          "仅需变化时，在所有内容结束后另起一行输出结束标记为 </QQ秀>、开始标记为 <QQ秀> 的唯一指令块。块内每行只写一个变化的部位，格式为 部位：款式，#六位十六进制颜色。颜色可省略，肤色只写色号。不要加代码围栏或解释。块内示例：",
+          "眼睛：星星眼，#566856\n肤色：#ffd8b5",
+          "可选：" +
+            names
+              .slice(0, -1)
+              .map((k) => k + "：" + options[k].join("、"))
+              .join("；"),
+          "目前：" +
+            names
+              .map(
+                (k) => k + "：" + (k === "肤色" ? "" : wear[k][0]) + wear[k][1],
+              )
+              .join("；"),
+        ].join("\n");
+      }
+      const doll = btn(
+        "QQ秀 · 拖动移动，贴边收起，点击展开",
+        () => {},
+        "",
+        "b-pixel-show",
+      );
+      doll.textContent = "";
+      const canvas = el("canvas");
+      canvas.width = 40;
+      canvas.height = 52;
+      doll.append(canvas);
+      doll.hidden = true;
+      $("#sheld").append(doll);
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+      let shown = "",
+        drag = null,
+        blinkTimer,
+        openTimer,
+        frame = 0,
+        owner = "",
+        injected = false;
+      const available = () =>
+        body.classList.contains("blue-on") &&
+        current().startsWith("c:") &&
+        states[current()]?.on;
+      const visible = () =>
+        available() && (wide.matches || body.classList.contains("blue-chat"));
+      function paint(blink = false) {
+        if (shown) drawShow(canvas, outfit(states[shown]), blink);
+      }
+      function blink() {
+        if (!shown || reduce.matches || document.hidden) return;
+        paint(true);
+        openTimer = setTimeout(() => paint(), 140);
+      }
+      function bounds() {
+        const chat = chatRoot.getBoundingClientRect(),
+          parent = doll.offsetParent.getBoundingClientRect();
+        const w = doll.offsetWidth,
+          h = doll.offsetHeight;
+        return {
+          left: chat.left - parent.left,
+          top: chat.top - parent.top,
+          w,
+          h,
+          dx: Math.max(0, chat.width - w),
+          dy: Math.max(0, chat.height - h),
+        };
+      }
+      function place() {
+        if (!shown || !doll.offsetParent || drag) return;
+        const { left, top, w, dx, dy } = bounds(),
+          s = states[shown];
+        const x =
+          s.edge === "left"
+            ? -w / 2
+            : s.edge === "right"
+              ? dx + w / 2
+              : (s.x ?? 0.025) * dx;
+        doll.dataset.edge = s.edge || "";
+        doll.style.left = left + x + "px";
+        doll.style.top = top + (s.y ?? 0.96) * dy + "px";
+      }
+      function render() {
+        const key = visible() ? current() : "";
+        if (key !== shown) {
+          drag = null;
+          doll.classList.remove("dragging");
+          clearInterval(blinkTimer);
+          clearTimeout(openTimer);
+          shown = key;
+          doll.hidden = !shown;
+          if (shown) blinkTimer = setInterval(blink, 4300);
+        }
+        if (!shown) return;
+        paint();
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(place);
+      }
+      const clamp = (v, max) => Math.max(0, Math.min(max, v));
+      doll.onpointerdown = (e) => {
+        if (!e.isPrimary || e.button !== 0 || !shown) return;
+        e.stopPropagation();
+        doll.setPointerCapture(e.pointerId);
+        doll.classList.add("dragging");
+        const box = bounds();
+        drag = {
+          id: e.pointerId,
+          box,
+          x: e.clientX,
+          y: e.clientY,
+          startX: doll.offsetLeft - box.left,
+          startY: doll.offsetTop - box.top,
+        };
+      };
+      doll.onpointermove = (e) => {
+        if (!drag || drag.id !== e.pointerId) return;
+        const { left, top, w, dx, dy } = drag.box;
+        if (
+          !drag.moved &&
+          Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4
+        )
+          return;
+        drag.moved = true;
+        drag.px =
+          clamp(drag.startX + e.clientX - drag.x + w / 2, dx + w) - w / 2;
+        drag.py = clamp(drag.startY + e.clientY - drag.y, dy);
+        doll.style.left = left + drag.px + "px";
+        doll.style.top = top + drag.py + "px";
+      };
+      function expand() {
+        const s = states[shown];
+        if (!s?.edge) return;
+        s.x = s.edge === "left" ? 0.03 : 0.97;
+        s.edge = "";
+        store();
+        place();
+      }
+      doll.onpointerup = (e) => {
+        if (!drag || drag.id !== e.pointerId) return;
+        const { box, px, py, moved } = drag;
+        drag = null;
+        doll.classList.remove("dragging");
+        if (!moved) return expand();
+        Object.assign(states[shown], {
+          x: clamp(px / (box.dx || 1), 1),
+          y: py / (box.dy || 1),
+          edge: px <= 1 ? "left" : px >= box.dx - 1 ? "right" : "",
+        });
+        store();
+        place();
+      };
+      doll.onclick = (e) => {
+        e.stopPropagation();
+        if (!e.detail) expand();
+      };
+      doll.onlostpointercapture = () => {
+        if (drag) {
+          drag = null;
+          doll.classList.remove("dragging");
+          place();
+        }
+      };
+      new ResizeObserver(place).observe(chatRoot);
+      new MutationObserver(render).observe(body, {
+        attributes: true,
+        attributeFilter: ["class"],
+      });
+      wide.addEventListener("change", render);
+      const hook = (name, cb) => {
+        const ev = C.eventTypes?.[name];
+        if (ev) C.eventSource.on(ev, cb);
+      };
+      const promptKey = "blue_pixel_show";
+      function clear() {
+        if (injected) {
+          ctx().setExtensionPrompt(promptKey, "", 1, 1, false, 0);
+          injected = false;
+        }
+      }
+      // Strip control data, never execute history, edits or a previous swipe.
+      const block = /<QQ秀>[^<>]*<\/QQ秀>/gi;
+      const strip = (v) =>
+        v
+          .replace(block, "")
+          .replace(
+            /<QQ秀>\s*(?:(?:发型|眼睛|嘴巴|装饰|上衣|下装|鞋子|肤色)\s*[:：][^<>]*)?$/i,
+            "",
+          )
+          .trimEnd();
+      function clean(v) {
+        return typeof v === "string" && /<QQ秀>/i.test(v) ? strip(v) : v;
+      }
+      function history() {
+        if (!states[current()]) return;
+        for (const m of ctx().chat || []) {
+          if (!m || m.is_user || m.is_system) continue;
+          m.mes = clean(m.mes);
+          if (Array.isArray(m.swipes))
+            m.swipes.forEach((v, j) => {
+              m.swipes[j] = clean(v);
+            });
+        }
+      }
+      // Hide markup in the rendered stream without mutating the host buffer.
+      function mask(message, text) {
+        if (!states[current()] || message.getAttribute("is_user") !== "false")
+          return;
+        for (const tag of text.querySelectorAll("qq秀")) tag.hidden = true;
+        const content = text.textContent;
+        const pos = content.search(/<QQ秀>/i);
+        if (pos < 0) return;
+        const tail = content.slice(pos);
+        if (!/^<QQ秀>[^<>]*(?:<\/QQ秀>)?\s*$/i.test(tail)) return;
+        const walk = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+        let at = 0;
+        while (walk.nextNode()) {
+          const n = walk.currentNode,
+            end = at + n.length;
+          if (end > pos) n.data = n.data.slice(0, Math.max(0, pos - at));
+          at = end;
+        }
+      }
+      hook("CHAT_CHANGED", () => {
+        clear();
+        owner = "";
+        render();
+      });
+      hook("GENERATION_STARTED", () => {
+        clear();
+        owner = "";
+        history();
+      });
+      const startEvent = C.eventTypes?.GENERATION_AFTER_COMMANDS
+        ? "GENERATION_AFTER_COMMANDS"
+        : "GENERATION_STARTED";
+      hook(startEvent, (type, opts, dry) => {
+        if (
+          !available() ||
+          dry ||
+          ["impersonate", "quiet"].includes(type) ||
+          opts?.quiet_prompt
+        )
+          return;
+        owner = child();
+        ctx().setExtensionPrompt(
+          promptKey,
+          promptFor(states[current()]),
+          1,
+          1,
+          false,
+          0,
+        );
+        injected = true;
+      });
+      hook("GENERATION_ENDED", clear);
+      hook("GENERATION_STOPPED", () => {
+        clear();
+        owner = "";
+      });
+      hook("CHAT_COMPLETION_PROMPT_READY", (data) => {
+        if (!states[current()] || !Array.isArray(data?.chat)) return;
+        for (const m of data.chat) {
+          if (m?.role !== "assistant") continue;
+          if (Array.isArray(m.content)) {
+            for (const p of m.content)
+              if (p?.type === "text") p.text = clean(p.text);
+          } else m.content = clean(m.content);
+        }
+      });
+      hook("GENERATE_AFTER_DATA", (data) => {
+        if (states[current()] && typeof data?.prompt === "string") {
+          data.prompt = data.prompt.replace(
+            /<QQ秀>\s*(?:发型|眼睛|嘴巴|装饰|上衣|下装|鞋子|肤色)\s*[:：][^<>]*<\/QQ秀>/gi,
+            "",
+          );
+        }
+      });
+      hook("MESSAGE_RECEIVED", (id, type) => {
+        const c = ctx(),
+          m = c.chat?.[id];
+        if (
+          !states[current()] ||
+          !m ||
+          m.is_user ||
+          m.is_system ||
+          type === "first_message" ||
+          typeof m.mes !== "string"
+        )
+          return;
+        const tail = m.mes.match(/<QQ秀>([^<>]*)<\/QQ秀>\s*$/i);
+        const next = clean(m.mes);
+        if (Array.isArray(m.swipes))
+          m.swipes.forEach((v, j) => {
+            m.swipes[j] = clean(v);
+          });
+        if (next === m.mes) return;
+        m.mes = next;
+        if (
+          tail &&
+          available() &&
+          owner === child() &&
+          Number(id) === c.chat.length - 1
+        ) {
+          owner = "";
+          apply(states[current()], tail[1]);
+        }
+        if (chatRoot.querySelector('.mes[mesid="' + Number(id) + '"]')) {
+          try {
+            c.updateMessageBlock?.(Number(id), m);
+          } catch {}
+        }
+      });
+      return {
+        render,
+        mask,
+        disable() {
+          owner = "";
+          clear();
+          render();
+        },
+        toggle() {
+          const k = current();
+          if (!k.startsWith("c:")) return;
+          const s = (states[k] ??= {});
+          if (
+            !s.on &&
+            (!ctx().setExtensionPrompt ||
+              !C.eventTypes?.[startEvent] ||
+              !C.eventTypes?.MESSAGE_RECEIVED)
+          )
+            return notice("当前版本缺少 QQ秀 所需的消息接口。");
+          s.on = !s.on;
+          store();
+          owner = "";
+          clear();
+          render();
+          notice(
+            s.on
+              ? "QQ秀 已开启 · 拖到边缘可收起一半"
+              : "QQ秀 已关闭 · 已保留装扮",
+          );
+        },
+        enabled: () => !!states[current()]?.on,
+      };
+    }
+
+    const pixelShow = setupPixelShow();
     enable(defaultOn);
     setInterval(() => {
       if (!document.hidden) tickSpark();
