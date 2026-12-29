@@ -5375,7 +5375,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.12.1 · QQ-Tavern"),
+        el("small", "", "蓝信 3.12.2 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -5471,7 +5471,7 @@
         childList: true,
       });
     // One 40 × 56 pixel sprite, drawn back to front. No image requests.
-    function drawShow(canvas, wear, blink = false) {
+    function drawShow(canvas, wear, blink = false, edge = "", peek = false) {
       const g = canvas.getContext("2d");
       g.clearRect(0, 0, 40, 56);
       const ink = "#32283f",
@@ -5533,84 +5533,86 @@
           r(hd, x + 2, 29, 4, 2);
           r(s, x + 1, 11, 6, 2);
         }
-      // Keep the head and back hair fixed while making room for the neck.
-      g.save();
-      g.translate(0, 4);
-      for (const x of [12, 21]) {
-        block(skin, x + 1, 39, 5, 8);
-        block(b, x, 47, 7, 3);
-        r(ink, x, 50, 7);
-        if (shoe === "靴子") {
-          block(b, x, 43, 7, 6);
-          r(bl, x, 43, 7);
-          r(bl, x + 1, 45, 1, 3);
-        }
-        if (shoe === "拖鞋") r(skin, x + 1, 46, 5, 2);
-        if (shoe === "运动鞋") {
-          r(white, x, 49, 7);
-          r(white, x + 2, 47, 3);
-        }
-        if (shoe === "皮鞋") r(bl, x + 1, 47, 2);
-      }
-      if (pants === "百褶裙") {
-        block(p, 11, 37, 18, 5);
-        block(p, 10, 40, 20, 3);
-        for (let i = 12; i < 30; i += 4) r(pd, i, 40, 2, 4);
-      } else
+      if (!edge) {
+        // Keep the head and back hair fixed while making room for the neck.
+        g.save();
+        g.translate(0, 4);
         for (const x of [12, 21]) {
-          const height = pants === "长裤" ? 9 : 5;
-          block(p, x, 37, 7, height);
-          r(pd, x + 5, 37, 2, height);
-          r(tint(p, 0.22), x, 36 + height, 7);
+          block(skin, x + 1, 39, 5, 8);
+          block(b, x, 47, 7, 3);
+          r(ink, x, 50, 7);
+          if (shoe === "靴子") {
+            block(b, x, 43, 7, 6);
+            r(bl, x, 43, 7);
+            r(bl, x + 1, 45, 1, 3);
+          }
+          if (shoe === "拖鞋") r(skin, x + 1, 46, 5, 2);
+          if (shoe === "运动鞋") {
+            r(white, x, 49, 7);
+            r(white, x + 2, 47, 3);
+          }
+          if (shoe === "皮鞋") r(bl, x + 1, 47, 2);
         }
-      for (const x of [8, 27]) {
-        block(skin, x, 36, 5, 4);
-        block(s, x, 30, 5, 7);
-        r(sd, x, 35, 5, 2);
-        r(white, x + 1, 36, 3);
+        if (pants === "百褶裙") {
+          block(p, 11, 37, 18, 5);
+          block(p, 10, 40, 20, 3);
+          for (let i = 12; i < 30; i += 4) r(pd, i, 40, 2, 4);
+        } else
+          for (const x of [12, 21]) {
+            const height = pants === "长裤" ? 9 : 5;
+            block(p, x, 37, 7, height);
+            r(pd, x + 5, 37, 2, height);
+            r(tint(p, 0.22), x, 36 + height, 7);
+          }
+        for (const x of [8, 27]) {
+          block(skin, x, 36, 5, 4);
+          block(s, x, 30, 5, 7);
+          r(sd, x, 35, 5, 2);
+          r(white, x + 1, 36, 3);
+        }
+        block(s, 12, 28, 16, 10);
+        r(sd, 12, 37, 16);
+        r(sd, 26, 29, 2, 8);
+        if (shirt === "卫衣") {
+          block(s, 10, 27, 20, 4);
+          r(sd, 12, 30, 16, 2);
+          for (const x of [17, 22]) r(white, x, 31, 1, 4);
+          r(sd, 16, 36, 8);
+        } else if (shirt === "毛衣") {
+          for (let x = 13; x < 27; x += 3) {
+            r(white, x, 33);
+            r(white, x + 1, 34);
+          }
+          r(sd, 12, 31, 16);
+          r(sd, 12, 36, 16);
+        } else {
+          r(shirt === "西装" ? white : sd, 18, 30, 4, 8);
+          for (let y = 30; y < 38; y += 3) r(ink, 20, y);
+          for (let j = 0; j < 4; j++) {
+            r(white, 14 + j, 30 + j, 3);
+            r(white, 23 - j, 30 + j, 3);
+          }
+          if (shirt === "西装") {
+            r("#ad375b", 19, 32, 2, 5);
+            r(sd, 15, 34, 2, 3);
+          }
+        }
+        if (pants === "背带裤") {
+          for (const x of [14, 24]) {
+            r(p, x, 29, 2, 8);
+            r("#ffcd59", x, 34, 2, 2);
+          }
+          r(p, 14, 35, 12, 4);
+          r(pd, 18, 36, 4, 2);
+        }
+        g.restore();
+        // The neck sits behind the chin and tucks into each collar.
+        r(ink, 16, 29, 8, 4);
+        r(shadow, 17, 30, 6);
+        r(skin, 17, 31, 6, 2);
+        r(sd, 17, 33, 6);
+        r(skin, 18, 33, 4);
       }
-      block(s, 12, 28, 16, 10);
-      r(sd, 12, 37, 16);
-      r(sd, 26, 29, 2, 8);
-      if (shirt === "卫衣") {
-        block(s, 10, 27, 20, 4);
-        r(sd, 12, 30, 16, 2);
-        for (const x of [17, 22]) r(white, x, 31, 1, 4);
-        r(sd, 16, 36, 8);
-      } else if (shirt === "毛衣") {
-        for (let x = 13; x < 27; x += 3) {
-          r(white, x, 33);
-          r(white, x + 1, 34);
-        }
-        r(sd, 12, 31, 16);
-        r(sd, 12, 36, 16);
-      } else {
-        r(shirt === "西装" ? white : sd, 18, 30, 4, 8);
-        for (let y = 30; y < 38; y += 3) r(ink, 20, y);
-        for (let j = 0; j < 4; j++) {
-          r(white, 14 + j, 30 + j, 3);
-          r(white, 23 - j, 30 + j, 3);
-        }
-        if (shirt === "西装") {
-          r("#ad375b", 19, 32, 2, 5);
-          r(sd, 15, 34, 2, 3);
-        }
-      }
-      if (pants === "背带裤") {
-        for (const x of [14, 24]) {
-          r(p, x, 29, 2, 8);
-          r("#ffcd59", x, 34, 2, 2);
-        }
-        r(p, 14, 35, 12, 4);
-        r(pd, 18, 36, 4, 2);
-      }
-      g.restore();
-      // The neck sits behind the chin and tucks into each collar.
-      r(ink, 16, 29, 8, 4);
-      r(shadow, 17, 30, 6);
-      r(skin, 17, 31, 6, 2);
-      r(sd, 17, 33, 6);
-      r(skin, 18, 33, 4);
       // Hair silhouette and face.
       block(h, 7, 9, 26, 14);
       block(h, 9, 6, 22, 10);
@@ -5727,6 +5729,72 @@
           r(a, x, 23, 4, 2);
           r(white, x + 1, 23);
         }
+      if (edge) {
+        // Reuse the dressed head only. Pivot it above a fixed shoulder and grip.
+        const head = el("canvas");
+        head.width = 40;
+        head.height = 56;
+        head.getContext("2d").drawImage(canvas, 0, 0);
+        g.clearRect(0, 0, 40, 56);
+        g.save();
+        if (edge === "right") {
+          g.translate(40, 0);
+          g.scale(-1, 1);
+        }
+        g.translate(12, 0);
+        g.beginPath();
+        g.rect(0, 0, 28, 56);
+        g.clip();
+        const reach = peek ? 2 : 0;
+        for (let i = 0; i < 13; i++) {
+          const w = 12 - Math.floor((i * i) / 14);
+          r(ink, 0, 34 + i, w);
+          r(i < 6 ? sd : s, 0, 34 + i, w - 1);
+        }
+        r(ink, 0, 47, 2);
+        r(shadow, 1, 34, 5, 4);
+        r(skin, 2, 37, 4);
+        if (shirt === "西装" || shirt === "衬衫") {
+          r(white, 4, 38, 4, 2);
+          r(white, 4, 40, 2);
+          r(sd, 6, 41, 2);
+        }
+        g.save();
+        g.imageSmoothingEnabled = false;
+        g.translate(8 + reach, 23);
+        g.rotate(peek ? 0.3 : 0.22);
+        g.drawImage(head, -20, -16);
+        g.restore();
+        // Raised fingers curl over the edge. The lower sleeve bends back.
+        r(ink, 0, 8, 3, 6);
+        r(sd, 0, 9, 2, 4);
+        r(ink, 2, 39, 8, 5);
+        r(ink, 3, 38, 6);
+        r(ink, 3, 44, 6);
+        r(s, 3, 39, 6, 5);
+        r(sd, 3, 43, 6);
+        r(sd, 6, 39, 1, 4);
+        const fingers = [
+          "kkkkk..",
+          "hssssk.",
+          "ssssssk",
+          "ddsssdk",
+          "sssssk.",
+          "ddsssdk",
+          "ssssssk",
+          "dddddk.",
+          "kkkkk..",
+        ];
+        const palette = {
+          k: ink,
+          h: tint(skin, 0.45),
+          s: skin,
+          d: tint(skin, -0.23),
+        };
+        stamp(0, 11, fingers, palette);
+        stamp(0, 37, [...fingers].reverse(), palette);
+        g.restore();
+      }
     }
     function setupPixelShow() {
       const options = {
@@ -5837,11 +5905,28 @@
         states[current()]?.on;
       const visible = () =>
         available() && (wide.matches || body.classList.contains("blue-chat"));
+      let peeking = false,
+        peekTimer,
+        beats = 0;
       function paint(blink = false) {
-        if (shown) drawShow(canvas, outfit(states[shown]), blink);
+        if (shown)
+          drawShow(
+            canvas,
+            outfit(states[shown]),
+            blink,
+            drag?.moved ? "" : states[shown].edge,
+            peeking,
+          );
       }
       function blink() {
         if (!shown || reduce.matches || document.hidden) return;
+        if (states[shown].edge && !drag && ++beats % 3 === 0) {
+          peeking = true;
+          peekTimer = setTimeout(() => {
+            peeking = false;
+            paint();
+          }, 1250);
+        }
         paint(true);
         openTimer = setTimeout(() => paint(), 140);
       }
@@ -5865,11 +5950,17 @@
           s = states[shown];
         const x =
           s.edge === "left"
-            ? -w / 2
+            ? -w * 0.3
             : s.edge === "right"
-              ? dx + w / 2
+              ? dx + w * 0.3
               : (s.x ?? 0.025) * dx;
-        doll.dataset.edge = s.edge || "";
+        if (doll.dataset.edge !== (s.edge || "") || doll.dataset.moving) {
+          delete doll.dataset.moving;
+          peeking = false;
+          clearTimeout(peekTimer);
+          doll.dataset.edge = s.edge || "";
+          paint();
+        }
         doll.style.left = left + x + "px";
         doll.style.top = top + (s.y ?? 0.96) * dy + "px";
       }
@@ -5878,6 +5969,9 @@
         if (key !== shown) {
           drag = null;
           doll.classList.remove("dragging");
+          clearTimeout(peekTimer);
+          peeking = false;
+          beats = 0;
           clearInterval(blinkTimer);
           clearTimeout(openTimer);
           shown = key;
@@ -5913,7 +6007,11 @@
           Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4
         )
           return;
-        drag.moved = true;
+        if (!drag.moved) {
+          drag.moved = true;
+          doll.dataset.moving = "1";
+          paint();
+        }
         drag.px =
           clamp(drag.startX + e.clientX - drag.x + w / 2, dx + w) - w / 2;
         drag.py = clamp(drag.startY + e.clientY - drag.y, dy);
