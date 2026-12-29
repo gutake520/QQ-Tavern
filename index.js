@@ -5375,7 +5375,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.12.2 · QQ-Tavern"),
+        el("small", "", "蓝信 3.12.3 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -5570,30 +5570,68 @@
           r(sd, x, 35, 5, 2);
           r(white, x + 1, 36, 3);
         }
-        block(s, 12, 28, 16, 10);
+        // Build the neck first, then wrap the collar over it.
+        const neck = tint(skin, -0.24);
+        r(ink, 16, 25, 8, 6);
+        r(neck, 17, 26, 6, 5);
+        r(shadow, 18, 28, 4, 3);
+        const trim = tint(s, 0.25);
+        for (const [y, inset] of [
+          [27, 13],
+          [28, 11],
+          [29, 9],
+          [30, 9],
+        ]) {
+          for (let x = inset; x < 17; x++) {
+            const tone = x === inset || (y < 30 && x === inset + 1) ? ink : sd;
+            r(tone, x, y);
+            r(tone, 39 - x, y);
+          }
+        }
+        pair(ink, 10, 29, 2);
+        pair(ink, 12, 28, 2);
+        pair(ink, 13, 27, 2);
+        r(s, 11, 30, 18, 8);
+        pair(ink, 11, 32, 1, 6);
+        r(ink, 12, 38, 16);
         r(sd, 12, 37, 16);
-        r(sd, 26, 29, 2, 8);
+        r(sd, 26, 31, 2, 6);
+        function pair(c, x, y, w, h = 1) {
+          r(c, x, y, w, h);
+          r(c, 40 - x - w, y, w, h);
+        }
         if (shirt === "卫衣") {
-          block(s, 10, 27, 20, 4);
-          r(sd, 12, 30, 16, 2);
+          pair(ink, 11, 26, 5);
+          pair(ink, 10, 27, 7, 4);
+          pair(sd, 11, 27, 5, 3);
+          pair(trim, 12, 27, 3);
+          pair(s, 12, 28, 4, 2);
+          pair(s, 13, 30, 5);
+          pair(sd, 15, 31, 4);
+          r(sd, 18, 32, 4);
           for (const x of [17, 22]) r(white, x, 31, 1, 4);
           r(sd, 16, 36, 8);
         } else if (shirt === "毛衣") {
+          pair(sd, 14, 27, 3, 3);
+          pair(trim, 15, 28, 2, 2);
+          r(sd, 16, 30, 8, 2);
+          r(trim, 17, 30, 6);
           for (let x = 13; x < 27; x += 3) {
             r(white, x, 33);
             r(white, x + 1, 34);
           }
-          r(sd, 12, 31, 16);
           r(sd, 12, 36, 16);
         } else {
-          r(shirt === "西装" ? white : sd, 18, 30, 4, 8);
-          for (let y = 30; y < 38; y += 3) r(ink, 20, y);
+          const suit = shirt === "西装";
+          r(suit ? white : sd, 18, 30, 4, 8);
+          for (let y = 31; y < 38; y += 3) r(ink, 20, y);
+          pair(sd, 13, 29, 4, 3);
           for (let j = 0; j < 4; j++) {
-            r(white, 14 + j, 30 + j, 3);
-            r(white, 23 - j, 30 + j, 3);
+            pair(suit ? sd : tint(s, -0.14), 13 + j, 30 + j, 4);
+            pair(suit ? white : trim, 14 + j, 28 + j, 3);
           }
-          if (shirt === "西装") {
-            r("#ad375b", 19, 32, 2, 5);
+          if (suit) {
+            r("#ad375b", 19, 31, 2, 6);
             r(sd, 15, 34, 2, 3);
           }
         }
@@ -5606,12 +5644,6 @@
           r(pd, 18, 36, 4, 2);
         }
         g.restore();
-        // The neck sits behind the chin and tucks into each collar.
-        r(ink, 16, 29, 8, 4);
-        r(shadow, 17, 30, 6);
-        r(skin, 17, 31, 6, 2);
-        r(sd, 17, 33, 6);
-        r(skin, 18, 33, 4);
       }
       // Hair silhouette and face.
       block(h, 7, 9, 26, 14);
@@ -5624,11 +5656,15 @@
           block(h, x, x === 6 || x === 28 ? 10 : 5, 6, 5);
       for (const x of [6, 30]) block(shadow, x, 19, 4, 5);
       block(skin, 9, 14, 22, 11);
-      block(skin, 11, 22, 18, 5);
-      block(skin, 14, 25, 12, 4);
-      r(skin, 10, 18, 20, 7);
-      r(skin, 12, 24, 16, 3);
-      r(shadow, 14, 28, 12);
+      // A stepped jaw with a warm shadow below the cheeks.
+      [10, 11, 12, 14, 16, 18].forEach((x, j) => {
+        r(ink, x - 1, 25 + j, 42 - 2 * x);
+        if (j === 5) r(ink, 16, 30, 8);
+        if (j < 5) {
+          r(shadow, x, 25 + j, 40 - 2 * x);
+          if (j < 4) r(skin, x + 1, 25 + j, 38 - 2 * x);
+        }
+      });
       r(shadow, 10, 14, 20, 2);
       for (const x of [10, 26]) r("#ed9a92", x, 23, 4, 2);
       r(h, 8, 10, 24, 5);
