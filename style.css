@@ -5085,7 +5085,12 @@ body.blue-on #sheld #chat .mes .mes_block > .mes_text:has(.edit_textarea) {
   color: var(--q-ink) !important;
   padding: 5px !important;
 }
-body.blue-on #sheld #chat .mes .mes_block textarea:is(.edit_textarea, .reasoning_edit_textarea) {
+body.blue-on
+  #sheld
+  #chat
+  .mes
+  .mes_block
+  textarea:is(.edit_textarea, .reasoning_edit_textarea) {
   background: var(--q-paper) !important;
   color: var(--q-ink) !important;
   -webkit-text-fill-color: var(--q-ink) !important;
@@ -5099,10 +5104,442 @@ body.blue-on #sheld #chat .mes .mes_block textarea:is(.edit_textarea, .reasoning
   border-radius: 10px !important;
   line-height: 1.6 !important;
 }
-body.blue-on #sheld #chat .mes .mes_block textarea:is(.edit_textarea, .reasoning_edit_textarea):focus {
+body.blue-on
+  #sheld
+  #chat
+  .mes
+  .mes_block
+  textarea:is(.edit_textarea, .reasoning_edit_textarea):focus {
   border-color: color-mix(in srgb, var(--b-theme) 65%, var(--q-ink)) !important;
 }
-body.blue-on #sheld #chat .mes .mes_block textarea:is(.edit_textarea, .reasoning_edit_textarea)::selection {
+body.blue-on
+  #sheld
+  #chat
+  .mes
+  .mes_block
+  textarea:is(.edit_textarea, .reasoning_edit_textarea)::selection {
   background: color-mix(in srgb, #429bff 32%, var(--q-paper)) !important;
   color: var(--q-ink) !important;
+}
+
+/* Space */
+#blue-home nav button.zs-new {
+  position: relative;
+}
+#blue-home nav button.zs-new:after {
+  content: "";
+  position: absolute;
+  left: calc(50% + 7px);
+  top: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff5963;
+  border: 2px solid var(--q-paper);
+}
+#blue-home .zs-space {
+  --zs-accent: color-mix(in srgb, var(--b-theme) 60%, var(--q-ink));
+  background: var(--q-paper);
+  color: var(--q-ink);
+  font-size: var(--b-ui);
+  padding: 0 0 18px;
+  overflow-x: hidden;
+}
+#blue-home .zs-space.zs-wall {
+  background:
+    linear-gradient(var(--q-glass), var(--q-glass)),
+    var(--zs-wall) center/cover no-repeat;
+}
+#blue-home .zs-space button,
+.zs-modal button {
+  background: none;
+  border: none;
+  box-shadow: none;
+  font: inherit;
+  color: inherit;
+  text-shadow: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+}
+#blue-home .zs-space button:active {
+  opacity: 0.6;
+}
+#blue-home .zs-space .b-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#blue-home .zs-hero {
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 18px 12px;
+  background:
+    linear-gradient(0deg, var(--q-paper), transparent 68%),
+    radial-gradient(
+      ellipse at 13% 14%,
+      color-mix(in srgb, var(--q-paper) 60%, transparent),
+      transparent 40%
+    ),
+    linear-gradient(
+      136deg,
+      color-mix(in srgb, var(--b-theme) 16%, var(--q-paper)),
+      var(--q-paper) 45%,
+      color-mix(in srgb, var(--b-theme) 24%, var(--q-paper))
+    );
+}
+#blue-home .zs-hero.zs-cover {
+  background:
+    linear-gradient(
+      0deg,
+      var(--q-paper) 0%,
+      color-mix(in srgb, var(--q-paper) 83%, transparent) 29%,
+      transparent 77%
+    ),
+    var(--zs-cover) center/cover;
+}
+#blue-home .zs-top,
+#blue-home .zs-id,
+#blue-home .zs-tabs,
+#blue-home .zs-compose,
+#blue-home .zs-author,
+#blue-home button.zs-visit,
+#blue-home .zs-actions,
+#blue-home .zs-likes,
+#blue-home button.zs-quick,
+.zs-upload {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#blue-home .zs-top button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  background: color-mix(in srgb, var(--q-paper) 68%, transparent);
+  backdrop-filter: blur(8px);
+}
+#blue-home .zs-top > span {
+  margin-right: auto;
+  font-size: var(--q-small);
+  font-weight: 500;
+  background: var(--q-glass);
+  border-radius: 20px;
+  padding: 6px 12px;
+}
+#blue-home .zs-id {
+  margin: 54px 2px 0;
+  gap: 18px;
+}
+#blue-home .zs-face {
+  --zs-d: 41px;
+  display: grid;
+  position: relative;
+  flex: none;
+  width: var(--zs-d);
+  height: var(--zs-d);
+  place-items: center;
+  overflow: visible;
+}
+#blue-home .zs-space .zs-face :is(.bp-image, .b-face, img) {
+  width: var(--zs-d) !important;
+  height: var(--zs-d) !important;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+  margin: 0;
+  padding: 0;
+}
+#blue-home .zs-face::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  aspect-ratio: 1;
+  width: var(--factor, var(--b-scale));
+  left: calc(50% + var(--frameX, var(--b-selfFrameX)));
+  top: calc(50% + var(--frameY, var(--b-selfFrameY)));
+  transform: translate(-50%, -50%);
+  background: var(--frame, var(--b-selfFrame)) center/contain no-repeat;
+}
+#blue-home .zs-id .zs-face {
+  --zs-d: 68px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--q-paper);
+}
+#blue-home .zs-id > div,
+#blue-home .zs-visit > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#blue-home .zs-id strong {
+  font-size: 1.32em;
+  font-weight: 600;
+}
+#blue-home .zs-id > div span {
+  font-size: var(--q-small);
+  line-height: 1.6;
+}
+#blue-home .zs-tabs {
+  justify-content: space-around;
+  gap: 2px;
+  padding: 7px 10px 14px;
+}
+#blue-home .zs-tabs button {
+  display: grid;
+  place-items: center;
+  gap: 5px;
+  font-size: var(--q-small);
+  min-width: 50px;
+  padding: 6px;
+}
+#blue-home .zs-space .zs-active,
+#blue-home .zs-space .zs-link,
+#blue-home .zs-empty button,
+#blue-home .zs-load {
+  color: var(--zs-accent);
+}
+#blue-home .zs-compose {
+  margin: 0 16px 6px;
+  border: 1px solid color-mix(in srgb, var(--q-ink) 14%, transparent);
+  border-radius: 16px;
+  padding: 0 8px 0 14px;
+  background: color-mix(in srgb, var(--q-paper) 65%, transparent);
+}
+#blue-home .zs-compose button:first-child {
+  color: var(--q-gray);
+  height: 50px;
+  flex: 1;
+  text-align: left;
+}
+#blue-home .zs-compose button:last-child,
+#blue-home .zs-author > button:last-child,
+#blue-home .zs-actions button {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+}
+#blue-home .zs-post {
+  padding: 21px 18px 17px;
+  border-bottom: 1px solid var(--q-rule);
+  overflow-wrap: anywhere;
+}
+#blue-home .zs-author {
+  justify-content: space-between;
+  margin-bottom: 13px;
+}
+#blue-home button.zs-visit {
+  text-align: left;
+  gap: 14px;
+  flex: 1;
+}
+#blue-home .zs-visit strong,
+#blue-home .zs-likes,
+#blue-home .zs-comment strong {
+  color: var(--zs-accent);
+  font-weight: 500;
+}
+#blue-home .zs-visit small {
+  color: var(--q-gray);
+  font-size: var(--q-small);
+}
+#blue-home .zs-body,
+#blue-home .zs-comment,
+.zs-picture {
+  white-space: pre-wrap;
+  line-height: 1.76;
+  overflow-wrap: anywhere;
+}
+#blue-home .zs-short,
+#blue-home .zs-pic > span:last-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+#blue-home .zs-actions {
+  justify-content: flex-end;
+  margin: 5px -6px 3px 0;
+}
+#blue-home .zs-pics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin-top: 10px;
+}
+#blue-home .zs-pics:has(> :only-child) {
+  grid-template-columns: 1fr;
+}
+#blue-home .zs-pics:has(> :nth-child(2):last-child),
+#blue-home .zs-pics:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(2, 1fr);
+}
+#blue-home button.zs-pic,
+.zs-picture {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--b-theme) 13%, var(--q-paper)),
+    var(--q-soft)
+  );
+  color: var(--q-ink);
+  border-radius: 12px;
+  padding: 13px;
+  display: grid;
+  gap: 8px;
+  align-content: center;
+  justify-items: center;
+  min-height: 98px;
+  font-size: var(--q-small);
+  overflow-wrap: anywhere;
+}
+#blue-home button.zs-pic .b-icon {
+  color: var(--zs-accent);
+}
+#blue-home .zs-pic > span:last-child {
+  -webkit-line-clamp: 3;
+}
+#blue-home .zs-thread,
+#blue-home .zs-quote {
+  background: var(--q-soft);
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.94em;
+  margin: 8px 0;
+}
+#blue-home .zs-likes .b-icon svg {
+  width: 16px;
+  height: 16px;
+}
+#blue-home button.zs-comment {
+  display: block;
+  text-align: left;
+  padding: 3px 0;
+  width: 100%;
+}
+#blue-home button.zs-quick {
+  width: 100%;
+  background: var(--q-soft);
+  border-radius: 12px;
+  padding: 8px 12px;
+  color: var(--q-gray);
+  font-size: var(--q-small);
+}
+#blue-home .zs-quick .zs-face {
+  --zs-d: 23px;
+}
+#blue-home .zs-empty {
+  display: grid;
+  justify-items: center;
+  gap: 11px;
+  padding: 48px 10px;
+  color: var(--q-gray);
+}
+#blue-home button.zs-load {
+  display: block;
+  margin: 16px auto;
+}
+dialog.blue.zs-modal .bx-body,
+.zs-fields,
+.zs-choices:not([hidden]),
+.zs-people {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+dialog.blue.zs-modal .bx-body {
+  padding: 12px 18px 22px;
+}
+.zs-modal .bx-body > * {
+  flex: none;
+}
+dialog.zs-modal .bx-body :is(textarea, select, input:not([type])) {
+  box-sizing: border-box;
+  width: 100%;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 13px;
+  background: var(--q-soft) !important;
+  color: var(--q-ink) !important;
+  -webkit-text-fill-color: var(--q-ink);
+  font: inherit;
+  line-height: 1.6;
+  padding: 10px 12px;
+}
+.zs-modal [hidden],
+.zs-modal .bp-error:empty,
+.zs-modal .zs-fields:empty {
+  display: none !important;
+}
+.zs-modal small {
+  font-size: var(--q-small);
+  line-height: 1.6;
+}
+dialog.zs-modal .bx-body button,
+.zs-choices label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-size: inherit;
+  color: var(--q-ink);
+}
+dialog.zs-modal .bx-body button.zs-primary {
+  justify-content: center;
+  border-radius: 20px;
+  background: var(--b-theme);
+  color: var(--b-theme-ink);
+  height: 42px;
+}
+.zs-upload > span:first-child {
+  width: 40px;
+  height: 40px;
+  background: var(--q-soft) center/cover;
+  border-radius: 10px;
+}
+.zs-upload > span:nth-child(2) {
+  flex: 1;
+}
+.zs-modal .zs-upload button {
+  color: var(--b-theme);
+  font-size: var(--q-small);
+}
+.zs-modal button:disabled {
+  opacity: 0.4;
+}
+.zs-modal .zs-people button span:nth-child(2) {
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.zs-modal .zs-people i {
+  width: 38px;
+  height: 22px;
+  border-radius: 13px;
+  position: relative;
+  background: var(--q-gray);
+  flex: none;
+}
+.zs-modal .zs-people i:before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 16px;
+  height: 16px;
+  background: white;
+  border-radius: 50%;
+}
+.zs-people button[aria-checked="true"] i {
+  background: var(--b-theme);
+}
+.zs-people button[aria-checked="true"] i:before {
+  left: 19px;
+}
+#blue-home .zs-author button.zs-visit {
+  justify-content: flex-start;
+  text-align: left;
 }
