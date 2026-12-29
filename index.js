@@ -3,6 +3,8 @@
   const $ = (s) => document.querySelector(s),
     ctx = () => window.SillyTavern?.getContext?.();
   const shapes = {
+    farmDrop: "M12 2C10 6 5 11 5 15a7 7 0 1 0 14 0c0-4-5-9-7-13ZM9 15q0 3 3 3",
+    farmBasket: "M3 10h18l-2 10H5zM7 10l4-7m6 7-4-7M9 14v3m6-3v3",
     sprout:
       "M12 22v-9M12 16C5 16 3 12 3 7c6 0 9 3 9 9ZM12 12c0-6 4-9 10-9 0 6-4 9-10 9Z",
     boxFarm: "M3 8h18v13H3zM2 4h20v4H2zM9 12h6",
@@ -8341,6 +8343,10 @@
           before = JSON.parse(JSON.stringify(a));
         const line = act(actor, target, op, n, t);
         if (!line) return false;
+        return recordAction(before, actor, target, line);
+      }
+      function recordAction(before, actor, target, line) {
+        const a = account();
         a.logs.unshift({
           actor,
           target,
@@ -8960,6 +8966,41 @@
             );
         }
       }
+      function batchTargets(id, op) {
+        const p = plot(id);
+        return p.beds.slice(0, p.land).flatMap((b, n) => {
+          if (!b) return [];
+          const ok =
+            op === "浇水"
+              ? left(b) > 0 && !b.water
+              : !left(b) && (id === mine || !b.taken);
+          return ok ? [n] : [];
+        });
+      }
+      function batch(id, op) {
+        if (id !== mine && !enabled(id)) return;
+        const before = JSON.parse(JSON.stringify(account()));
+        const stock = plot().stock.slice();
+        const done = batchTargets(id, op).filter((n) => act(mine, id, op, n));
+        if (done.length) {
+          const total = plot().stock.reduce(
+            (sum, k, i) => sum + k - stock[i],
+            0,
+          );
+          const line =
+            (id === mine ? "" : names(id) + "的农场 · ") +
+            (op === "浇水"
+              ? "浇水 " + done.length + " 块地"
+              : (op === "偷菜" ? "摘走" : "收获") +
+                " " +
+                total +
+                " 份（" +
+                done.length +
+                " 块地）");
+          recordAction(before, mine, id, line);
+        }
+        show();
+      }
       function garden(box) {
         box.classList.add("bf-garden");
         if (!zoneId()) {
@@ -8998,6 +9039,30 @@
         scene.append(landscape(), stats);
         const grid = el("div", "bf-grid"),
           tools = el("div", "bf-tools");
+        const bulk = el("div", "bf-bulk");
+        const commands = [
+          ["浇水", "一键浇水", "farmDrop"],
+          own
+            ? ["收获", "一键收菜", "farmBasket"]
+            : ["偷菜", "一键偷菜", "farmBasket"],
+        ].map(([op, label, k]) => {
+          const action = btn(
+            label,
+            () => {
+              if (box.isConnected) batch(id, op);
+            },
+            k,
+          );
+          const count = el("span");
+          action.append(el("span", "", label), count);
+          bulk.append(action);
+          return () => {
+            const n = batchTargets(id, op).length;
+            action.disabled = !n;
+            count.textContent = String(n);
+            action.setAttribute("aria-label", label + "，" + n + "块地");
+          };
+        });
         function draw() {
           if (!box.isConnected || !body.classList.contains("blue-on")) return;
           const fragment = document.createDocumentFragment();
@@ -9040,6 +9105,7 @@
             fragment.append(slot);
           });
           grid.replaceChildren(fragment);
+          commands.forEach((update) => update());
           const wait = p.beds.filter(Boolean).map(left).filter(Boolean);
           if (wait.length)
             farmTimer = setTimeout(draw, Math.min(30000, ...wait) + 30);
@@ -9057,7 +9123,7 @@
             visiting = "";
             show();
           });
-        box.append(top, scene, grid, tools);
+        box.append(top, scene, grid, bulk, tools);
         const last = account().logs.find(
           (l) => own || l.target === id || l.actor === id,
         );
