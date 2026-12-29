@@ -6251,7 +6251,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.16 · QQ-Tavern"),
+        el("small", "", "蓝信 3.16.1 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -8335,7 +8335,7 @@
         if (op === "收获" && own) {
           q.beds[n] = null;
           p.stock[b.type] += 10 - b.taken;
-          return "收获" + crops[b.type][0] + " ×" + (10 - b.taken);
+          return where + "收获" + crops[b.type][0] + " ×" + (10 - b.taken);
         }
       }
       function transact(actor, target, op, n, t) {
@@ -8403,7 +8403,7 @@
           .join("；");
         return [
           "【蓝信农场】你可以按性格自主经营或不操作。仅在想操作时，正常回复结束后，其他附加指令之前，每行写一条，最多六条。不要在正文或状态栏展示指令。格式示例 <农场>种植|1|萝卜</农场>。标签中仅填以下一种操作，用竖线分隔。地号从1起。",
-          "种植|地号|作物名（自动买种）；收获|地号；浇水|自己或对方|地号（填自己、对方二选一）；偷菜|对方地号；出售|作物名；开地。每地成熟10份，限被偷一次3份。只可收种自己的田，可帮对方浇水。",
+          "种植|地号|作物名（自动买种）；收获|地号；浇水|自己或对方|地号（填自己、对方二选一）；一键偷菜（决定偷菜时只写一次 <农场>一键偷菜</农场>，摘取对方全部可偷地块，不用写地号）；出售|作物名；开地。每地成熟10份，限被偷一次3份。只可收种自己的田，可帮对方浇水。",
           "你有" +
             p.coins +
             "金币，" +
@@ -8457,7 +8457,14 @@
             !ctx().setExtensionPrompt
           )
             return;
-          pending = { id: current(), chat: child(), key: key() };
+          pending = {
+            id: current(),
+            chat: child(),
+            key: key(),
+            targets: new Map(
+              batchTargets(mine, "偷菜").map((n) => [n, plot().beds[n]]),
+            ),
+          };
           attached = true;
           ctx().setExtensionPrompt(
             "blue_garden",
@@ -8502,14 +8509,28 @@
           if (++count > 6) break;
           const args = match[1].split(/[|｜]/).map((a) => a.trim()),
             [op, a, b] = args;
+          // Older models may still send a single plot number. One decision covers the eligible harvest.
+          if (op === "一键偷菜" || op === "偷菜") {
+            if (
+              args.length === 1 ||
+              (args.length === 2 &&
+                (["全部", "所有", "对方"].includes(a) ||
+                  /^(?:[1-9]|1[0-2])$/.test(a)))
+            ) {
+              if (s.targets.size) {
+                runBatch(s.id, mine, "偷菜", s.targets);
+                s.targets.clear();
+              }
+            }
+            continue;
+          }
           if (
-            !["种植", "浇水", "偷菜", "收获", "出售", "开地"].includes(op) ||
+            !["种植", "浇水", "收获", "出售", "开地"].includes(op) ||
             args.length !== ({ 种植: 3, 浇水: 3, 开地: 1 }[op] || 2)
           )
             continue;
           if (op === "浇水" && !["自己", "对方"].includes(a)) continue;
-          const target =
-            op === "偷菜" || (op === "浇水" && a === "对方") ? mine : s.id;
+          const target = op === "浇水" && a === "对方" ? mine : s.id;
           transact(
             s.id,
             target,
@@ -8919,7 +8940,20 @@
         if (n < p.land && !b && own) return shop("播种", n);
         const { box, d } = dialog(n + 1 + " 号地");
         function choice(label, op, disabled = false) {
-          const go = btn(label, () => operate(d, id, op, n), "", "zs-primary");
+          const go = btn(
+            label,
+            () => {
+              if (plot(id).beds[n] !== b || (id !== mine && !enabled(id))) {
+                d.close();
+                show();
+                notice("这块地已有变化，请重新查看。");
+                return;
+              }
+              operate(d, id, op, n);
+            },
+            "",
+            "zs-primary",
+          );
           go.disabled = disabled;
           box.append(go);
         }
@@ -8951,6 +8985,9 @@
                   : "已成熟，剩余 " + (10 - b.taken) + " 份"),
             ),
           );
+          box.append(
+            el("small", "", "播种于 " + new Date(b.at).toLocaleString()),
+          );
           if (left(b))
             choice(
               b.water ? "已浇水" : "浇水 · 缩短 10% 生长期",
@@ -8973,32 +9010,40 @@
           const ok =
             op === "浇水"
               ? left(b) > 0 && !b.water
-              : !left(b) && (id === mine || !b.taken);
+              : !left(b) && (op === "收获" || !b.taken);
           return ok ? [n] : [];
         });
       }
-      function batch(id, op) {
+      function runBatch(actor, id, op, expected) {
         if (id !== mine && !enabled(id)) return;
+        if (actor !== mine && (!enabled(actor) || id !== mine || op !== "偷菜"))
+          return;
         const before = JSON.parse(JSON.stringify(account()));
-        const stock = plot().stock.slice();
-        const done = batchTargets(id, op).filter((n) => act(mine, id, op, n));
-        if (done.length) {
-          const total = plot().stock.reduce(
-            (sum, k, i) => sum + k - stock[i],
-            0,
+        const details = [];
+        let total = 0;
+        for (const n of batchTargets(id, op)) {
+          const b = plot(id).beds[n];
+          if (expected && expected.get(n) !== b) continue;
+          const amount = op === "偷菜" ? 3 : op === "收获" ? 10 - b.taken : 0;
+          if (!act(actor, id, op, n)) continue;
+          total += amount;
+          details.push(
+            n + 1 + "号地" + crops[b.type][0] + (amount ? "×" + amount : ""),
           );
-          const line =
-            (id === mine ? "" : names(id) + "的农场 · ") +
-            (op === "浇水"
-              ? "浇水 " + done.length + " 块地"
-              : (op === "偷菜" ? "摘走" : "收获") +
-                " " +
-                total +
-                " 份（" +
-                done.length +
-                " 块地）");
-          recordAction(before, mine, id, line);
         }
+        if (!details.length) return;
+        const line =
+          (actor === id ? "" : names(id) + "的农场 · ") +
+          (op === "浇水"
+            ? "浇水 " + details.length + " 块地"
+            : (op === "偷菜" ? "摘走" : "收获") + " " + total + " 份") +
+          "（" +
+          details.join("、") +
+          "）";
+        recordAction(before, actor, id, line);
+      }
+      function batch(id, op) {
+        runBatch(mine, id, op);
         show();
       }
       function garden(box) {
