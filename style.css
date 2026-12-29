@@ -5799,3 +5799,46 @@ dialog.bf-modal .bf-line button:last-child {
   padding: 7px 0;
   border-bottom: 1px solid var(--q-rule);
 }
+
+#blue-home .bf-bulk {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 14px 0;
+}
+#blue-home .bf-bulk button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 6px 3px;
+  border: 0;
+  border-radius: 12px;
+  font-size: var(--q-small);
+  color: color-mix(in srgb, var(--b-theme) 62%, var(--q-ink));
+  background: color-mix(in srgb, var(--b-theme) 12%, var(--q-paper));
+}
+#blue-home .bf-bulk button:last-child {
+  color: color-mix(in srgb, #3dab62 62%, var(--q-ink));
+  background: color-mix(in srgb, #51b768 14%, var(--q-paper));
+}
+#blue-home .bf-bulk button:disabled {
+  color: var(--q-ink);
+  background: var(--q-soft);
+  opacity: 0.52;
+}
+#blue-home .bf-bulk button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+#blue-home .bf-bulk .b-icon svg {
+  width: 18px;
+  height: 18px;
+}
+#blue-home .bf-bulk button > span:last-child {
+  min-width: 20px;
+  border-radius: 12px;
+  background: var(--q-paper);
+  font-size: 11px;
+  line-height: 20px;
+}
