@@ -222,7 +222,7 @@
         messageFace(m, avatar);
         avatar.setAttribute("role", "button");
         avatar.tabIndex = 0;
-        avatar.setAttribute("aria-label", "消息操作与思维链");
+        avatar.setAttribute("aria-label", "更换头像、消息操作与思维链");
         avatar.setAttribute(
           "aria-expanded",
           String(m.classList.contains("blue-tools")),
@@ -285,6 +285,44 @@
             }
       }
     });
+    function faceTools(m) {
+      const host = m.querySelector(":scope > .mes_block");
+      if (!host) return;
+      const tools = el("div", "blue bp-chat-faces");
+      const owner = child();
+      const target = () => {
+        if (!isGroup(ctx())) return active();
+        const name =
+          ctx().chat?.[Number(m.getAttribute("mesid"))]?.original_avatar;
+        return name && entries().find((item) => item.key === "c:" + name);
+      };
+      const valid = () => m.isConnected && owner === child();
+      const mine = btn("换我的头像", async () => {
+        try {
+          const api = await getPersonas();
+          if (!valid()) return;
+          const key =
+            m.getAttribute("is_user") === "true"
+              ? messageFaceKey(m)
+              : "p:" + api.user_avatar;
+          const id = key.slice(2);
+          if (!id || (!api.user_avatar && id === "undefined")) throw Error();
+          const name = ctx().powerUserSettings?.personas?.[id] || ctx().name1;
+          chooseFace(key, () => personaImage(id, name, true));
+        } catch {
+          notice("暂时无法读取当前身份。");
+        }
+      });
+      const peer = btn("换对方头像", () => {
+        if (!valid()) return;
+        const item = target();
+        if (!item || item.group) return notice("请点群成员的头像。");
+        chooseFace(item.key, () => avatar(item, true));
+      });
+      tools.append(mine);
+      if (!isGroup(ctx()) || target()) tools.append(peer);
+      host.prepend(tools);
+    }
     function toggleTools(e) {
       if (
         !body.classList.contains("blue-on") ||
@@ -299,6 +337,8 @@
       e.preventDefault();
       e.stopImmediatePropagation();
       const open = m.classList.toggle("blue-tools");
+      m.querySelector(":scope > .mes_block > .bp-chat-faces")?.remove();
+      if (open) faceTools(m);
       a.setAttribute("aria-expanded", String(open));
     }
     chatRoot.addEventListener("click", toggleTools, true);
@@ -1183,6 +1223,7 @@
         chatRoot.querySelectorAll(".mes").forEach(queue);
       } else {
         observer.disconnect();
+        chatRoot.querySelectorAll(".bp-chat-faces").forEach((n) => n.remove());
         chatRoot
           .querySelectorAll(".bp-local-face")
           .forEach((n) => paintFace(n, ""));
@@ -1611,7 +1652,7 @@
       node.dataset.bpFace = key;
       paintFace(node, key);
     }
-    function messageFace(m, node) {
+    function messageFaceKey(m) {
       const c = ctx(),
         msg = c.chat?.[Number(m.getAttribute("mesid"))];
       let key = "";
@@ -1633,7 +1674,10 @@
       } else if (isGroup(c)) {
         if (msg?.original_avatar) key = "c:" + msg.original_avatar;
       } else key = current();
-      paintFace(node, key);
+      return key;
+    }
+    function messageFace(m, node) {
+      paintFace(node, messageFaceKey(m));
     }
     function syncFaces() {
       for (const node of document.querySelectorAll("[data-bp-face]"))
@@ -4610,6 +4654,107 @@
       }
       return { first, count, peak, opening, roundDays };
     }
+    function relationshipArtwork(i, d, box) {
+      const key = "relationship:" + i.key;
+      const draw = (value) => {
+        d.classList.toggle("qr-wall", !!value?.image);
+        if (value?.image) {
+          d.style.setProperty("--qr-image", url(value.image));
+          d.style.setProperty("--qr-tint", 100 - (value.strength ?? 34) + "%");
+        } else {
+          d.style.removeProperty("--qr-image");
+          d.style.removeProperty("--qr-tint");
+        }
+      };
+      draw(looks[key]);
+      const toggle = btn(
+        "好友关系底图",
+        () => {
+          const opened = d.querySelector(".qr-wall-tools");
+          if (opened) {
+            draw(looks[key]);
+            opened.remove();
+            return;
+          }
+          if (!loaded) return notice("装扮正在加载，请稍后再试。");
+          const panel = el("section", "qr-wall-tools"),
+            file = el("input"),
+            range = el("input"),
+            out = el("output"),
+            row = el("label", "qr-wall-range", "底图浓度"),
+            actions = el("div", "qr-wall-actions"),
+            error = el("small", "bp-error");
+          const draft = { strength: 34, ...looks[key] };
+          file.type = "file";
+          file.hidden = true;
+          file.accept = "image/png,image/jpeg,image/webp";
+          range.type = "range";
+          range.min = 10;
+          range.max = 80;
+          range.value = draft.strength;
+          range.setAttribute("aria-label", "底图浓度");
+          const pick = btn("上传底图", () => file.click()),
+            clear = btn("移除底图", () => {
+              delete draft.image;
+              preview();
+            }),
+            cancel = btn("取消", () => toggle.click());
+          const save = btn(
+            "保存",
+            async () => {
+              lock(true);
+              try {
+                await saveSkin(key, draft.image ? { ...draft } : {}, {});
+                panel.remove();
+              } catch {
+                error.textContent = "保存失败，请检查本机存储空间。";
+              } finally {
+                lock(false);
+              }
+            },
+            "",
+            "qr-wall-save",
+          );
+          function lock(state) {
+            for (const n of [pick, clear, cancel, toggle, save, range])
+              n.disabled = state;
+            if (!state) clear.disabled = !draft.image;
+          }
+          function preview() {
+            draw(draft);
+            row.hidden = !draft.image;
+            out.textContent = draft.strength + "%";
+            clear.disabled = !draft.image;
+            error.textContent = "";
+          }
+          file.onchange = async () => {
+            const f = file.files[0];
+            if (!f) return;
+            lock(true);
+            try {
+              draft.image = await wallpaper(f);
+              preview();
+            } catch {
+              error.textContent = "请选择 15 MB 以内的 JPG、PNG 或 WebP 图片。";
+            } finally {
+              file.value = "";
+              lock(false);
+            }
+          };
+          range.oninput = () => {
+            draft.strength = Number(range.value);
+            preview();
+          };
+          row.append(range, out);
+          actions.append(pick, clear, cancel, save);
+          panel.append(file, row, actions, error);
+          box.before(panel);
+          preview();
+        },
+        "image",
+      );
+      return toggle;
+    }
     function relationship(i) {
       if (!i || i.group || i.key !== current() || $("dialog.qr-bond[open]"))
         return;
@@ -4634,7 +4779,11 @@
       const { d, box, top } = modal("好友关系", "qr-bond");
       const leave = sideMotion(d, 1);
       const back = btn("返回聊天", leave, "back");
-      top.replaceChildren(back, el("strong", "", "好友关系"), el("span"));
+      top.replaceChildren(
+        back,
+        el("strong", "", "好友关系"),
+        relationshipArtwork(i, d, box),
+      );
       back.focus();
       const hero = el("div", "qr-hero"),
         pair = el("div", "qr-pair"),
@@ -5007,7 +5156,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.9 · QQ-Tavern"),
+        el("small", "", "蓝信 3.10 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
