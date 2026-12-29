@@ -5016,3 +5016,83 @@ dialog.bf-edit .bx-body button.bf-save {
   flex-wrap: wrap;
   gap: 4px;
 }
+/* Pixel companion lives inside the chat pane. */
+body #sheld > button.b-pixel-show {
+  display: none !important;
+  position: absolute !important;
+  z-index: 3000 !important;
+  width: 80px !important;
+  height: 104px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+  background: none !important;
+  border: 0 !important;
+  outline-offset: 2px;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition:
+    left 0.18s ease-out,
+    top 0.18s ease-out;
+}
+body.blue-on #sheld > button.b-pixel-show:not([hidden]) {
+  display: block !important;
+}
+body #sheld > button.b-pixel-show.dragging {
+  transition: none;
+  cursor: grabbing;
+}
+.b-pixel-show canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  image-rendering: pixelated;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 1px #20163833);
+  transform-origin: 50% 95%;
+}
+.b-pixel-show[data-edge="left"] {
+  --peek: 13px;
+}
+.b-pixel-show[data-edge="right"] {
+  --peek: -13px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .b-pixel-show:not(.dragging) canvas {
+    animation: blue-breathe 4s steps(2, end) infinite;
+  }
+  .b-pixel-show:not(.dragging):is([data-edge="left"], [data-edge="right"])
+    canvas {
+    animation: blue-peek 12s ease-in-out infinite;
+  }
+}
+@keyframes blue-breathe {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+@keyframes blue-peek {
+  0%,
+  75%,
+  94%,
+  100% {
+    transform: none;
+  }
+  81%,
+  88% {
+    transform: translateX(var(--peek)) translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body #sheld > button.b-pixel-show {
+    transition: none;
+  }
+}
