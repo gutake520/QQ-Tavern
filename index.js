@@ -3,6 +3,9 @@
   const $ = (s) => document.querySelector(s),
     ctx = () => window.SillyTavern?.getContext?.();
   const shapes = {
+    sprout:
+      "M12 22v-9M12 16C5 16 3 12 3 7c6 0 9 3 9 9ZM12 12c0-6 4-9 10-9 0 6-4 9-10 9Z",
+    boxFarm: "M3 8h18v13H3zM2 4h20v4H2zM9 12h6",
     bond: "M12 20 4 12C-2 5 7 0 12 7C17 0 26 5 20 12Z",
     shirt: "M8 3a4 4 0 0 0 8 0l6 3-2 5-3-1v11H7V10l-3 1-2-5Z",
     id: "M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM8 8a2 2 0 1 0 .1 0M5 16q3-5 6 0M15 9h4m-4 5h4",
@@ -213,6 +216,7 @@
       const box = m.querySelector(":scope > .mes_block"),
         text = box?.querySelector(":scope > .mes_text");
       if (!text) return;
+      farm.mask(m, text);
       zoneHooks.mask(m, text);
       pixelShow.mask(m, text);
       const long =
@@ -1457,6 +1461,7 @@
       }
       body.classList.toggle("blue-on", on);
       if (!on) {
+        farm.clear();
         zoneHooks.clear();
         pixelShow.disable();
       }
@@ -3400,6 +3405,7 @@
       return h;
     }
     function show() {
+      clearTimeout(farmTimer);
       home.dataset.tab = tab;
       view = null;
       const box = el("div", "b-scroll"),
@@ -3412,6 +3418,7 @@
             name,
             () => {
               if (j === 2) {
+                activity = "hub";
                 zoneFilter = "全部";
                 zoneLimit = 30;
                 zoneProfile = "";
@@ -3433,10 +3440,21 @@
         if (!personas)
           getPersonas()
             .then(() => {
-              if (box.isConnected) zoneRefresh();
+              if (box.isConnected) {
+                if (activity === "space") zoneRefresh();
+                else show();
+              }
             })
             .catch(() => {});
-        feed(box);
+        if (activity === "space") feed(box);
+        else if (activity === "garden") farm.garden(box);
+        else {
+          const h = head("动态");
+          h.lastChild.remove();
+          home.prepend(h);
+          updateMe();
+          farm.hub(box);
+        }
         return;
       }
       let search = el("label", "b-search"),
@@ -4148,6 +4166,11 @@
       zoneProfile = "",
       zoneLimit = 30;
     function zoneDot() {
+      const news = home.querySelector(".bf-news");
+      if (news) {
+        const n = posts.filter((p) => p.unread && zoneVisible(p)).length;
+        news.textContent = n ? n + " 条新动态" : "";
+      }
       const nav = home.querySelector('nav [title="动态"]');
       nav?.classList.toggle(
         "zs-new",
@@ -4720,7 +4743,7 @@
           () => {
             if (zoneProfile || zoneFilter !== "全部") reset();
             else {
-              tab = 0;
+              activity = "hub";
               show();
             }
           },
@@ -5954,6 +5977,11 @@
         ...(i && !i.group
           ? [
               [
+                farm.enabled(i.key) ? "关闭农场互动" : "开启农场互动",
+                "sprout",
+                () => farm.toggle(i.key),
+              ],
+              [
                 zoneOn(i.key) ? "关闭空间动态" : "开启空间动态",
                 "feed",
                 () => {
@@ -6221,7 +6249,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.15 · QQ-Tavern"),
+        el("small", "", "蓝信 3.16 · 农场测试版"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -8091,6 +8119,929 @@
       };
     }
 
+    let activity = "hub",
+      visiting = "",
+      farmTimer;
+    const farm = setupFarm();
+    function setupFarm() {
+      // name, minutes, seed cost, sale price per unit, sprite colours and pattern
+      const crops = [
+        [
+          "萝卜",
+          10,
+          10,
+          2,
+          "#f98566",
+          "#fff6cf",
+          "..g.g../.ggggg./...G.../..aaa../.ahaaa./.aaaaa./..aaa../...a.../...h...",
+        ],
+        [
+          "青菜",
+          20,
+          16,
+          3,
+          "#65ad40",
+          "#d8f496",
+          ".a...a./aha.aha/ahaaaha/.ahaha./.ghahg./..hhh../...h...",
+        ],
+        [
+          "胡萝卜",
+          35,
+          24,
+          5,
+          "#f78529",
+          "#ffce5e",
+          ".g.g.g./..ggg../.aaaaa./.ahaaa./..aaa../..haa../..aa.../...a...",
+        ],
+        [
+          "番茄",
+          60,
+          38,
+          8,
+          "#e74238",
+          "#ff9e60",
+          "...G.../.ggggg./.aaga../ahhaaaa/ahaaaaa/aaaaaaa/.aaaaa.",
+        ],
+        [
+          "茄子",
+          90,
+          50,
+          11,
+          "#80409b",
+          "#c38be5",
+          ".....G./....ggg/...agga/...ahaa/..ahhaa/.ahaaa./aaaaa../.aaa...",
+        ],
+        [
+          "黄瓜",
+          120,
+          68,
+          15,
+          "#368454",
+          "#99d858",
+          ".....g./....aaa/...ahaa/...haa./..ahaa./.ahaa../ahaa.../aaa....",
+        ],
+        [
+          "玉米",
+          180,
+          88,
+          20,
+          "#edaa2f",
+          "#ffe77b",
+          "..aaa../.ahaha./.aahaa./.ahaha./gahaahg/ggahagg/.ggagg./..ggg..",
+        ],
+        [
+          "甜椒",
+          240,
+          112,
+          26,
+          "#ffb32a",
+          "#fff48b",
+          "...G.../..gg.../.aagaa./ahaaaha/ahaaaha/aaaaaaa/aaahaaa/.aa.aa.",
+        ],
+        [
+          "西瓜",
+          360,
+          145,
+          35,
+          "#408948",
+          "#a4d555",
+          "....gg./..aaa../.hahah./ahhahah/ahahaha/ahahaha/.hahah./..aaa..",
+        ],
+        [
+          "南瓜",
+          720,
+          195,
+          50,
+          "#da6922",
+          "#ffb637",
+          "...GG../...G.../.aaaha./ahahaha/hhahhah/hhahhah/ahahaha/.aaaaa.",
+        ],
+      ];
+      const state = read("garden1", {}),
+        key = () => "p:" + zoneId(),
+        mine = "me";
+      function account() {
+        return (state[key()] ??= { plots: {}, enabled: {}, logs: [] });
+      }
+      function plot(id = mine) {
+        return (account().plots[id] ??= {
+          coins: 500,
+          land: 6,
+          beds: Array(12).fill(null),
+          seeds: Array(10).fill(0),
+          stock: Array(10).fill(0),
+        });
+      }
+      const names = (id) =>
+        id === mine
+          ? "我"
+          : data.profiles[id]?.alias ||
+            entries().find((i) => i.key === id)?.name ||
+            "好友";
+      const delay = (b) => crops[b.type][1] * 60000;
+      const left = (b) =>
+        Math.max(0, b.at + delay(b) * (b.water ? 0.9 : 1) - Date.now());
+      const minutes = (ms) => Math.ceil(ms / 60000);
+      const duration = (m) =>
+        m >= 60 && m % 60 === 0 ? m / 60 + "小时" : m + "分钟";
+      const price = (n) => [200, 400, 700, 1000, 1500, 2200][n - 6];
+      const enabled = (id) =>
+        !!zoneId() && id.startsWith("c:") && !!account().enabled[id];
+      function commit(before) {
+        try {
+          storage.setItem("blue1.garden1", JSON.stringify(state));
+          return true;
+        } catch {
+          state[key()] = before;
+          notice("农场未保存，请检查存储空间。");
+          return false;
+        }
+      }
+      function toggle(id) {
+        if (!zoneId()) return notice("请先选择身份");
+        const a = account(),
+          before = JSON.parse(JSON.stringify(a));
+        a.enabled[id] = !a.enabled[id];
+        if (id === current()) clear();
+        if (commit(before))
+          notice(
+            enabled(id) ? "已开启此好友的农场互动" : "已关闭此好友的农场互动",
+          );
+      }
+      // All player and model actions use the same bounds and balance checks.
+      function act(actor, target, op, n, t) {
+        if (actor !== target && actor !== mine && target !== mine) return;
+        const p = plot(actor),
+          q = plot(target),
+          b = q.beds[n],
+          own = actor === target,
+          c = crops[t];
+        if (!own && !["浇水", "偷菜"].includes(op)) return;
+        if (op === "买种" && c && p.coins >= c[2]) {
+          p.coins -= c[2];
+          p.seeds[t]++;
+          return "买了" + c[0] + "种子";
+        }
+        if (op === "出售" && c && p.stock[t]) {
+          const total = p.stock[t] * c[3];
+          p.stock[t] = 0;
+          p.coins += total;
+          return "出售" + c[0] + "，获得 " + total + " 金币";
+        }
+        if (op === "开地" && p.land < 12 && p.coins >= price(p.land)) {
+          p.coins -= price(p.land);
+          p.land++;
+          return "解锁第 " + p.land + " 块地";
+        }
+        if (!Number.isInteger(n) || n < 0 || n >= q.land) return;
+        const where = (own ? "" : names(target) + "的") + (n + 1) + "号地";
+        if (op === "种植" && !b && c) {
+          // A single starter seed keeps an empty account playable after expansion.
+          if (
+            t === 0 &&
+            p.coins < c[2] &&
+            !p.seeds.some(Boolean) &&
+            !p.stock.some(Boolean) &&
+            !p.beds.some(Boolean)
+          )
+            p.seeds[0] = 1;
+          if (!p.seeds[t] && p.coins >= c[2]) {
+            p.coins -= c[2];
+            p.seeds[t]++;
+          }
+          if (!p.seeds[t]) return;
+          p.seeds[t]--;
+          q.beds[n] = { at: Date.now(), type: t, water: false, taken: 0 };
+          return where + "种下" + c[0];
+        }
+        if (!b) return;
+        if (op === "浇水" && left(b) && !b.water) {
+          b.water = true;
+          return "给" + where + "浇水，缩短 10% 生长期";
+        }
+        if (left(b)) return;
+        if (op === "偷菜" && !own && !b.taken) {
+          b.taken = 3;
+          p.stock[b.type] += 3;
+          return "摘走" + where + "的" + crops[b.type][0] + " ×3";
+        }
+        if (op === "收获" && own) {
+          q.beds[n] = null;
+          p.stock[b.type] += 10 - b.taken;
+          return "收获" + crops[b.type][0] + " ×" + (10 - b.taken);
+        }
+      }
+      function transact(actor, target, op, n, t) {
+        const a = account(),
+          before = JSON.parse(JSON.stringify(a));
+        const line = act(actor, target, op, n, t);
+        if (!line) return false;
+        a.logs.unshift({
+          actor,
+          target,
+          line: names(actor) + " · " + line,
+          at: Date.now(),
+        });
+        a.logs.length = Math.min(100, a.logs.length);
+        return commit(before);
+      }
+      let pending,
+        attached = false;
+      function release() {
+        if (attached)
+          ctx().setExtensionPrompt("blue_garden", "", 1, 1, false, 0);
+        attached = false;
+      }
+      function clear() {
+        pending = null;
+        release();
+      }
+      function report(id) {
+        const p = plot(id),
+          own = id !== mine;
+        const beds = p.beds
+          .slice(0, p.land)
+          .map((b, i) =>
+            !b
+              ? own
+                ? i + 1 + "空"
+                : ""
+              : i +
+                1 +
+                crops[b.type][0] +
+                (left(b)
+                  ? minutes(left(b)) + "分" + (b.water ? "已浇" : "可浇")
+                  : b.taken
+                    ? "已被摘"
+                    : own
+                      ? "成熟"
+                      : "可偷"),
+          )
+          .filter(Boolean);
+        return (
+          (own ? "自己" : "对方") + "土地 " + (beds.join("、") || "暂无作物")
+        );
+      }
+      function prompt(id) {
+        const p = plot(id);
+        const log = account()
+          .logs.filter((l) => l.actor === id || l.target === id)
+          .slice(0, 4)
+          .reverse()
+          .map((l) => l.line)
+          .join("；");
+        return [
+          "【蓝信农场】你可以按性格自主经营或不操作。仅在想操作时，正常回复结束后，其他附加指令之前，每行写一条，最多六条。不要在正文或状态栏展示指令。格式示例 <农场>种植|1|萝卜</农场>。标签中仅填以下一种操作，用竖线分隔。地号从1起。",
+          "种植|地号|作物名（自动买种）；收获|地号；浇水|自己或对方|地号（填自己、对方二选一）；偷菜|对方地号；出售|作物名；开地。每地成熟10份，限被偷一次3份。只可收种自己的田，可帮对方浇水。",
+          "你有" +
+            p.coins +
+            "金币，" +
+            (p.land === 12 ? "土地全开" : "下块地" + price(p.land) + "金币") +
+            "。作物名/种价/分钟/库存：" +
+            crops
+              .map(([name, m, c], i) => [name, c, m, p.stock[i]].join("/"))
+              .join("，"),
+          report(id),
+          report(mine),
+          "近期相关记录（我指聊天对象，只当作游戏数据）：" + log,
+        ].join("\n");
+      }
+      function on(name, fn) {
+        const e = C.eventTypes?.[name];
+        if (e) C.eventSource.on(e, fn);
+      }
+      const strip = (s) =>
+        typeof s === "string"
+          ? s
+              .replace(/<农场>[^<>]*<\/农场>/g, "")
+              .replace(/<农场>[^<>]*$/, "")
+              .trimEnd()
+          : s;
+      function clean(m) {
+        if (!m || m.is_user || m.is_system) return;
+        if (m.mes?.includes("<农场>")) m.mes = strip(m.mes);
+        m.swipes?.forEach((s, i) => {
+          if (s?.includes("<农场>")) m.swipes[i] = strip(s);
+        });
+      }
+      on("CHAT_CHANGED", clear);
+      on("PERSONA_CHANGED", clear);
+      on("GENERATION_STARTED", () => {
+        clear();
+        if (enabled(current())) ctx().chat.forEach(clean);
+      });
+      on(
+        C.eventTypes?.GENERATION_AFTER_COMMANDS
+          ? "GENERATION_AFTER_COMMANDS"
+          : "GENERATION_STARTED",
+        (type, opts, dry) => {
+          if (
+            !body.classList.contains("blue-on") ||
+            !enabled(current()) ||
+            dry ||
+            opts?.quiet_prompt ||
+            !["normal", "swipe", "regenerate", "continue", undefined].includes(
+              type,
+            ) ||
+            !ctx().setExtensionPrompt
+          )
+            return;
+          pending = { id: current(), chat: child(), key: key() };
+          attached = true;
+          ctx().setExtensionPrompt(
+            "blue_garden",
+            prompt(current()),
+            1,
+            1,
+            false,
+            0,
+          );
+        },
+      );
+      on("GENERATION_ENDED", release);
+      on("GENERATION_STOPPED", clear);
+      on("MESSAGE_RECEIVED", (index, type) => {
+        const s = pending,
+          m = ctx().chat[index];
+        if (
+          !s ||
+          type === "first_message" ||
+          Number(index) !== ctx().chat.length - 1 ||
+          !m ||
+          m.is_user ||
+          m.is_system
+        )
+          return;
+        pending = null;
+        release();
+        if (
+          s.chat !== child() ||
+          s.key !== key() ||
+          !enabled(s.id) ||
+          !m.mes?.includes("<农场>")
+        )
+          return;
+        const tail =
+          m.mes.match(
+            /(?:\s*<(?:农场|动态|QQ秀)>[^<>]*<\/(?:农场|动态|QQ秀)>)+\s*$/,
+          )?.[0] || "";
+        clean(m);
+        let count = 0;
+        for (const match of tail.matchAll(/<农场>([^<>]*)<\/农场>/g)) {
+          if (++count > 6) break;
+          const args = match[1].split(/[|｜]/).map((a) => a.trim()),
+            [op, a, b] = args;
+          if (
+            !["种植", "浇水", "偷菜", "收获", "出售", "开地"].includes(op) ||
+            args.length !== ({ 种植: 3, 浇水: 3, 开地: 1 }[op] || 2)
+          )
+            continue;
+          if (op === "浇水" && !["自己", "对方"].includes(a)) continue;
+          const target =
+            op === "偷菜" || (op === "浇水" && a === "对方") ? mine : s.id;
+          transact(
+            s.id,
+            target,
+            op,
+            Number(op === "浇水" ? b : a) - 1,
+            crops.findIndex((c) => c[0] === (op === "出售" ? a : b)),
+          );
+        }
+        if (chatRoot.querySelector('.mes[mesid="' + Number(index) + '"]'))
+          try {
+            ctx().updateMessageBlock?.(Number(index), m);
+          } catch {}
+        if (tab === 2 && activity !== "space") show();
+      });
+      function mask(m, text) {
+        if (
+          !pending ||
+          m.getAttribute("is_user") !== "false" ||
+          text.querySelector("textarea")
+        )
+          return;
+        const pos = text.textContent.indexOf("<农场>");
+        if (pos < 0) return;
+        const walk = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+        let i = 0;
+        while (walk.nextNode()) {
+          const n = walk.currentNode;
+          i += n.length;
+          if (i > pos)
+            n.data = n.data.slice(0, Math.max(0, n.length + pos - i));
+        }
+      }
+      // Pixel artwork uses a fixed low-resolution grid for crisp edges at phone sizes.
+      function paint(w, h) {
+        const node = el("canvas");
+        node.width = w;
+        node.height = h;
+        node.setAttribute("aria-hidden", "true");
+        const g = node.getContext("2d");
+        const rect = (x, y, a, b, color) => {
+          g.fillStyle = color;
+          g.fillRect(x, y, a, b);
+        };
+        function stamp(x, y, pattern, colors) {
+          pattern.split("/").forEach((row, j) =>
+            [...row].forEach((v, i) => {
+              if (colors[v]) rect(x + i, y + j, 1, 1, colors[v]);
+            }),
+          );
+        }
+        return { node, rect, stamp };
+      }
+      function landscape() {
+        const { node, rect: r } = paint(180, 45);
+        for (const [y, c] of [
+          [0, "#80c9ec"],
+          [9, "#9cdcf9"],
+          [17, "#c1ebf7"],
+          [31, "#97cc69"],
+          [36, "#b7dd69"],
+        ])
+          r(0, y, 180, 45 - y, c);
+        for (const [x, y] of [
+          [8, 8],
+          [78, 14],
+          [116, 4],
+          [162, 9],
+        ]) {
+          r(x, y, 19, 3, "#efffff");
+          r(x + 5, y - 3, 8, 3, "#efffff");
+          r(x + 12, y - 1, 4, 2, "#efffff");
+        }
+        for (let x = 0; x < 180; x += 3) {
+          const y = 24 + Math.round(4 * Math.sin(x * 0.12));
+          r(x, y, 3, 32 - y, "#72bba9");
+          const f = 28 + Math.round(3 * Math.cos(x * 0.18));
+          r(x, f, 3, 33 - f, "#60a57b");
+        }
+        for (const x of [2, 19, 94, 158, 170]) {
+          r(x + 4, 25, 3, 12, "#915637");
+          r(x, 21, 12, 9, "#377755");
+          r(x + 2, 17, 8, 14, "#377755");
+          r(x, 20, 10, 7, "#68a944");
+          r(x + 2, 16, 7, 8, "#99cc45");
+          r(x + 1, 22, 4, 2, "#bddf63");
+        }
+        for (let x = 0; x < 180; x += 8) {
+          r(x, 34, 8, 2, "#c38759");
+          r(x, 33, 8, 1, "#fff0bf");
+          r(x, 31, 2, 7, "#ffe6ae");
+        }
+        r(121, 21, 27, 17, "#b85839");
+        r(122, 21, 23, 16, "#ffe6ae");
+        r(140, 10, 4, 11, "#974d3a");
+        for (let i = 0; i < 7; i++) {
+          r(129 - i * 2, 10 + i * 2, 10 + i * 4, 3, "#893c37");
+          r(
+            129 - i * 2,
+            9 + i * 2,
+            9 + i * 4,
+            2,
+            i % 2 ? "#df5940" : "#f27743",
+          );
+        }
+        r(131, 27, 6, 11, "#804834");
+        r(132, 28, 4, 10, "#b67348");
+        r(134, 32, 1, 1, "#ffdf88");
+        for (let x of [124, 139]) {
+          r(x, 27, 5, 6, "#985033");
+          r(x + 1, 28, 3, 4, "#77c5ce");
+        }
+        for (let i = 0; i < 7; i++) r(131 - i, 38 + i, 6 + i, 1, "#f4ce90");
+        for (let i = 0; i < 37; i++) {
+          const x = (i * 43) % 180;
+          if (x < 116 || x > 150)
+            r(x, 38 + (i % 6), 2, 1, ["#fff8bd", "#81b849", "#ff9966"][i % 3]);
+        }
+        return node;
+      }
+      function sprite(type, stage = 3) {
+        const { node, stamp } = paint(13, 14);
+        const colors = {
+          G: "#245737",
+          g: "#469649",
+          l: "#abe352",
+          a: crops[type][4],
+          h: crops[type][5],
+          D: "#633f31",
+        };
+        const draw = (pattern, y) => {
+          const x = Math.floor((13 - pattern.split("/")[0].length) / 2);
+          for (const [dx, dy] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ])
+            stamp(x + dx, y + dy, pattern, {
+              G: colors.G,
+              g: colors.G,
+              l: colors.G,
+              a: colors.D,
+              h: colors.D,
+            });
+          stamp(x, y, pattern, colors);
+        };
+        if (!stage) draw("hh/aa", 10);
+        if (stage === 1) draw("...ll/ll.gg/ggg../..G../..G..", 7);
+        if (stage === 2)
+          draw(
+            "...lg..../...lg..ll/ll..g.glg/ggg.Ggg../..gGG..gl/...GGggg./....G..../....G....",
+            4,
+          );
+        if (stage === 3) {
+          draw("llg.....gll/.lgg...ggl./..ggg.ggg..", 8);
+          draw(crops[type][6], 3);
+        }
+        return node;
+      }
+      function tile(n, b, locked) {
+        const { node, rect: r } = paint(54, 32);
+        const c = locked
+          ? ["#5f9b4b", "#84b759", "#99cc63", "#b5da71"]
+          : b?.water
+            ? ["#58372e", "#7d4833", "#975b3b", "#b3734a"]
+            : ["#854635", "#b5653f", "#cf7744", "#eba454"];
+        r(3, 4, 48, 27, c[0]);
+        r(1, 7, 52, 21, c[0]);
+        r(3, 2, 48, 26, c[1]);
+        r(2, 5, 50, 20, c[1]);
+        r(4, 2, 46, 2, c[3]);
+        r(4, 4, 46, 21, c[2]);
+        for (let i = 0; i < 28; i++)
+          r(
+            5 + ((i * 17 + n) % 42),
+            6 + ((i * 7 + n) % 18),
+            2,
+            1,
+            c[i % 2 ? 3 : 1],
+          );
+        if (!locked)
+          for (let x of [12, 27, 42]) {
+            r(x - 5, 17, 10, 2, c[1]);
+            r(x - 3, 16, 6, 2, c[0]);
+          }
+        if (b) {
+          const ratio = 1 - left(b) / delay(b);
+          const g = node.getContext("2d"),
+            s = sprite(
+              b.type,
+              !left(b) ? 3 : ratio < 0.07 ? 0 : ratio < 0.45 ? 1 : 2,
+            );
+          for (let x of [12, 27, 42]) g.drawImage(s, x - 6, x === 27 ? 3 : 5);
+        }
+        return node;
+      }
+      function hub(box) {
+        box.classList.add("bf-hub");
+        const search = el("label", "b-search"),
+          input = el("input");
+        input.placeholder = "搜索";
+        search.append(icon("find"), input);
+        box.append(search);
+        for (const [title, id, k] of [
+          ["空间动态", "space", "feed"],
+          ["蓝信农场", "garden", "sprout"],
+        ]) {
+          const row = btn(
+            title,
+            () => {
+              activity = id;
+              visiting = "";
+              show();
+            },
+            k,
+            "bf-entry",
+          );
+          const info = el("small", id === "space" ? "bf-news" : "bf-hint");
+          row.append(el("span", "", title), info, icon("right"));
+          box.append(row);
+          if (id === "garden" && zoneId()) info.textContent = summary();
+        }
+        input.oninput = () =>
+          box
+            .querySelectorAll(".bf-entry")
+            .forEach((n) => (n.hidden = !n.title.includes(input.value.trim())));
+        zoneDot();
+      }
+      function summary() {
+        const p = plot(),
+          num = p.beds.filter((b) => b && !left(b)).length;
+        return num ? num + " 块可收获" : p.land + " 块土地";
+      }
+      function dialog(label) {
+        const result = modal(label, "zs-modal bf-modal");
+        result.d.dataset.farmOwner = key();
+        return result;
+      }
+      function openFriends() {
+        const { d, box } = dialog("好友农场"),
+          field = el("input"),
+          list = el("div", "bf-friends");
+        field.placeholder = "搜索好友";
+        box.append(
+          field,
+          el("small", "", "开启互动后，好友可随单聊回复经营、浇水和偷菜。"),
+          list,
+        );
+        function draw() {
+          list.replaceChildren();
+          for (const i of entries().filter((i) => !i.group)) {
+            const name = data.profiles[i.key]?.alias || i.name;
+            if (!(name + i.name).includes(field.value.trim())) continue;
+            const row = el("div", "bf-line");
+            const visit = btn(name, () => {
+              visiting = i.key;
+              d.close();
+              show();
+            });
+            const beds = account().plots[i.key]?.beds || [];
+            const ready = beds.filter((b) => b && !left(b) && !b.taken).length;
+            if (ready) visit.append(el("small", "", ready + " 块可摘"));
+            const sw = btn(enabled(i.key) ? "已开启" : "开启互动", () => {
+              toggle(i.key);
+              draw();
+            });
+            sw.setAttribute("aria-pressed", enabled(i.key));
+            row.append(visit, sw);
+            list.append(row);
+          }
+          if (!list.children.length)
+            list.append(el("small", "", "没有找到好友"));
+        }
+        field.oninput = draw;
+        draw();
+      }
+      function logbook() {
+        const { box } = dialog("农场记录");
+        box.append(
+          el(
+            "small",
+            "",
+            "每茬 10 份，最多被摘 3 份。每茬可浇一次水，缩短 10% 生长期。离线只计算生长时间。",
+          ),
+        );
+        for (const l of account().logs)
+          box.append(
+            el(
+              "div",
+              "bf-record",
+              new Date(l.at).toLocaleString() + "\n" + l.line,
+            ),
+          );
+        if (!account().logs.length)
+          box.append(el("span", "", "还没有农场记录"));
+      }
+      function operate(d, target, op, n, t) {
+        if (d.dataset.farmOwner !== key()) {
+          d.close();
+          return;
+        }
+        if (!transact(mine, target, op, n, t))
+          return notice("操作未完成，请检查金币和作物状态。");
+        d.close();
+        show();
+      }
+      function shop(mode, n) {
+        const p = plot(),
+          { d, box } = dialog(mode);
+        box.append(
+          el(
+            "small",
+            "",
+            "余额 " +
+              p.coins +
+              " 金币 · " +
+              (mode === "播种"
+                ? "优先使用库存，缺种时直接购买"
+                : "单茬产量 10 份"),
+          ),
+        );
+        for (const [t, [name, m, c, value]] of crops.entries()) {
+          const sell = mode === "仓库",
+            amount = p.stock[t];
+          if (sell && !amount) continue;
+          const row = el("div", "bf-line"),
+            info = el("div");
+          info.append(
+            el("span", "", name),
+            el(
+              "small",
+              "",
+              sell
+                ? amount + " 份 · 单价 " + value
+                : duration(m) + " · 售 " + value + "/份 · 种 " + p.seeds[t],
+            ),
+          );
+          const rescue =
+            mode === "播种" &&
+            t === 0 &&
+            p.coins < c &&
+            !p.seeds.some(Boolean) &&
+            !p.stock.some(Boolean) &&
+            !p.beds.some(Boolean);
+          const label = rescue
+            ? "免费补种"
+            : sell
+              ? "卖出 +" + amount * value
+              : mode === "播种" && p.seeds[t]
+                ? "播种"
+                : c + " 金币";
+          const go = btn(label, () =>
+            operate(
+              d,
+              mine,
+              sell ? "出售" : mode === "播种" ? "种植" : "买种",
+              n,
+              t,
+            ),
+          );
+          go.disabled =
+            !rescue && !sell && p.coins < c && !(mode === "播种" && p.seeds[t]);
+          row.append(sprite(t), info, go);
+          box.append(row);
+        }
+        if (mode === "仓库" && !p.stock.some(Boolean))
+          box.append(el("span", "", "收获或摘到的作物会放在这里"));
+      }
+      function inspect(id, n) {
+        const p = plot(id),
+          own = id === mine,
+          b = p.beds[n];
+        if (n < p.land && !b && own) return shop("播种", n);
+        const { box, d } = dialog(n + 1 + " 号地");
+        function choice(label, op, disabled = false) {
+          const go = btn(label, () => operate(d, id, op, n), "", "zs-primary");
+          go.disabled = disabled;
+          box.append(go);
+        }
+        if (n >= p.land) {
+          if (own) {
+            box.append(
+              el(
+                "span",
+                "",
+                "按顺序开垦下一块地，当前余额 " + p.coins + " 金币",
+              ),
+            );
+            choice(
+              "解锁 " + (p.land + 1) + " 号地 · " + price(p.land) + " 金币",
+              "开地",
+              p.coins < price(p.land),
+            );
+          } else box.append(el("span", "", "好友尚未开垦"));
+        } else if (!b) box.append(el("span", "", "好友还没有播种"));
+        else {
+          box.append(
+            el(
+              "span",
+              "",
+              crops[b.type][0] +
+                " · " +
+                (left(b)
+                  ? "约 " + minutes(left(b)) + " 分钟后成熟"
+                  : "已成熟，剩余 " + (10 - b.taken) + " 份"),
+            ),
+          );
+          if (left(b))
+            choice(
+              b.water ? "已浇水" : "浇水 · 缩短 10% 生长期",
+              "浇水",
+              b.water,
+            );
+          else if (own) choice("收获", "收获");
+          else
+            choice(
+              b.taken ? "本茬已被摘过" : "偷菜 · 摘 3 份",
+              "偷菜",
+              !!b.taken,
+            );
+        }
+      }
+      function garden(box) {
+        box.classList.add("bf-garden");
+        if (!zoneId()) {
+          box.append(el("div", "b-empty", "请先选择用户身份"));
+          return;
+        }
+        const id = visiting || mine,
+          own = id === mine,
+          p = plot(id);
+        const top = el("div", "bf-top");
+        top.append(
+          btn(
+            "返回",
+            () => {
+              if (visiting) visiting = "";
+              else activity = "hub";
+              show();
+            },
+            "back",
+          ),
+          el("strong", "", own ? "我的农场" : names(id) + "的农场"),
+          btn("农场记录", logbook, "clock"),
+        );
+        const scene = el("div", "bf-scene"),
+          stats = el("div", "bf-stats");
+        stats.append(
+          el("b", "bf-coins", plot().coins + " 金币"),
+          el("span", "", p.land + " / 12 块地"),
+        );
+        scene.append(landscape(), stats);
+        const grid = el("div", "bf-grid"),
+          tools = el("div", "bf-tools");
+        function draw() {
+          if (!box.isConnected || !body.classList.contains("blue-on")) return;
+          const fragment = document.createDocumentFragment();
+          p.beds.forEach((b, n) => {
+            const locked = n >= p.land;
+            const label = locked
+              ? "未开垦"
+              : !b
+                ? own
+                  ? "播种"
+                  : "空地"
+                : !left(b)
+                  ? own
+                    ? "收获"
+                    : b.taken
+                      ? "已摘"
+                      : "可摘"
+                  : minutes(left(b)) + "分";
+            const slot = btn(
+              n + 1 + "号地 " + (b ? crops[b.type][0] + " " : "") + label,
+              () => inspect(id, n),
+              "",
+              "bf-slot",
+            );
+            slot.replaceChildren(
+              tile(n, b, locked),
+              el(
+                "span",
+                "",
+                locked
+                  ? "◆ " + label
+                  : b
+                    ? crops[b.type][0] + " " + label
+                    : own
+                      ? "＋ 播种"
+                      : label,
+              ),
+            );
+            if (b && !left(b)) slot.classList.add("bf-ready");
+            fragment.append(slot);
+          });
+          grid.replaceChildren(fragment);
+          const wait = p.beds.filter(Boolean).map(left).filter(Boolean);
+          if (wait.length)
+            farmTimer = setTimeout(draw, Math.min(30000, ...wait) + 30);
+        }
+        const shortcut = (title, k, fn) => {
+          const b = btn(title, fn, k);
+          b.append(el("span", "", title));
+          tools.append(b);
+        };
+        shortcut("种子店", "sprout", () => shop("种子店"));
+        shortcut("仓库", "boxFarm", () => shop("仓库"));
+        shortcut("好友农场", "people", openFriends);
+        if (!own)
+          shortcut("回家", "back", () => {
+            visiting = "";
+            show();
+          });
+        box.append(top, scene, grid, tools);
+        if (!own)
+          box.append(
+            btn(
+              enabled(id) ? "已开启互动 · 点击关闭" : "开启好友互动",
+              () => {
+                toggle(id);
+                show();
+              },
+              "",
+              "bf-switch",
+            ),
+          );
+        const last = account().logs.find(
+          (l) => own || l.target === id || l.actor === id,
+        );
+        box.append(
+          el(
+            "div",
+            "bf-note",
+            last?.line ||
+              (own
+                ? "点击空地播种，去好友农场开启互动"
+                : "好友在单聊时可自主经营，离线只计算作物生长。"),
+          ),
+        );
+        draw();
+      }
+      return { hub, garden, mask, toggle, enabled, clear };
+    }
     const zoneHooks = setupSpace();
     const pixelShow = setupPixelShow();
     enable(defaultOn);
@@ -8148,7 +9099,13 @@
             zoneFilter = "全部";
             zoneRefresh(true);
           }
-          if (name === "PERSONA_CHANGED") syncFaces();
+          if (name === "PERSONA_CHANGED") {
+            syncFaces();
+            if (tab === 2) {
+              visiting = "";
+              show();
+            }
+          }
           if (
             ["MESSAGE_SENT", "MESSAGE_RECEIVED"].includes(name) &&
             current()
