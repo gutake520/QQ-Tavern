@@ -5510,7 +5510,14 @@ dialog.zs-modal .bx-body button.zs-primary {
 .zs-modal button:disabled {
   opacity: 0.4;
 }
-.zs-modal .zs-people button span:nth-child(2) {
+.zs-modal .zs-people button[role="switch"] {
+  padding: 6px 12px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.zs-modal .zs-people button[role="switch"] > span {
+  min-width: 0;
+  white-space: normal;
   flex: 1;
   text-align: left;
   overflow-wrap: anywhere;
