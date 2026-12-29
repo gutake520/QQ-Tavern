@@ -6251,7 +6251,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.16 · 农场测试版"),
+        el("small", "", "蓝信 3.16 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
