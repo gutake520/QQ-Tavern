@@ -5375,7 +5375,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.12 · QQ-Tavern"),
+        el("small", "", "蓝信 3.12.1 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -5470,10 +5470,10 @@
       new MutationObserver(alignActions).observe(rightActions, {
         childList: true,
       });
-    // One 40 × 52 pixel sprite, drawn back to front. No image requests.
+    // One 40 × 56 pixel sprite, drawn back to front. No image requests.
     function drawShow(canvas, wear, blink = false) {
       const g = canvas.getContext("2d");
-      g.clearRect(0, 0, 40, 52);
+      g.clearRect(0, 0, 40, 56);
       const ink = "#32283f",
         white = "#fffaf2";
       function tint(c, t) {
@@ -5522,6 +5522,20 @@
         pd = tint(p, -0.24),
         bl = tint(b, 0.48),
         shadow = tint(skin, -0.12);
+      if (hair === "马尾") block(hd, 26, 8, 8, 12);
+      if (hair === "长直发" || hair === "狼尾")
+        block(hd, 7, 13, 26, hair === "狼尾" ? 20 : 28);
+      if (hair === "双马尾" || hair === "马尾")
+        for (const x of hair === "马尾" ? [30] : [2, 30]) {
+          block(hd, x, 13, 8, 16);
+          block(h, x + 1, 11, 6, 14);
+          r(hl, x + 2, 14, 2, 5);
+          r(hd, x + 2, 29, 4, 2);
+          r(s, x + 1, 11, 6, 2);
+        }
+      // Keep the head and back hair fixed while making room for the neck.
+      g.save();
+      g.translate(0, 4);
       for (const x of [12, 21]) {
         block(skin, x + 1, 39, 5, 8);
         block(b, x, 47, 7, 3);
@@ -5538,17 +5552,6 @@
         }
         if (shoe === "皮鞋") r(bl, x + 1, 47, 2);
       }
-      if (hair === "马尾") block(hd, 26, 8, 8, 12);
-      if (hair === "长直发" || hair === "狼尾")
-        block(hd, 7, 13, 26, hair === "狼尾" ? 17 : 24);
-      if (hair === "双马尾" || hair === "马尾")
-        for (const x of hair === "马尾" ? [30] : [2, 30]) {
-          block(hd, x, 13, 8, 16);
-          block(h, x + 1, 11, 6, 14);
-          r(hl, x + 2, 14, 2, 5);
-          r(hd, x + 2, 29, 4, 2);
-          r(s, x + 1, 11, 6, 2);
-        }
       if (pants === "百褶裙") {
         block(p, 11, 37, 18, 5);
         block(p, 10, 40, 20, 3);
@@ -5601,6 +5604,13 @@
         r(p, 14, 35, 12, 4);
         r(pd, 18, 36, 4, 2);
       }
+      g.restore();
+      // The neck sits behind the chin and tucks into each collar.
+      r(ink, 16, 29, 8, 4);
+      r(shadow, 17, 30, 6);
+      r(skin, 17, 31, 6, 2);
+      r(sd, 17, 33, 6);
+      r(skin, 18, 33, 4);
       // Hair silhouette and face.
       block(h, 7, 9, 26, 14);
       block(h, 9, 6, 22, 10);
@@ -5809,7 +5819,7 @@
       doll.textContent = "";
       const canvas = el("canvas");
       canvas.width = 40;
-      canvas.height = 52;
+      canvas.height = 56;
       doll.append(canvas);
       doll.hidden = true;
       $("#sheld").append(doll);
