@@ -5022,7 +5022,7 @@ body #sheld > button.b-pixel-show {
   position: absolute !important;
   z-index: 3000 !important;
   width: 80px !important;
-  height: 104px !important;
+  height: 112px !important;
   min-width: 0 !important;
   min-height: 0 !important;
   padding: 0 !important;
@@ -5095,4 +5095,32 @@ body #sheld > button.b-pixel-show.dragging {
   body #sheld > button.b-pixel-show {
     transition: none;
   }
+}
+
+/* Keep editing surfaces independent of the sender's bubble color. */
+body.blue-on #sheld #chat .mes .mes_block > .mes_text:has(.edit_textarea) {
+  background: var(--q-paper) !important;
+  color: var(--q-ink) !important;
+  padding: 5px !important;
+}
+body.blue-on #sheld #chat .mes .mes_block textarea:is(.edit_textarea, .reasoning_edit_textarea) {
+  background: var(--q-paper) !important;
+  color: var(--q-ink) !important;
+  -webkit-text-fill-color: var(--q-ink) !important;
+  caret-color: var(--q-ink) !important;
+  text-shadow: none !important;
+  opacity: 1 !important;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px !important;
+  border: 1px solid var(--q-rule) !important;
+  border-radius: 10px !important;
+  line-height: 1.6 !important;
+}
+body.blue-on #sheld #chat .mes .mes_block textarea:is(.edit_textarea, .reasoning_edit_textarea):focus {
+  border-color: color-mix(in srgb, var(--b-theme) 65%, var(--q-ink)) !important;
+}
+body.blue-on #sheld #chat .mes .mes_block textarea:is(.edit_textarea, .reasoning_edit_textarea)::selection {
+  background: color-mix(in srgb, #429bff 32%, var(--q-paper)) !important;
+  color: var(--q-ink) !important;
 }
