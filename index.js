@@ -8263,10 +8263,15 @@
           before = JSON.parse(JSON.stringify(a));
         a.enabled[id] = !a.enabled[id];
         if (id === current()) clear();
-        if (commit(before))
+        if (commit(before)) {
+          if (visiting === id && !enabled(id)) {
+            visiting = "";
+            if (tab === 2 && activity === "garden") show();
+          }
           notice(
             enabled(id) ? "已开启此好友的农场互动" : "已关闭此好友的农场互动",
           );
+        }
       }
       // All player and model actions use the same bounds and balance checks.
       function act(actor, target, op, n, t) {
@@ -8737,37 +8742,71 @@
         result.d.dataset.farmOwner = key();
         return result;
       }
-      function openFriends() {
-        const { d, box } = dialog("好友农场"),
+      function openFriends(settings = false) {
+        const { d, box } = dialog(settings ? "农场互动设置" : "好友农场"),
           field = el("input"),
-          list = el("div", "bf-friends");
+          list = el("div", settings ? "zs-people bf-settings" : "bf-friends");
         field.placeholder = "搜索好友";
-        box.append(
-          field,
-          el("small", "", "开启互动后，好友可随单聊回复经营、浇水和偷菜。"),
-          list,
+        field.setAttribute("aria-label", "搜索好友");
+        const friends = entries().filter(
+          (i) => !i.group && (settings || enabled(i.key)),
         );
+        if (settings)
+          friends.sort(
+            (a, b) => Number(enabled(b.key)) - Number(enabled(a.key)),
+          );
+        if (!settings && !friends.length) {
+          box.append(
+            el(
+              "span",
+              "bf-empty",
+              "还没有开启互动的好友。点农场右上角的调节图标，开启后就能来串门了。",
+            ),
+          );
+          return;
+        }
+        box.append(field);
+        if (settings)
+          box.append(
+            el(
+              "small",
+              "",
+              "开启后可互访农场，好友可以在单聊时经营、浇水和偷菜。",
+            ),
+          );
+        box.append(list);
         function draw() {
           list.replaceChildren();
-          for (const i of entries().filter((i) => !i.group)) {
+          const query = field.value.trim().toLowerCase();
+          for (const i of friends) {
             const name = data.profiles[i.key]?.alias || i.name;
-            if (!(name + i.name).includes(field.value.trim())) continue;
-            const row = el("div", "bf-line");
+            if (!(name + i.name).toLowerCase().includes(query)) continue;
+            if (settings) {
+              const sw = btn(name, () => {
+                toggle(i.key);
+                sw.setAttribute("aria-checked", String(enabled(i.key)));
+              });
+              sw.setAttribute("role", "switch");
+              sw.setAttribute("aria-checked", String(enabled(i.key)));
+              sw.replaceChildren(el("span", "", name), el("i"));
+              list.append(sw);
+              continue;
+            }
             const visit = btn(name, () => {
+              if (!enabled(i.key) || d.dataset.farmOwner !== key())
+                return d.close();
               visiting = i.key;
               d.close();
               show();
             });
             const beds = account().plots[i.key]?.beds || [];
             const ready = beds.filter((b) => b && !left(b) && !b.taken).length;
-            if (ready) visit.append(el("small", "", ready + " 块可摘"));
-            const sw = btn(enabled(i.key) ? "已开启" : "开启互动", () => {
-              toggle(i.key);
-              draw();
-            });
-            sw.setAttribute("aria-pressed", enabled(i.key));
-            row.append(visit, sw);
-            list.append(row);
+            visit.replaceChildren(
+              el("span", "bf-name", name),
+              el("small", "", ready ? ready + " 块可摘" : "去看看"),
+              icon("right"),
+            );
+            list.append(visit);
           }
           if (!list.children.length)
             list.append(el("small", "", "没有找到好友"));
@@ -8927,10 +8966,16 @@
           box.append(el("div", "b-empty", "请先选择用户身份"));
           return;
         }
+        if (visiting && !enabled(visiting)) visiting = "";
         const id = visiting || mine,
           own = id === mine,
           p = plot(id);
-        const top = el("div", "bf-top");
+        const top = el("div", "bf-top"),
+          actions = el("div", "bf-actions");
+        actions.append(
+          btn("农场记录", logbook, "clock"),
+          btn("农场互动设置", () => openFriends(true), "tune"),
+        );
         top.append(
           btn(
             "返回",
@@ -8942,7 +8987,7 @@
             "back",
           ),
           el("strong", "", own ? "我的农场" : names(id) + "的农场"),
-          btn("农场记录", logbook, "clock"),
+          actions,
         );
         const scene = el("div", "bf-scene"),
           stats = el("div", "bf-stats");
@@ -9006,25 +9051,13 @@
         };
         shortcut("种子店", "sprout", () => shop("种子店"));
         shortcut("仓库", "boxFarm", () => shop("仓库"));
-        shortcut("好友农场", "people", openFriends);
+        shortcut("好友农场", "people", () => openFriends());
         if (!own)
           shortcut("回家", "back", () => {
             visiting = "";
             show();
           });
         box.append(top, scene, grid, tools);
-        if (!own)
-          box.append(
-            btn(
-              enabled(id) ? "已开启互动 · 点击关闭" : "开启好友互动",
-              () => {
-                toggle(id);
-                show();
-              },
-              "",
-              "bf-switch",
-            ),
-          );
         const last = account().logs.find(
           (l) => own || l.target === id || l.actor === id,
         );
@@ -9034,7 +9067,7 @@
             "bf-note",
             last?.line ||
               (own
-                ? "点击空地播种，去好友农场开启互动"
+                ? "点击空地播种，点右上角调节图标开启好友互动"
                 : "好友在单聊时可自主经营，离线只计算作物生长。"),
           ),
         );
