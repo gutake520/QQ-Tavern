@@ -711,7 +711,7 @@ body.blue-on
   )
   > .mes_block
   > .ch_name {
-  background: white !important;
+  background: var(--q-paper) !important;
   border: 0 !important;
   box-shadow: none !important;
   max-width: 100%;
@@ -744,7 +744,7 @@ body.blue-on #sheld #chat .mes.blue-tools .ch_name .mes_button {
   padding: 7px !important;
   filter: none !important;
   opacity: 1 !important;
-  color: #375677 !important;
+  color: var(--q-ink) !important;
 }
 body.blue-on #sheld #chat .mes.blue-tools .mes_reasoning_details {
   margin: 0 0 8px !important;
@@ -4832,4 +4832,116 @@ dialog.blue .bx-body button.bp-recrop {
   .bp-crop .bp-stage {
     width: min(100%, 44dvh);
   }
+}
+
+/* Chat avatar shortcuts keep the existing message actions in place. */
+body.blue-on #sheld #chat .mes .bp-chat-faces {
+  display: none;
+}
+body.blue-on #sheld #chat .mes.blue-tools .bp-chat-faces {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
+  margin: 0 0 8px;
+  box-sizing: border-box;
+}
+body.blue-on #sheld #chat .mes.blue-tools .bp-chat-faces button {
+  display: inline-flex;
+  min-height: 35px;
+  padding: 6px 12px;
+  line-height: 1.45;
+  font-size: var(--q-small);
+  font-weight: 500;
+  background: var(--q-paper) !important;
+  color: var(--q-ink) !important;
+  border: 1px solid var(--q-rule) !important;
+  box-shadow: none !important;
+  border-radius: 18px;
+  white-space: nowrap;
+}
+body.blue-on #sheld #chat .mes.blue-tools .bp-chat-faces button:active {
+  background: var(--q-soft) !important;
+}
+body.blue-on dialog.blue.bx.qr-bond.qr-wall {
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--q-paper) var(--qr-tint), transparent),
+      color-mix(in srgb, var(--q-paper) var(--qr-tint), transparent)
+    ),
+    var(--qr-image) center/cover no-repeat var(--q-paper) !important;
+}
+.qr-bond.qr-wall > header,
+.qr-bond.qr-wall .qr-record,
+.qr-bond.qr-wall .qr-hero,
+.qr-bond.qr-wall .qr-caption {
+  background: color-mix(in srgb, var(--q-paper) 76%, transparent);
+  backdrop-filter: blur(9px);
+}
+.qr-bond.qr-wall :is(.qr-record, .qr-hero, .qr-caption) {
+  border-radius: 16px;
+  padding: 14px;
+  border: 1px solid var(--q-rule);
+}
+.qr-bond.qr-wall .qr-caption {
+  align-self: flex-start;
+  padding: 5px 12px;
+  color: var(--q-ink);
+}
+.qr-bond.qr-wall .qr-hero {
+  margin-top: 6px;
+  background: color-mix(in srgb, var(--q-paper) 55%, transparent);
+  backdrop-filter: blur(3px);
+}
+.qr-bond .qr-wall-tools {
+  padding: 8px 14px 12px;
+  display: grid;
+  gap: 8px;
+  background: var(--q-paper);
+  border-bottom: 1px solid var(--q-rule);
+  flex: none;
+}
+.qr-bond .qr-wall-tools [hidden],
+.qr-wall-tools .bp-error:empty {
+  display: none !important;
+}
+.qr-bond .qr-wall-range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--q-small);
+  margin: 0;
+}
+.qr-bond .qr-wall-range input {
+  appearance: auto;
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--b-theme);
+  height: 28px;
+  box-shadow: none;
+}
+.qr-bond .qr-wall-range output {
+  min-width: 3em;
+  text-align: right;
+}
+.qr-bond .qr-wall-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.qr-bond .qr-wall-actions button {
+  background: var(--q-soft);
+  border-radius: 11px;
+  min-height: 36px;
+  padding: 6px 10px;
+  flex: 1 0 auto;
+  font-size: var(--q-small);
+}
+.qr-bond .qr-wall-actions button:disabled {
+  opacity: 0.45;
+}
+.qr-bond .qr-wall-actions button.qr-wall-save {
+  background: var(--b-theme);
+  color: var(--b-theme-ink);
 }
