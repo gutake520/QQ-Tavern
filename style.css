@@ -4737,3 +4737,99 @@ dialog.bp-photo-dialog .bp-photo-preview {
   width: 40px;
   height: 40px;
 }
+
+/* Circular crop guides match the inner 84% of the square preview. */
+dialog.blue.bp-crop {
+  max-height: 94dvh;
+  width: min(92vw, 420px);
+}
+.bp-crop .bx-body {
+  align-items: center;
+  gap: 12px;
+}
+.bp-crop .bp-stage {
+  width: min(100%, 50dvh);
+  aspect-ratio: 1;
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #29313c;
+  isolation: isolate;
+}
+.bp-crop .bp-stage canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.bp-crop .bp-stage canvas:active {
+  cursor: grabbing;
+}
+.bp-crop .bp-stage canvas:focus-visible {
+  outline: 3px solid var(--b-theme);
+  outline-offset: -4px;
+}
+.bp-crop .bp-stage::after {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1.5px white,
+    0 0 0 500px #080d197d;
+  pointer-events: none;
+}
+.bp-crop .bp-scale {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.bp-crop .bp-scale output {
+  font-size: var(--q-small);
+  text-align: right;
+  min-width: 4em;
+  font-variant-numeric: tabular-nums;
+}
+dialog.bp-crop .bx-body .bp-scale input[type="range"] {
+  appearance: auto;
+  accent-color: var(--b-theme);
+  background: transparent;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  touch-action: pan-y;
+}
+.bp-crop .bx-flex {
+  width: 100%;
+}
+.bp-crop .bp-error:empty,
+.blue button.bp-recrop[hidden] {
+  display: none !important;
+}
+dialog.blue .bx-body button.bp-recrop {
+  background: transparent;
+  color: var(--b-theme);
+  padding: 0;
+  font-size: var(--q-small);
+  min-height: 26px;
+  min-width: 0;
+}
+.bp-editor .bp-preview {
+  flex-wrap: wrap;
+}
+@media (max-height: 490px) {
+  dialog.bp-crop .bx-body {
+    gap: 5px;
+    padding-bottom: 8px;
+  }
+  .bp-crop .bp-stage {
+    width: min(100%, 44dvh);
+  }
+}
