@@ -1646,34 +1646,163 @@
           if (node) messageFace(m, node);
         }
     }
-    async function localPhoto(file) {
+    // Coordinates are in original image pixels, shared by the preview and export.
+    async function cropPortrait(file, owner, prior) {
       if (
         file.size > 15 * 1024 * 1024 ||
         !/^image\/(png|webp|jpeg)$/.test(file.type)
       )
-        throw Error("请选择 15 MB 以内的 JPG、PNG 或 WebP 图片。");
-      const image = new Image(),
+        throw Error();
+      const img = new Image(),
         source = URL.createObjectURL(file);
       try {
-        image.src = source;
-        await image.decode();
-        const size = Math.min(image.width, image.height),
-          canvas = el("canvas");
-        canvas.width = canvas.height = Math.min(512, size);
-        canvas
-          .getContext("2d")
-          .drawImage(
-            image,
-            (image.width - size) / 2,
-            (image.height - size) / 2,
-            size,
-            size,
-            0,
-            0,
-            canvas.width,
-            canvas.height,
-          );
-        return canvas.toDataURL("image/webp", 0.92);
+        img.src = source;
+        await img.decode();
+        if (!owner.open) return null;
+        const w = img.naturalWidth,
+          h = img.naturalHeight,
+          base = Math.min(w, h);
+        if (!base) throw Error();
+        const { box, d } = modal("裁剪头像", "bp-crop");
+        const stage = el("div", "bp-stage"),
+          canvas = el("canvas"),
+          range = el("input"),
+          percent = el("output"),
+          scale = el("div", "bp-scale"),
+          error = el("small", "bp-error");
+        canvas.width = canvas.height = 800;
+        canvas.tabIndex = 0;
+        canvas.setAttribute("aria-label", "拖动或按方向键调整头像位置");
+        stage.append(canvas);
+        range.type = "range";
+        range.min = 1;
+        range.max = 6;
+        range.step = 0.01;
+        range.setAttribute("aria-label", "头像缩放");
+        scale.append(range, percent);
+        const reset = btn("重置", () => {
+          x = w / 2;
+          y = h / 2;
+          zoom = 1;
+          paint();
+        });
+        const done = btn(
+          "完成裁剪",
+          () => {
+            try {
+              const out = el("canvas"),
+                size = base / zoom;
+              out.width = out.height = Math.min(512, base);
+              out
+                .getContext("2d")
+                .drawImage(
+                  img,
+                  x - size / 2,
+                  y - size / 2,
+                  size,
+                  size,
+                  0,
+                  0,
+                  out.width,
+                  out.height,
+                );
+              result = {
+                src: out.toDataURL("image/webp", 0.92),
+                file,
+                x,
+                y,
+                zoom,
+              };
+              d.close();
+            } catch {
+              error.textContent = "裁剪失败，请换一张图片。";
+            }
+          },
+          "",
+          "bx-ok",
+        );
+        const actions = el("div", "bx-flex");
+        actions.append(reset, done);
+        box.append(
+          stage,
+          el("small", "", "拖动调整位置，双指或滑杆缩放"),
+          scale,
+          error,
+          actions,
+        );
+        let x = prior?.x ?? w / 2,
+          y = prior?.y ?? h / 2,
+          zoom = prior?.zoom ?? 1,
+          result = null;
+        const clamp = (v, min, max) => Math.max(min, Math.min(v, max));
+        const g = canvas.getContext("2d");
+        function paint() {
+          const size = base / zoom,
+            k = 672 / size;
+          x = clamp(x, size / 2, w - size / 2);
+          y = clamp(y, size / 2, h - size / 2);
+          g.clearRect(0, 0, 800, 800);
+          g.drawImage(img, 400 - x * k, 400 - y * k, w * k, h * k);
+          range.value = zoom;
+          percent.textContent = Math.round(zoom * 100) + "%";
+        }
+        range.oninput = () => {
+          zoom = Number(range.value);
+          paint();
+        };
+        canvas.onkeydown = (e) => {
+          const step = (base / zoom) * (e.shiftKey ? 0.08 : 0.015);
+          if (e.key === "ArrowLeft") x += step;
+          else if (e.key === "ArrowRight") x -= step;
+          else if (e.key === "ArrowUp") y += step;
+          else if (e.key === "ArrowDown") y -= step;
+          else return;
+          e.preventDefault();
+          paint();
+        };
+        const fingers = new Map();
+        function gesture() {
+          const [a, b = a] = fingers.values(),
+            r = canvas.getBoundingClientRect();
+          return {
+            x: ((a.x + b.x) / 2 - r.left - r.width / 2) / (0.84 * r.width),
+            y: ((a.y + b.y) / 2 - r.top - r.height / 2) / (0.84 * r.height),
+            distance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
+          };
+        }
+        canvas.onpointerdown = (e) => {
+          if (e.button !== 0 || fingers.size >= 2) return;
+          canvas.setPointerCapture(e.pointerId);
+          fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        };
+        canvas.onpointermove = (e) => {
+          if (!fingers.has(e.pointerId)) return;
+          const old = gesture(),
+            size = base / zoom;
+          fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          const next = gesture();
+          zoom = clamp((zoom * next.distance) / old.distance, 1, 6);
+          x += old.x * size - (next.x * base) / zoom;
+          y += old.y * size - (next.y * base) / zoom;
+          paint();
+        };
+        canvas.onpointerup =
+          canvas.onpointercancel =
+          canvas.onlostpointercapture =
+            (e) => fingers.delete(e.pointerId);
+        canvas.onwheel = (e) => {
+          e.preventDefault();
+          zoom = clamp(zoom * Math.exp(-e.deltaY * 0.002), 1, 6);
+          paint();
+        };
+        const stop = () => d.close();
+        owner.addEventListener("close", stop, { once: true });
+        paint();
+        await new Promise((resolve) =>
+          d.addEventListener("close", resolve, { once: true }),
+        );
+        owner.removeEventListener("close", stop);
+        return result;
       } finally {
         URL.revokeObjectURL(source);
       }
@@ -1696,10 +1825,12 @@
       file.accept = "image/png,image/jpeg,image/webp";
       file.hidden = true;
       const old = faceImage(key);
-      let src = old,
+      let crop = null,
+        src = old,
         writing = false;
       const pick = btn("上传头像", () => file.click()),
         restore = btn("恢复原头像", () => {
+          crop = null;
           src = "";
           error.textContent = "";
           paint();
@@ -1729,6 +1860,7 @@
           img.src = src;
           preview.replaceChildren(img);
         } else preview.replaceChildren(original());
+        recrop.hidden = !crop;
         restore.disabled = !src;
         save.disabled = src === old;
         hint.textContent = src
@@ -1744,23 +1876,33 @@
       d.oncancel = (e) => {
         if (writing) e.preventDefault();
       };
-      file.onchange = async () => {
-        const photo = file.files[0];
+      async function adjust(photo, prior) {
         if (!photo) return;
         busyUI(true);
         error.textContent = "";
         try {
-          src = await localPhoto(photo);
+          const next = await cropPortrait(photo, d, prior);
+          if (next) {
+            crop = next;
+            src = next.src;
+          }
         } catch {
           error.textContent = "请使用 15 MB 以内的 JPG、PNG 或 WebP 图片。";
         } finally {
           file.value = "";
           busyUI(false);
         }
-      };
+      }
       const actions = el("div", "bx-flex");
+      const recrop = btn(
+        "重新裁剪",
+        () => adjust(crop.file, crop),
+        "",
+        "bp-recrop",
+      );
+      file.onchange = () => adjust(file.files[0]);
       actions.append(pick, restore);
-      box.append(preview, hint, file, actions, error, save);
+      box.append(preview, recrop, hint, file, actions, error, save);
       paint();
     }
     async function createPersonaPlaceholder(name, host) {
@@ -1821,31 +1963,42 @@
       file.type = "file";
       file.accept = "image/png,image/jpeg,image/webp";
       file.hidden = true;
-      let objectURL = "",
+      let crop = null,
         saving = false;
       const pick = btn(id ? "更换头像" : "上传头像", () => file.click());
       function paint() {
-        const face = personaImage(objectURL ? "" : id, name.value);
-        if (objectURL) {
+        const face = personaImage(crop ? "" : id, name.value);
+        if (crop) {
           const img = el("img");
-          img.src = objectURL;
+          img.src = crop.src;
           face.replaceChildren(img);
         }
         preview.replaceChildren(face, pick);
+        if (crop)
+          preview.append(
+            btn("重新裁剪", () => adjust(crop.file, crop), "", "bp-recrop"),
+          );
       }
       paint();
       name.oninput = paint;
-      file.onchange = () => {
-        URL.revokeObjectURL(objectURL);
-        objectURL = "";
-        if (file.files[0]?.size > 15 * 1024 * 1024) {
+      async function adjust(photo, prior) {
+        if (!photo || saving) return;
+        pick.disabled = saveButton.disabled = true;
+        error.textContent = "";
+        try {
+          const next = await cropPortrait(photo, d, prior);
+          if (next) {
+            crop = next;
+            paint();
+          }
+        } catch {
+          error.textContent = "请使用 15 MB 以内的 JPG、PNG 或 WebP 图片。";
+        } finally {
           file.value = "";
-          hint.textContent = "请选择 15 MB 以内的图片。";
+          pick.disabled = saveButton.disabled = false;
         }
-        if (file.files[0]) objectURL = URL.createObjectURL(file.files[0]);
-        paint();
-      };
-      d.addEventListener("close", () => URL.revokeObjectURL(objectURL));
+      }
+      file.onchange = () => adjust(file.files[0]);
       d.addEventListener("cancel", (e) => {
         if (saving) e.preventDefault();
       });
@@ -1900,12 +2053,12 @@
             try {
               if (
                 id &&
-                file.files[0] &&
+                crop &&
                 name.value === initialName &&
                 desc.value === initialDesc &&
                 book.value === oldBook
               ) {
-                await storeFace("p:" + id, await localPhoto(file.files[0]));
+                await storeFace("p:" + id, crop.src);
                 d.close();
                 onSaved(id);
                 return;
@@ -1917,9 +2070,7 @@
                 !host.setUserName
               )
                 throw Error();
-              const photo = file.files[0]
-                ? await localPhoto(file.files[0])
-                : "";
+              const photo = crop?.src || "";
               const key = id || (await createPersonaPlaceholder(value, host));
               const model = ctx().powerUserSettings;
               if (
@@ -4856,7 +5007,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.8 · QQ-Tavern"),
+        el("small", "", "蓝信 3.9 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
