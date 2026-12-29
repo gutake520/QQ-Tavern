@@ -6251,7 +6251,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.16.1 · QQ-Tavern"),
+        el("small", "", "蓝信 3.16.2 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -8219,9 +8219,128 @@
           "...GG../...G.../.aaaha./ahahaha/hhahhah/hhahhah/ahahaha/.aaaaa.",
         ],
       ];
-      const state = read("garden1", {}),
+      const storeKey = "blue1.garden1",
+        state = Object.create(null),
         key = () => "p:" + zoneId(),
         mine = "me";
+      // AccountStorage writes are deferred. Keep a synchronous, account-scoped recovery copy.
+      let mirror = "",
+        warned = false,
+        userModule;
+      function warnSave(message) {
+        if (!warned) window.toastr?.warning(message);
+        warned = true;
+      }
+      function snapshot(store, k) {
+        try {
+          const raw = store.getItem(k);
+          const parsed = raw == null ? {} : JSON.parse(raw);
+          if (!parsed || Array.isArray(parsed) || typeof parsed !== "object")
+            return null;
+          for (const [id, a] of Object.entries(parsed)) {
+            if (
+              !id.startsWith("p:") ||
+              !a?.plots ||
+              !a.enabled ||
+              !Array.isArray(a.logs)
+            )
+              return null;
+          }
+          return parsed;
+        } catch {
+          return null;
+        }
+      }
+      function version(a) {
+        return Number(a?.savedAt) || Number(a?.logs?.[0]?.at) || 0;
+      }
+      function newer(a, b) {
+        return (
+          !!a &&
+          (!b ||
+            version(a) > version(b) ||
+            (version(a) === version(b) && !!a.savedAt && !b.savedAt))
+        );
+      }
+      function merge(data) {
+        let changed = false;
+        for (const [id, a] of Object.entries(data || {})) {
+          if (
+            newer(a, state[id]) ||
+            (!version(state[id]) &&
+              !state[id].savedAt &&
+              !Object.keys(state[id].enabled).length &&
+              Object.keys(a.enabled).length)
+          ) {
+            state[id] = a;
+            changed = true;
+          }
+        }
+        return changed;
+      }
+      function write(store, k, json) {
+        try {
+          store.setItem(k, json);
+          return store.getItem(k) === json;
+        } catch {
+          return false;
+        }
+      }
+      function restore() {
+        const host = snapshot(storage, storeKey);
+        const backup = mirror ? snapshot(localStorage, mirror) : null;
+        let changed = merge(host);
+        if (merge(backup)) changed = true;
+        if (!host) warnSave("酒馆农场存档暂时无法读取，已保留原始数据。");
+        if (mirror && !backup) warnSave("农场本机备份暂时无法读取。");
+        if (Object.keys(state).length) {
+          const json = JSON.stringify(state);
+          if (
+            host &&
+            Object.keys(state).some(
+              (id) =>
+                newer(state[id], host[id]) &&
+                (state[id].savedAt || backup?.[id]),
+            )
+          ) {
+            if (!write(storage, storeKey, json))
+              warnSave("农场进度暂时只保存在本机。");
+          }
+          if (
+            backup &&
+            Object.keys(state).some((id) => newer(state[id], backup[id]))
+          ) {
+            if (!write(localStorage, mirror, json))
+              warnSave("本机备份写入失败，请检查存储空间。");
+          }
+        }
+        if (changed && tab === 2 && activity !== "space") show();
+      }
+      merge(snapshot(storage, storeKey));
+      async function initRecovery() {
+        if (!C.accountStorage) {
+          restore();
+          return;
+        }
+        userModule ??= import("/scripts/user.js").catch(() => null);
+        const user = await userModule;
+        if (user?.accountsEnabled && !user.currentUser) return;
+        const handle =
+          user?.currentUser?.handle || user?.getCurrentUserHandle?.();
+        const scope = handle
+          ? "user:" + handle
+          : keyspace
+            ? "profile:" + keyspace
+            : "";
+        if (scope && !mirror) mirror = storeKey + ".recovery." + scope;
+        restore();
+      }
+      initRecovery();
+      on("APP_READY", initRecovery);
+      on("SETTINGS_LOADED", initRecovery);
+      window.addEventListener("storage", (e) => {
+        if (mirror && e.key === mirror && e.newValue) restore();
+      });
       function account() {
         return (state[key()] ??= { plots: {}, enabled: {}, logs: [] });
       }
@@ -8250,14 +8369,33 @@
       const enabled = (id) =>
         !!zoneId() && id.startsWith("c:") && !!account().enabled[id];
       function commit(before) {
-        try {
-          storage.setItem("blue1.garden1", JSON.stringify(state));
-          return true;
-        } catch {
-          state[key()] = before;
+        const id = key(),
+          host = snapshot(storage, storeKey),
+          backup = mirror ? snapshot(localStorage, mirror) : null;
+        if (
+          !zoneId() ||
+          newer(host?.[id], before) ||
+          newer(backup?.[id], before)
+        ) {
+          state[id] = before;
+          restore();
+          notice("农场进度已变化，请重新操作。");
+          return false;
+        }
+        state[id].savedAt = Math.max(Date.now(), version(before) + 1);
+        merge(host);
+        merge(backup);
+        const json = JSON.stringify(state);
+        const localOK = backup && write(localStorage, mirror, json);
+        const hostOK = host && write(storage, storeKey, json);
+        if (!localOK && !hostOK) {
+          state[id] = before;
           notice("农场未保存，请检查存储空间。");
           return false;
         }
+        if (!hostOK) warnSave("农场进度暂时只保存在本机。");
+        else if (mirror && !localOK) warnSave("农场已写入酒馆，本机备份失败。");
+        return true;
       }
       function toggle(id) {
         if (!zoneId()) return notice("请先选择身份");
@@ -8843,6 +8981,23 @@
       }
       function logbook() {
         const { box } = dialog("农场记录");
+        const other = Object.keys(state)
+          .filter(
+            (k) => k !== key() && version(state[k]) && zonePeople()[k.slice(2)],
+          )
+          .map((k) => zonePeople()[k.slice(2)]);
+        box.append(
+          el(
+            "small",
+            "",
+            "当前身份 · " +
+              zoneMe().name +
+              (other.length
+                ? " ／ 另有农场进度的身份 · " + other.join("、")
+                : ""),
+          ),
+        );
+
         box.append(
           el(
             "small",
