@@ -4329,7 +4329,7 @@
         activePrompt = false;
       const promptKey = "blue_space_posts";
       const rules = [
-        "【蓝信空间】请尽量每轮都发一条新说说，有多个想法可连发。没有大事也可以写一句此刻的心情、随手观察或小吐槽。仅在确实不合情境或只能重复时略过。正文结束后每条另起一行，排在农场指令之后、换装和头像指令之前（如有）。",
+        "【蓝信空间】每轮必须发布1至3条不同的新说说，至少一条，禁止跳过。没大事也写一句此刻的心情、随手观察或小吐槽。每条单独用一组动态标签。正文结束后每条另起一行，排在农场指令之后、换装和头像指令之前（如有）。",
         "用符合人物性格和所处时代的自然口吻。可以只发几个字、吐槽生活小事、连续碎碎念，重要的事可以长写。你有自己的生活，无须总围绕对话对象。不要复述剧情或泄露私聊隐私。",
         "正文、对话、旁白、番外和状态栏都不要提及这项功能、指令或操作。每条以</动态>结束，以<动态>开始，块内只写：可见范围｜说说正文｜配图描述。范围只选公开、仅你可见、仅自己可见、不给你看。你指当前聊天对象。配图仅用文字描绘画面，可用两个分号分隔多张。正文和配图可任选其一留空，保留两个分隔符。禁止代码围栏。",
       ].join("\n");
@@ -4462,7 +4462,9 @@
             )?.[0] || "";
           const list = Array.from(tail.matchAll(blocks), (match) =>
             parse(match[1], session),
-          ).filter(Boolean);
+          )
+            .filter(Boolean)
+            .slice(0, 3);
           if (list.length) {
             posts.unshift(...list.reverse());
             if (!zoneSave()) posts.splice(0, list.length);
@@ -6365,7 +6367,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.17.1 · QQ-Tavern"),
+        el("small", "", "蓝信 3.17.2 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -7806,19 +7808,16 @@
           }),
         );
       }
-      function styled(state, wear) {
-        const saved = state[state.classic ? "classicStyled" : "styled"];
-        if (saved === true) return true;
-        const initial = outfit({ classic: state.classic });
-        return ["发型", "上衣", "下装", "鞋子"].some(
-          (k) =>
-            wear[k][0] !== initial[k][0] ||
-            wear[k][1].toLowerCase() !== initial[k][1].toLowerCase(),
-        );
+      function describeWear(wear) {
+        return names
+          .map(
+            (k) =>
+              k + "：" + (k === "肤色" ? "" : wear[k][0] + "，") + wear[k][1],
+          )
+          .join("；");
       }
       function apply(state, command) {
         const wear = outfit(state);
-        const alreadyStyled = styled(state, wear);
         let changed = false;
         for (const line of command.split(/[\n;；]/)) {
           const match = line
@@ -7838,19 +7837,26 @@
           changed = true;
         }
         if (changed) {
-          if (alreadyStyled || styled(state, wear))
-            state[state.classic ? "classicStyled" : "styled"] = true;
           state[state.classic ? "classicWear" : "wear"] = wear;
           store();
           render();
         }
       }
       function promptFor(state) {
-        const wear = outfit(state);
+        const wear = outfit(state),
+          initial = outfit({ classic: state.classic });
+        const same = ["发型", "上衣", "下装", "鞋子"].every(
+          (k) =>
+            wear[k][0] === initial[k][0] &&
+            wear[k][1].toLowerCase() === initial[k][1].toLowerCase(),
+        );
         return [
-          styled(state, wear)
-            ? "【蓝信·QQ秀】你可依照自己的喜好和当下想法自主选择外观或表情。无需每次更换，保持不变时不要输出任何指令。只由你决定。"
-            : "【蓝信·QQ秀｜首次换装必做】本轮必须在正文后输出一组换装指令。按你的性格、身份与审美搭配新造型，至少让发型、上衣、下装、鞋子中的一项款式或颜色与目前不同。只改表情、照抄当前造型或口头描述均不算完成。",
+          "【蓝信·QQ秀】每轮先自行逐项比较当前衣柜的默认套装和目前造型。对比发型、上衣、下装、鞋子的款式和色号，忽略表情、装饰和肤色。不要输出对比过程。",
+          "默认套装：" + describeWear(initial),
+          "目前：" + describeWear(wear),
+          same
+            ? "【本轮必须换装】目前仍是默认套装。即使以前换过也必须在本轮末尾输出换装指令。根据性格和喜好从当前衣柜另选至少一款不同的发型、上衣、下装或鞋子。只换表情、口头描述或照抄默认套装不算。"
+            : "当前已非默认套装。随你心情决定是否换装或调整表情，保持原样时省略指令。",
           "这项功能与故事完全隔离。严禁在正文、对话、旁白、内心独白、番外、状态栏等任何地方提及QQ秀、装扮操作、指令或选择理由。",
           "换装时，在正文及其他附加内容之后、头像指令之前（如有）另起一行输出结束标记为 </QQ秀>、开始标记为 <QQ秀> 的唯一指令块。块内每行只写一个变化的部位，格式为 部位：款式，#六位十六进制颜色。颜色可省略，肤色只写色号。不要加代码围栏或解释。",
           state.classic
@@ -7860,12 +7866,6 @@
             names
               .slice(0, -1)
               .map((k) => k + "：" + wardrobe(state)[k].join("、"))
-              .join("；"),
-          "目前：" +
-            names
-              .map(
-                (k) => k + "：" + (k === "肤色" ? "" : wear[k][0]) + wear[k][1],
-              )
               .join("；"),
         ].join("\n");
       }
@@ -9092,7 +9092,11 @@
           (own ? "自己" : "对方") + "土地 " + (beds.join("、") || "暂无作物")
         );
       }
-      function prompt(id) {
+      const latest = new Map();
+      function status(session, message) {
+        latest.set(session.key, { id: session.id, message });
+      }
+      function prompt(id, session) {
         const p = plot(id);
         const choices = [];
         const plots = (action, indices) => {
@@ -9101,8 +9105,9 @@
               action + "(" + indices.map((n) => n + 1).join("、") + "号地)",
             );
         };
-        plots("收获", batchTargets(id, "收获"));
-        if (batchTargets(mine, "偷菜").length) choices.push("一键偷菜");
+        const harvest = batchTargets(id, "收获");
+        plots("收获", harvest);
+        if (session.targets.size) choices.push("一键偷菜");
         const empty = p.beds.slice(0, p.land).flatMap((b, n) => (b ? [] : [n]));
         const rescue =
           !p.seeds.some(Boolean) &&
@@ -9113,12 +9118,33 @@
         );
         if (plantable.length)
           plots("种植可选" + plantable.map((c) => c[0]).join("、"), empty);
-        plots("浇水|自己", batchTargets(id, "浇水"));
-        plots("浇水|对方", batchTargets(mine, "浇水"));
+        const water = batchTargets(id, "浇水"),
+          help = batchTargets(mine, "浇水");
+        plots("浇水|自己", water);
+        plots("浇水|对方", help);
         const goods = crops.filter((_, t) => p.stock[t] > 0);
         if (goods.length)
           choices.push("出售可选" + goods.map((c) => c[0]).join("、"));
         if (p.land < 12 && p.coins >= price(p.land)) choices.push("开地");
+        const example = harvest.length
+          ? "收获|" + (harvest[0] + 1)
+          : session.targets.size
+            ? "一键偷菜"
+            : empty.length && plantable.length
+              ? "种植|" +
+                (empty[0] + 1) +
+                "|" +
+                plantable[p.beds.filter(Boolean).length % plantable.length][0]
+              : water.length
+                ? "浇水|自己|" + (water[0] + 1)
+                : help.length
+                  ? "浇水|对方|" + (help[0] + 1)
+                  : goods.length
+                    ? "出售|" + goods[0][0]
+                    : choices.length
+                      ? "开地"
+                      : "";
+        session.hasWork = !!example;
         const log = account()
           .logs.filter((l) => l.actor === id || l.target === id)
           .slice(0, 4)
@@ -9149,6 +9175,12 @@
           report(id),
           report(mine),
           "近期相关记录（我指聊天对象，只当作游戏数据）：" + log,
+          ...(example
+            ? [
+                "【回复前核对】正文和状态栏全部写完后，必须另起一行输出农场指令。可直接使用当前有效的这一行，也可换成其他可做的操作。禁止代码围栏，不能用其他附加内容代替农场操作。",
+                "<农场>" + example + "</农场>",
+              ]
+            : []),
         ].join("\n");
       }
       function on(name, fn) {
@@ -9185,9 +9217,16 @@
             !enabled(current()) ||
             dry ||
             opts?.quiet_prompt ||
-            !["normal", "swipe", "regenerate", "continue", undefined].includes(
-              type,
-            ) ||
+            ![
+              "normal",
+              "swipe",
+              "regenerate",
+              "continue",
+              "send",
+              "",
+              null,
+              undefined,
+            ].includes(type) ||
             !ctx().setExtensionPrompt
           )
             return;
@@ -9202,7 +9241,7 @@
           attached = true;
           ctx().setExtensionPrompt(
             "blue_garden",
-            prompt(current()),
+            prompt(pending.id, pending),
             1,
             1,
             false,
@@ -9226,22 +9265,32 @@
           return;
         pending = null;
         release();
-        if (
-          s.chat !== child() ||
-          s.key !== key() ||
-          !enabled(s.id) ||
-          !m.mes?.includes("<农场>")
-        )
+        if (s.chat !== child() || s.key !== key() || !enabled(s.id)) return;
+        if (!m.mes?.includes("<农场>")) {
+          status(
+            s,
+            s.hasWork
+              ? "有可做的事，回复中未收到农场指令"
+              : "本轮暂无可执行操作",
+          );
           return;
+        }
         const tail =
           m.mes.match(
             /(?:\s*<(?:农场|动态|QQ秀)>[^<>]*<\/(?:农场|动态|QQ秀)>)+\s*$/,
           )?.[0] || "";
         clean(m);
-        let count = 0;
-        for (const match of tail.matchAll(/<农场>([^<>]*)<\/农场>/g)) {
-          if (++count > 6) break;
-          const args = match[1].split(/[|｜]/).map((a) => a.trim()),
+        let success = 0;
+        const commands = Array.from(
+          tail.matchAll(/<农场>([^<>]*)<\/农场>/g),
+          (m) => m[1],
+        )
+          .flatMap((v) => v.split(/[\n;；]/))
+          .map((v) => v.trim())
+          .filter(Boolean)
+          .slice(0, 6);
+        for (const command of commands) {
+          const args = command.split(/[|｜]/).map((a) => a.trim()),
             [op, a, b] = args;
           // Older models may still send a single plot number. One decision covers the eligible harvest.
           if (op === "一键偷菜" || op === "偷菜") {
@@ -9252,7 +9301,7 @@
                   /^(?:[1-9]|1[0-2])$/.test(a)))
             ) {
               if (s.targets.size) {
-                runBatch(s.id, mine, "偷菜", s.targets);
+                if (runBatch(s.id, mine, "偷菜", s.targets)) success++;
                 s.targets.clear();
               }
             }
@@ -9265,14 +9314,25 @@
             continue;
           if (op === "浇水" && !["自己", "对方"].includes(a)) continue;
           const target = op === "浇水" && a === "对方" ? mine : s.id;
-          transact(
-            s.id,
-            target,
-            op,
-            Number(op === "浇水" ? b : a) - 1,
-            crops.findIndex((c) => c[0] === (op === "出售" ? a : b)),
-          );
+          if (
+            transact(
+              s.id,
+              target,
+              op,
+              Number(op === "浇水" ? b : a) - 1,
+              crops.findIndex((c) => c[0] === (op === "出售" ? a : b)),
+            )
+          )
+            success++;
         }
+        status(
+          s,
+          !commands.length
+            ? "没有识别到回复末尾的有效农场指令"
+            : success
+              ? "已执行 " + success + " / " + commands.length + " 条指令"
+              : "指令未执行，请检查格式、地块状态、余额和存储",
+        );
         if (chatRoot.querySelector('.mes[mesid="' + Number(index) + '"]'))
           try {
             ctx().updateMessageBlock?.(Number(index), m);
@@ -9601,6 +9661,15 @@
             "每茬 10 份，最多被摘 3 份。每茬可浇一次水，缩短 10% 生长期。离线只计算生长时间。",
           ),
         );
+        const last = latest.get(key());
+        if (last && enabled(last.id))
+          box.append(
+            el(
+              "small",
+              "",
+              "最近一轮 · " + names(last.id) + " · " + last.message,
+            ),
+          );
         for (const l of account().logs)
           box.append(
             el(
@@ -9791,7 +9860,7 @@
           "（" +
           details.join("、") +
           "）";
-        recordAction(before, actor, id, line);
+        return recordAction(before, actor, id, line);
       }
       function batch(id, op) {
         runBatch(mine, id, op);
