@@ -5588,11 +5588,16 @@ dialog.zs-modal .bx-body button.zs-primary {
   border-top: 1px solid var(--q-rule);
 }
 #blue-home .bf-garden {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
   background: var(--q-paper);
   color: var(--q-ink);
   text-align: center;
 }
 #blue-home .bf-garden > * {
+  width: 100%;
+  flex: none;
   max-width: 490px;
   margin: 0 auto;
   box-sizing: border-box;
@@ -5704,22 +5709,6 @@ dialog.zs-modal .bx-body button.zs-primary {
   color: #fff589;
   font-weight: 700;
 }
-#blue-home .bf-tools {
-  justify-content: space-around;
-  padding: 14px 8px 8px;
-}
-#blue-home .bf-tools button {
-  display: grid;
-  justify-items: center;
-  gap: 5px;
-  font-size: var(--q-small);
-  color: var(--q-ink);
-  border: 0;
-  background: none;
-}
-#blue-home .bf-tools .b-icon {
-  color: var(--b-theme);
-}
 #blue-home .bf-top {
   display: grid;
   grid-template-columns: 80px minmax(0, 1fr) 80px;
@@ -5800,47 +5789,170 @@ dialog.bf-modal .bf-line button:last-child {
   border-bottom: 1px solid var(--q-rule);
 }
 
-#blue-home .bf-bulk {
+dialog.bd-me > header button,
+dialog.bd-me .bd-cover button {
+  transition: opacity 0.36s ease;
+}
+dialog.bd-me.bd-cover-quiet > header button,
+dialog.bd-me.bd-cover-quiet .bd-cover button {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.bd-me > header button,
+  dialog.bd-me .bd-cover button {
+    transition: none;
+  }
+}
+#blue-home .bf-deck {
+  flex: 1 0 auto;
+  --rim: #80502e;
+  --ink: #55321e;
+  --page: #fff1ce;
+  --wood: #f4ce8d;
+  --light: #fff4cd;
+  --shade: #cb8749;
+  padding: 12px 12px 16px;
+  color: var(--ink);
+  border-top: 4px solid var(--rim);
+  background:
+    repeating-linear-gradient(
+      0deg,
+      #c88a4b 0 2px,
+      #ffdc9c 2px 4px,
+      transparent 4px 36px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      #f1bd77 0 37px,
+      #f5c480 37px 68px,
+      #f1bd77 68px 91px
+    );
+}
+body.bd-dark #blue-home .bf-deck {
+  --rim: #382416;
+  --ink: #ffebc3;
+  --page: #604831;
+  --wood: #805b3d;
+  --light: #ad8052;
+  --shade: #513421;
+  background: repeating-linear-gradient(
+    0deg,
+    #503424 0 2px,
+    #976445 2px 4px,
+    #73472e 4px 36px
+  );
+}
+#blue-home .bf-deck :is(button, .bf-note) {
+  border: 2px solid var(--rim);
+  border-radius: 4px;
+  box-sizing: border-box;
+  color: var(--ink);
+  background: var(--wood);
+  box-shadow:
+    0 3px var(--rim),
+    inset 0 3px var(--light),
+    inset 0 -3px var(--shade);
+}
+#blue-home .bf-deck .bf-bulk {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  padding: 12px 14px 0;
+  gap: 9px;
+  padding: 0;
 }
-#blue-home .bf-bulk button {
+#blue-home .bf-deck .bf-bulk button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 42px;
-  padding: 6px 3px;
-  border: 0;
-  border-radius: 12px;
+  gap: 5px;
+  min-height: 46px;
+  padding: 5px 2px;
   font-size: var(--q-small);
-  color: color-mix(in srgb, var(--b-theme) 62%, var(--q-ink));
-  background: color-mix(in srgb, var(--b-theme) 12%, var(--q-paper));
+  color: #233e51;
+  background: #97dfed;
+  box-shadow:
+    0 3px var(--rim),
+    inset 0 3px #dffffc,
+    inset 0 -4px #50afcc;
 }
-#blue-home .bf-bulk button:last-child {
-  color: color-mix(in srgb, #3dab62 62%, var(--q-ink));
-  background: color-mix(in srgb, #51b768 14%, var(--q-paper));
+#blue-home .bf-deck .bf-bulk button:last-child {
+  background: #ffe188;
+  color: #583618;
+  box-shadow:
+    0 3px var(--rim),
+    inset 0 3px #fff6cb,
+    inset 0 -4px #edac44;
 }
-#blue-home .bf-bulk button:disabled {
-  color: var(--q-ink);
-  background: var(--q-soft);
-  opacity: 0.52;
+#blue-home .bf-deck .bf-bulk button:disabled {
+  background: var(--page);
+  color: var(--ink);
+  opacity: 1;
+  box-shadow:
+    0 3px var(--rim),
+    inset 0 3px var(--light),
+    inset 0 -3px var(--shade);
 }
-#blue-home .bf-bulk button:active:not(:disabled) {
-  transform: translateY(1px);
+#blue-home .bf-deck .bf-bulk button:disabled > * {
+  opacity: 0.63;
 }
-#blue-home .bf-bulk .b-icon svg {
-  width: 18px;
-  height: 18px;
+#blue-home .bf-deck button:active:not(:disabled) {
+  transform: translateY(2px);
 }
-#blue-home .bf-bulk button > span:last-child {
+#blue-home .bf-deck .bf-bulk button > span:last-child {
   min-width: 20px;
-  border-radius: 12px;
-  background: var(--q-paper);
-  font-size: 11px;
+  padding: 0 2px;
   line-height: 20px;
+  background: #59382324;
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 600;
+}
+#blue-home .bf-deck .bf-tools {
+  padding: 12px 0;
+  gap: 7px;
+  align-items: stretch;
+}
+#blue-home .bf-deck .bf-tools button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  flex: 1 1 0;
+  padding: 9px 0;
+  min-width: 0;
+  font-size: var(--q-small);
+}
+#blue-home .bf-deck canvas.bf-pixel {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+#blue-home .bf-deck .bf-bulk canvas.bf-pixel {
+  width: 24px;
+  height: 24px;
+}
+#blue-home .bf-deck .bf-note {
+  background: var(--page);
+  padding: 10px 12px;
+  line-height: 1.65;
+  opacity: 1;
+  text-align: left;
+  font-size: var(--q-small);
+  overflow-wrap: anywhere;
+}
+#blue-home .bf-deck .bf-note::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 9px 3px 3px;
+  width: 6px;
+  height: 6px;
+  background: #b16437;
+  box-shadow:
+    0 2px #87452c,
+    0 -2px #ffbd58,
+    2px 0 #87452c,
+    -2px 0 #87452c;
 }
 #blue-look .dc-slots {
   display: grid;
