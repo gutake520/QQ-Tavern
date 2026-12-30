@@ -2826,92 +2826,12 @@
       user: "user-settings-button",
     };
     // Keep the host's prompt editor, permissions, confirmation and preset persistence.
-    function presetTools(panel) {
+    function mountPresetEditor() {
       const popup =
         document.getElementById("completion_prompt_manager_popup") ||
         document.getElementById("openai_prompt_manager_popup");
       popup?.classList.add("bd-prompt-editor");
-      function manage(row) {
-        const id = row.dataset.pmIdentifier;
-        const edit = row.querySelector(".prompt-manager-edit-action");
-        const detach = row.querySelector(".prompt-manager-detach-action");
-        const name = row.querySelector("[data-pm-name]")?.dataset.pmName || id;
-        const actions = [];
-        const run = (fn) => () => {
-          if (
-            !panel.isConnected ||
-            !panel.contains(row) ||
-            !panel.classList.contains("q-page") ||
-            row.dataset.pmIdentifier !== id
-          )
-            return notice("预设已刷新，请重新选择条目");
-          fn();
-        };
-        if (edit) actions.push(["编辑条目", "edit", run(() => edit.click())]);
-        if (detach) {
-          actions.push([
-            "从列表移除，保留条目",
-            "close",
-            run(() => detach.click()),
-          ]);
-          const select = panel.querySelector(
-            'select[id$="prompt_manager_footer_append_prompt"]',
-          );
-          const remove = select?.parentElement.querySelector(
-            ".menu_button.caution",
-          );
-          if (
-            remove &&
-            Array.from(select.options).some((o) => o.value === id)
-          ) {
-            actions.push([
-              "彻底删除条目",
-              "close",
-              run(() => {
-                if (!panel.contains(select) || !panel.contains(remove))
-                  return notice("请重新选择条目");
-                select.value = id;
-                if (select.value !== id)
-                  return notice("条目已变化，请重新选择");
-                remove.click();
-              }),
-            ]);
-          }
-        }
-        if (actions.length) sheet(name, actions);
-      }
-      function decorate() {
-        for (const controls of panel.querySelectorAll(
-          ".prompt_manager_prompt_controls",
-        )) {
-          const row = controls.closest("[data-pm-identifier]");
-          if (
-            !row?.dataset.pmIdentifier ||
-            controls.querySelector(".bd-prompt-tools") ||
-            !controls.querySelector(
-              ".prompt-manager-edit-action,.prompt-manager-detach-action",
-            )
-          )
-            continue;
-          controls.prepend(
-            btn(
-              "管理",
-              (e) => {
-                e.stopPropagation();
-                manage(row);
-              },
-              "",
-              "bd-prompt-tools",
-            ),
-          );
-        }
-      }
-      const observer = new MutationObserver(decorate);
-      observer.observe(panel, { childList: true, subtree: true });
-      decorate();
       return () => {
-        observer.disconnect();
-        panel.querySelectorAll(".bd-prompt-tools").forEach((n) => n.remove());
         if (popup?.classList.contains("openDrawer"))
           popup
             .querySelector(
@@ -2934,7 +2854,7 @@
       const ret = btn("返回蓝信", () => close(true), "", "blue bd-return");
       ret.id = "bd-return";
       ret.replaceChildren(icon("back"), el("span", "", title));
-      const cleanupPreset = key === "preset" ? presetTools(panel) : null;
+      const cleanupPreset = key === "preset" ? mountPresetEditor() : null;
       const opener = document.activeElement;
       const observer = new MutationObserver(() => {
         if (panel.classList.contains("openDrawer")) opened = true;
@@ -6465,7 +6385,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.17.3 · QQ-Tavern"),
+        el("small", "", "蓝信 3.17.4 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
