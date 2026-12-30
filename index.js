@@ -6423,7 +6423,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.17.9 · QQ-Tavern"),
+        el("small", "", "蓝信 3.18.0 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -6519,6 +6519,85 @@
         childList: true,
       });
     // One 40 × 56 pixel sprite, drawn back to front. No image requests.
+    // Base cut, matching bottom and shoes, then the three fabric colors.
+    const modernSets = {
+      宽松连帽卫衣: [
+        "卫衣",
+        "工装裤",
+        "运动鞋",
+        "#7294bd",
+        "#495569",
+        "#f7e4c3",
+      ],
+      针织马甲: ["毛衣", "长裤", "皮鞋", "#bd8d63", "#5a4645", "#6d4436"],
+      高领长风衣: ["西装", "长裤", "靴子", "#b38a62", "#343245", "#493640"],
+      水手服: ["衬衫", "百褶裙", "皮鞋", "#fff7eb", "#35467c", "#423747"],
+      吊带裙开衫: ["毛衣", "吊带裙摆", "皮鞋", "#f6e6cb", "#d47591", "#994d60"],
+      兔耳毛绒睡衣: ["毛衣", "睡裤", "拖鞋", "#f2b8c7", "#f2b8c7", "#fff6ef"],
+      浴袍: ["毛衣", "浴袍下摆", "拖鞋", "#b9dae7", "#b9dae7", "#679eb8"],
+      围巾针织衫: ["毛衣", "长裤", "靴子", "#e7cba3", "#5c6580", "#895542"],
+      猫咪连体睡衣: ["毛衣", "睡裤", "拖鞋", "#827a9e", "#827a9e", "#584f71"],
+    };
+    const classicSets = {
+      银纹玄衣: [
+        "窄袖劲装",
+        "暗纹袍摆",
+        "皂靴",
+        "#353751",
+        "#252338",
+        "#282436",
+      ],
+      青竹长衫: [
+        "交领长衫",
+        "暗纹袍摆",
+        "皂靴",
+        "#a9d7c1",
+        "#76aca0",
+        "#426961",
+      ],
+      狐裘披风: [
+        "云纹披风",
+        "暗纹袍摆",
+        "皂靴",
+        "#813755",
+        "#54354c",
+        "#4a3141",
+      ],
+      红衣劲装: ["窄袖劲装", "束脚裤", "皂靴", "#cc423c", "#483448", "#352735"],
+      云肩马面裙: [
+        "广袖襦衫",
+        "马面裙",
+        "绣鞋",
+        "#f3ddae",
+        "#92444b",
+        "#9b4958",
+      ],
+      飘带齐胸襦裙: [
+        "广袖襦衫",
+        "齐胸裙",
+        "绣鞋",
+        "#ffd5d6",
+        "#ac8bc9",
+        "#c57baa",
+      ],
+      汤泉浴衣: [
+        "交领长衫",
+        "暗纹袍摆",
+        "绣鞋",
+        "#eee8df",
+        "#d2e3e3",
+        "#968376",
+      ],
+      踏雪斗篷: [
+        "云纹披风",
+        "绣花长裙",
+        "皂靴",
+        "#6080ab",
+        "#364675",
+        "#483451",
+      ],
+      凤冠婚服: ["广袖襦衫", "马面裙", "绣鞋", "#cc303d", "#ad2035", "#98182d"],
+    };
     function drawShow(canvas, wear, blink = false, edge = "", peek = false) {
       const g = canvas.getContext("2d");
       g.clearRect(0, 0, 40, 56);
@@ -6559,11 +6638,21 @@
         [eye, e],
         [mouth, m],
         [acc, a],
-        [shirt, s],
-        [pants, p],
+        [style, s],
+        [bottom, p],
         [shoe, b],
         [, skin],
       ] = Object.values(wear);
+      const shirt = (modernSets[style] || classicSets[style])?.[0] || style,
+        pants =
+          {
+            工装裤: "长裤",
+            睡裤: "长裤",
+            浴袍下摆: "短裤",
+            吊带裙摆: "双层花边裙",
+            马面裙: "绣花长裙",
+            齐胸裙: "绣花长裙",
+          }[bottom] || bottom;
       const hd = tint(h, -0.28),
         hl = tint(h, 0.27),
         sd = tint(s, -0.22),
@@ -7269,6 +7358,339 @@
         }
         g.restore();
       }
+      // Details follow the selected pieces even after a partial change.
+      if (!edge) {
+        const cloth = {
+          k: ink,
+          s,
+          d: sd,
+          l: tint(s, 0.44),
+          p,
+          b: pd,
+          t: tint(p, 0.43),
+          w: white,
+          g: "#ffcf69",
+          a: "#e75560",
+          v: "#37436b",
+          j: "#497f77",
+        };
+        const trim = (x, y, ...rows) => mirror(x, y, rows, cloth);
+        const motif = (x, y, ...rows) => stamp(x, y, rows, cloth);
+        if (bottom === "工装裤")
+          trim(11, 44, "kkkkk", "ktttk", "kpbpk", "kpppk", "kbbbk");
+        if (bottom === "睡裤") trim(12, 47, ".t...t.", "ttttttt", "wwwwwww");
+        if (bottom === "吊带裙摆")
+          trim(12, 44, "..w...w.", ".wgw.wgw", "..w...w.");
+        if (bottom === "浴袍下摆") {
+          block(p, 11, 42, 18, 5);
+          r(pd, 11, 46, 18);
+          r(white, 12, 45, 16);
+          r(pd, 17, 42, 2, 5);
+        }
+        if (bottom === "马面裙") {
+          r(pd, 15, 42, 10, 7);
+          r(p, 16, 42, 8, 7);
+          trim(
+            10,
+            43,
+            ".g..g....g",
+            ".g..g...gg",
+            ".g..g..g.g",
+            "ggggg.g.g.",
+            "g..gg..g.g",
+            "gggggggggg",
+          );
+        }
+        if (bottom === "齐胸裙")
+          trim(
+            10,
+            42,
+            "...t.pppt.",
+            "...tppppt.",
+            "..tppppt.p",
+            "..tppppt.p",
+            ".tppppt.pp",
+            ".tppppt.pp",
+            "twwwwwwwww",
+          );
+        switch (style) {
+          case "宽松连帽卫衣":
+            trim(
+              7,
+              33,
+              ".kkkkdss...s.",
+              "klllsdsll..w.",
+              "klsssdsss..w.",
+              "klsssds..s.w.",
+              "kssssds....g.",
+              "kdsssds..dddd",
+              "kddddd..dssss",
+              ".kkkkk.dsssss",
+            );
+            break;
+          case "针织马甲":
+            trim(
+              8,
+              34,
+              ".wwwdsll.wwk",
+              "wwwwdssl..ww",
+              "www.dsssl..k",
+              "www.dlsdsl.l",
+              "www.dsldlsss",
+              "www.dslgldsl",
+              "lll.dldslsdl",
+              "www.dsssssss",
+            );
+            trim(13, 41, "dldldld");
+            break;
+          case "高领长风衣":
+            trim(
+              10,
+              33,
+              "..dlllkkkk",
+              "..dslldkkk",
+              "..dssldkkk",
+              "..dsllldkk",
+              "..dssldkkk",
+              "..dssldkkk",
+              "..dsgsdk.k",
+              "..dsssdkkk",
+              "..dsgsdk.k",
+              "..dsssdkkk",
+              "..dslssdk.",
+              "..dslssdk.",
+              ".kdslssdk.",
+              ".kdslssdk.",
+              "..kkkkkkk.",
+            );
+            break;
+          case "水手服":
+            trim(
+              12,
+              33,
+              "vvvvv...",
+              "vwwvvv..",
+              "vvvwvvv.",
+              "ssvvwvvv",
+              "ssssvvvv",
+              "ssssssvv",
+            );
+            trim(8, 39, "vvvvv", "wwwww", "vvvvv");
+            motif(16, 37, "aa....aa", "aaaaaaaa", "kkaaaakk", ".aa..aa.");
+            break;
+          case "吊带裙开衫":
+            trim(
+              12,
+              34,
+              "ssdlpp..",
+              "ssdlwppp",
+              "ssdlpppp",
+              "ssdlpppp",
+              "ssdlpppp",
+              "ssdlpppp",
+              "ssdlgppp",
+              "ssdlpppp",
+            );
+            break;
+          case "兔耳毛绒睡衣":
+          case "猫咪连体睡衣":
+            trim(8, 39, "wwwww", "lwlwl", "wwwww");
+            trim(
+              15,
+              34,
+              "...www",
+              "..wwww",
+              ".wwwwd",
+              ".wwwww",
+              "wwwwwd",
+              "wwwwww",
+              ".wwwwd",
+              "..wwww",
+            );
+            if (style === "猫咪连体睡衣")
+              motif(
+                29,
+                38,
+                "....kkk",
+                "....kwk",
+                "....klk",
+                "....ksk",
+                "...kssk",
+                "..kssk.",
+                "kkssk..",
+                "sssk...",
+                "kkk....",
+              );
+            break;
+          case "浴袍":
+          case "汤泉浴衣":
+            trim(
+              13,
+              33,
+              "wwl....",
+              ".wwl...",
+              "..wwl..",
+              "...wwl.",
+              "....wwl",
+              ".....ww",
+            );
+            r(sd, 13, 39, 14, 3);
+            r(white, 13, 39, 14);
+            motif(
+              15,
+              39,
+              ".www..ww.",
+              ".ldwwwdl.",
+              "..llwll..",
+              "..ld.ld..",
+              ".lw..ld..",
+              ".ld...w..",
+            );
+            break;
+          case "围巾针织衫":
+            trim(
+              12,
+              32,
+              "..kkkkkk",
+              ".kaaaaaa",
+              "kaggaaaa",
+              "kaaaagga",
+              ".kkkkkkk",
+            );
+            motif(
+              13,
+              36,
+              "kaaaak",
+              "kggggk",
+              "kaaaak",
+              "kaaaak",
+              "kggggk",
+              "kaaaak",
+              ".w.ww.",
+            );
+            trim(8, 37, ".l.l.", "l.l.l", ".l.l.");
+            break;
+          case "银纹玄衣":
+            trim(
+              9,
+              34,
+              "..l.l...w..",
+              "..lw.l...w.",
+              "..l.l.l...w",
+              "..w..l...w.",
+              ".ll.....w..",
+            );
+            trim(
+              11,
+              43,
+              "...l..w..",
+              "..l..l.w.",
+              "..w...l..",
+              ".l.l...l.",
+              "l...lllll",
+            );
+            break;
+          case "青竹长衫":
+            motif(
+              11,
+              40,
+              "......j..",
+              "..jj..j..",
+              "...jjj.jj",
+              ".....jjj.",
+              "....j....",
+              ".jj.j.j..",
+              "...jjj...",
+              "...j.....",
+              "..j......",
+            );
+            trim(9, 36, ".j..j", ".jjj.", "..j..");
+            break;
+          case "狐裘披风":
+            trim(
+              6,
+              32,
+              "....wwwwl.....",
+              "..wwwwwwwl....",
+              ".wwlwwwwwwwl..",
+              "kwlwwwwwlwwwww",
+              "kwwwwlw..lwwwl",
+              ".wlwl.....lwl.",
+              ".wd.......w...",
+            );
+            motif(18, 36, ".gg.", "gaag", ".gg.");
+            break;
+          case "红衣劲装":
+            trim(8, 36, "kkkkk", "ggggg", "kkkkk", "kdddk", "ggggg");
+            r(ink, 13, 39, 14, 3);
+            block("#f6b741", 19, 39, 2, 2);
+            motif(11, 40, ".gaaa", "..aad", ".aad.", ".ad..", "aa...", "d....");
+            break;
+          case "云肩马面裙":
+            trim(
+              7,
+              33,
+              "...jjjjgg....",
+              "..jggjjjjgg..",
+              ".jgwgjwgjjjgg",
+              "..jgjjjjjwgjj",
+              "...g..jgjjjjg",
+              ".......g.jgj.",
+              "..........g..",
+            );
+            break;
+          case "飘带齐胸襦裙":
+            r(pd, 13, 36, 14, 6);
+            r(white, 13, 37, 14);
+            r(p, 13, 38, 14, 4);
+            trim(
+              4,
+              36,
+              "...wwll.........",
+              "..wll......aa..g",
+              ".wll.......laaaa",
+              ".wl.........laaa",
+              ".wl........al...",
+              "..wl......al....",
+              "...wlllllal.....",
+              "....lllaal......",
+              "......al........",
+              ".....al.........",
+            );
+            break;
+          case "踏雪斗篷":
+            trim(
+              8,
+              32,
+              "..wwwwwwwwww",
+              ".wlssssssllw",
+              "wlsswssssssl",
+              "wsswwwsslllw",
+              "wlsswssllwws",
+              "wsssssllwsss",
+              "wllssllw....",
+              "wsslllw.....",
+              "wllwww......",
+            );
+            motif(18, 35, "gggg", "gwwg", ".gg.");
+            break;
+          case "凤冠婚服":
+            trim(
+              7,
+              33,
+              "...ggggkk....",
+              "..ggsgsggk...",
+              ".ggsgwgsagk..",
+              "..ggsgsgkagk.",
+              "...ggggk.agkk",
+              "....ggk...agg",
+              "....g......gg",
+            );
+            trim(6, 41, ".gggggg", "..gsgsg", "..ggggg");
+            break;
+        }
+      }
+
       // Hair silhouette and face.
       block(h, 7, 9, 26, 14);
       block(h, 9, 6, 22, 10);
@@ -7735,6 +8157,111 @@
         r(detail.l, 19, 20, 2);
       }
       if (acc === "腮红") mirror(10, 23, [".aaaa", "alal.", "aaa.."], detail);
+      if (style === "兔耳毛绒睡衣" || style === "猫咪连体睡衣") {
+        const cap = {
+          k: ink,
+          s,
+          d: sd,
+          l: tint(s, 0.5),
+          w: white,
+          a: "#e78799",
+        };
+        g.clearRect(8, 0, 24, 5);
+        r(ink, 12, 3, 16, 2);
+        r(cap.l, 13, 4, 14);
+        mirror(
+          4,
+          4,
+          [
+            "........kkkkkkkk",
+            "......kkllllllll",
+            "....kkllssssssss",
+            "...klsssdddddddd",
+            "..klssddkkkkkkkk",
+            ".klssdkk........",
+            ".klldk..........",
+            "klssk...........",
+            "klssk...........",
+            "klsdk...........",
+            "klsdk...........",
+            "klsdk...........",
+            "klsdk...........",
+            "kssdk...........",
+            "kssdk...........",
+            "kssdk...........",
+            "kssdk...........",
+            "kssdk...........",
+            "kdddk...........",
+            ".kkk............",
+          ],
+          cap,
+        );
+        if (style === "兔耳毛绒睡衣")
+          mirror(
+            6,
+            0,
+            [
+              "..kkkk...",
+              ".klllk...",
+              "klssssk..",
+              "klsaask..",
+              "klssaask.",
+              ".kssaask.",
+              ".kdssassk",
+              "..kdssssk",
+              "...kddddk",
+            ],
+            cap,
+          );
+        else
+          mirror(
+            5,
+            1,
+            [
+              ".kk......",
+              ".klk.....",
+              ".kslk....",
+              ".ksask...",
+              ".ksaask..",
+              "klsaaask.",
+              "klssssssk",
+              "kssdddssk",
+            ],
+            cap,
+          );
+      }
+      if (style === "凤冠婚服") {
+        const gold = {
+          k: "#7c3827",
+          g: "#efac32",
+          w: "#fff0a1",
+          a: "#c62642",
+          j: "#6fd4bd",
+        };
+        mirror(
+          5,
+          1,
+          [
+            "..............k",
+            ".....kgk.....kg",
+            "..kgk.g...g.kgw",
+            "...gwggk.gwgkga",
+            "..kgggggggjggga",
+            "...kgakgggwgggw",
+            "..ggggggkgkgkgg",
+            ".kgwgaggggggggg",
+            "..gkgkgkgkgkgkg",
+            "..g.g..........",
+            "..w.g..........",
+            "..g.w..........",
+            "..a.g..........",
+            "..a.a..........",
+            "....a..........",
+          ],
+          gold,
+        );
+      }
+
       if (edge) {
         // Reuse the dressed head only. Pivot it above a fixed shoulder and grip.
         const head = el("canvas");
@@ -7808,8 +8335,18 @@
         眼睛: ["圆眼", "星星眼", "下垂眼", "豆豆眼", "眯眯眼"],
         嘴巴: ["微笑", "猫猫嘴", "撇嘴", "露虎牙", "惊讶"],
         装饰: ["无", "猫耳", "耳机", "蝴蝶结", "眼镜", "腮红"],
-        上衣: ["卫衣", "衬衫", "毛衣", "西装"],
-        下装: ["短裤", "长裤", "百褶裙", "背带裤", "双层花边裙"],
+        上衣: ["卫衣", "衬衫", "毛衣", "西装", ...Object.keys(modernSets)],
+        下装: [
+          "短裤",
+          "长裤",
+          "百褶裙",
+          "背带裤",
+          "双层花边裙",
+          "工装裤",
+          "睡裤",
+          "浴袍下摆",
+          "吊带裙摆",
+        ],
         鞋子: ["运动鞋", "皮鞋", "靴子", "拖鞋"],
         肤色: ["肤色"],
       };
@@ -7817,8 +8354,14 @@
         ...options,
         发型: ["玉冠束发", "高马尾束带", "半束披发", "双环髻"],
         装饰: ["无", "步摇", "花钿", "腮红"],
-        上衣: ["交领长衫", "窄袖劲装", "广袖襦衫", "云纹披风"],
-        下装: ["暗纹袍摆", "束脚裤", "绣花长裙"],
+        上衣: [
+          "交领长衫",
+          "窄袖劲装",
+          "广袖襦衫",
+          "云纹披风",
+          ...Object.keys(classicSets),
+        ],
+        下装: ["暗纹袍摆", "束脚裤", "绣花长裙", "马面裙", "齐胸裙"],
         鞋子: ["皂靴", "绣鞋"],
       };
       const wardrobe = (state) => (state.classic ? classicOptions : options);
@@ -7879,10 +8422,20 @@
           const match = line
             .trim()
             .match(
-              /^(发型|眼睛|嘴巴|装饰|上衣|下装|鞋子|肤色)\s*[:：]\s*([\u4e00-\u9fff]+)?\s*[,，]?\s*(#\s*[0-9a-fA-F]{6})?$/,
+              /^(套装|发型|眼睛|嘴巴|装饰|上衣|下装|鞋子|肤色)\s*[:：]\s*([\u4e00-\u9fff]+)?\s*[,，]?\s*(#\s*[0-9a-fA-F]{6})?$/,
             );
           if (!match) continue;
           const [, key, part, color] = match;
+          if (key === "套装") {
+            const spec = (state.classic ? classicSets : modernSets)[part];
+            if (!spec) continue;
+            const [, lower, feet, topTone, lowerTone, footTone] = spec;
+            wear.上衣 = [part, color ? color.replace(/\s/g, "") : topTone];
+            wear.下装 = [lower, lowerTone];
+            wear.鞋子 = [feet, footTone];
+            changed = true;
+            continue;
+          }
           if (
             (!color && !part) ||
             (part && !wardrobe(state)[key].includes(part))
@@ -7918,6 +8471,12 @@
           state.classic
             ? "【古风专用】当前为古风衣柜。根据人物身份和场景自行搭配古风服饰，禁止现代造型。"
             : "【现代专用】当前为现代衣柜。禁止古风造型，不因提到古装、历史等内容切换时代。",
+          "可在块内第一行写「套装：款名」自动搭配上衣、下装和鞋子，后续可分部位调整。套装可选上衣列表从" +
+            (state.classic ? "银纹玄衣" : "宽松连帽卫衣") +
+            "起的九款。按性格、天气和情境挑选，" +
+            (state.classic
+              ? "汤泉浴衣限沐浴、踏雪斗篷适合寒天、凤冠婚服限婚仪。"
+              : "浴袍限洗浴、围巾针织衫适合寒天、猫咪连体睡衣适合睡前。"),
           "只可使用下列准确名称，禁止跨衣柜混搭。可选：" +
             names
               .slice(0, -1)
@@ -8121,7 +8680,7 @@
         v
           .replace(block, "")
           .replace(
-            /<QQ秀>\s*(?:(?:发型|眼睛|嘴巴|装饰|上衣|下装|鞋子|肤色)\s*[:：][^<>]*)?$/i,
+            /<QQ秀>\s*(?:(?:套装|发型|眼睛|嘴巴|装饰|上衣|下装|鞋子|肤色)\s*[:：][^<>]*)?$/i,
             "",
           )
           .trimEnd();
@@ -8197,7 +8756,7 @@
       hook("GENERATE_AFTER_DATA", (data) => {
         if (states[current()] && typeof data?.prompt === "string") {
           data.prompt = data.prompt.replace(
-            /<QQ秀>\s*(?:发型|眼睛|嘴巴|装饰|上衣|下装|鞋子|肤色)\s*[:：][^<>]*<\/QQ秀>/gi,
+            /<QQ秀>\s*(?:套装|发型|眼睛|嘴巴|装饰|上衣|下装|鞋子|肤色)\s*[:：][^<>]*<\/QQ秀>/gi,
             "",
           );
         }
