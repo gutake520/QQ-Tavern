@@ -4342,6 +4342,40 @@
       if (key === current()) zoneHooks.clear();
       zoneRefresh();
     }
+    // A status panel or more prose may follow a control block in the stream.
+    // Remove only its text range, preserving host elements and their listeners.
+    function maskInstruction(root, tag) {
+      const content = root.textContent;
+      if (!content.includes("<")) return;
+      const pattern = new RegExp(
+        "<" + tag + ">[^<>]*(?:</" + tag + ">|$)",
+        tag === "QQ秀" ? "gi" : "g",
+      );
+      const ranges = Array.from(content.matchAll(pattern), (m) => [
+        m.index,
+        m.index + m[0].length,
+      ]);
+      if (!ranges.length) return;
+      const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let offset = 0,
+        i = 0;
+      while (i < ranges.length && walk.nextNode()) {
+        const node = walk.currentNode,
+          end = offset + node.length;
+        let keep = "",
+          cursor = offset;
+        while (i < ranges.length && ranges[i][0] < end) {
+          const [a, b] = ranges[i];
+          if (a > cursor) keep += node.data.slice(cursor - offset, a - offset);
+          cursor = Math.min(end, b);
+          if (b > end) break;
+          i++;
+        }
+        if (cursor > offset)
+          node.data = keep + node.data.slice(cursor - offset);
+        offset = end;
+      }
+    }
     function setupSpace() {
       let pending = null,
         activePrompt = false;
@@ -4364,7 +4398,7 @@
         const e = C.eventTypes?.[k];
         if (e) C.eventSource.on(e, fn);
       }
-      const blocks = /<动态>([\s\S]*?)<\/动态>/g;
+      const blocks = /<动态>([^<>]*)<\/动态>/g;
       function clean(v) {
         if (typeof v !== "string" || !v.includes("<动态>")) return v;
         return v
@@ -4474,11 +4508,7 @@
           Number(id) === c.chat.length - 1 &&
           session.persona === zoneId()
         ) {
-          const tail =
-            raw.match(
-              /(?:\s*<(?:动态|QQ秀)>[^<>]*<\/(?:动态|QQ秀)>)+\s*$/,
-            )?.[0] || "";
-          const list = Array.from(tail.matchAll(blocks), (match) =>
+          const list = Array.from(raw.matchAll(blocks), (match) =>
             parse(match[1], session),
           )
             .filter(Boolean)
@@ -4501,16 +4531,7 @@
           text.querySelector("textarea")
         )
           return;
-        const pos = text.textContent.indexOf("<动态>");
-        if (pos < 0) return;
-        const walk = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
-        let at = 0;
-        while (walk.nextNode()) {
-          const n = walk.currentNode,
-            end = at + n.length;
-          if (end > pos) n.data = n.data.slice(0, Math.max(0, pos - at));
-          at = end;
-        }
+        maskInstruction(text, "动态");
       }
       document.addEventListener("visibilitychange", () => {
         if (!document.hidden && home.querySelector(".zs-space")) zoneRefresh();
@@ -6385,7 +6406,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.17.5 · QQ-Tavern"),
+        el("small", "", "蓝信 3.17.6 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -8105,20 +8126,9 @@
       function mask(message, text) {
         if (!states[current()] || message.getAttribute("is_user") !== "false")
           return;
+        if (text.querySelector("textarea")) return;
         for (const tag of text.querySelectorAll("qq秀")) tag.hidden = true;
-        const content = text.textContent;
-        const pos = content.search(/<QQ秀>/i);
-        if (pos < 0) return;
-        const tail = content.slice(pos);
-        if (!/^<QQ秀>[^<>]*(?:<\/QQ秀>)?\s*$/i.test(tail)) return;
-        const walk = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
-        let at = 0;
-        while (walk.nextNode()) {
-          const n = walk.currentNode,
-            end = at + n.length;
-          if (end > pos) n.data = n.data.slice(0, Math.max(0, pos - at));
-          at = end;
-        }
+        maskInstruction(text, "QQ秀");
       }
       hook("CHAT_CHANGED", () => {
         clear();
@@ -8187,7 +8197,9 @@
           typeof m.mes !== "string"
         )
           return;
-        const tail = m.mes.match(/<QQ秀>([^<>]*)<\/QQ秀>\s*$/i);
+        const outfitCommand = Array.from(
+          m.mes.matchAll(/<QQ秀>([^<>]*)<\/QQ秀>/gi),
+        ).pop();
         const next = clean(m.mes);
         if (Array.isArray(m.swipes))
           m.swipes.forEach((v, j) => {
@@ -8196,13 +8208,13 @@
         if (next === m.mes) return;
         m.mes = next;
         if (
-          tail &&
+          outfitCommand &&
           available() &&
           owner === child() &&
           Number(id) === c.chat.length - 1
         ) {
           owner = "";
-          apply(states[current()], tail[1]);
+          apply(states[current()], outfitCommand[1]);
         }
         if (chatRoot.querySelector('.mes[mesid="' + Number(id) + '"]')) {
           try {
@@ -8392,12 +8404,8 @@
           try {
             ctx().updateMessageBlock?.(Number(id), m);
           } catch {}
-        const tail =
-          raw.match(
-            /(?:\s*<(?:换头像|动态|农场|QQ秀)>[^<>]*<\/(?:换头像|动态|农场|QQ秀)>)+\s*$/,
-          )?.[0] || "";
         const picks = Array.from(
-          tail.matchAll(/<换头像>\s*([1-9]\d*)\s*<\/换头像>/g),
+          raw.matchAll(/<换头像>\s*([1-9]\d*)\s*<\/换头像>/g),
         );
         if (picks.length !== 1) return;
         const x = s.items[Number(picks[0][1]) - 1];
@@ -8428,16 +8436,7 @@
           text.querySelector("textarea")
         )
           return;
-        const pos = text.textContent.indexOf("<换头像>");
-        if (pos < 0) return;
-        const walk = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
-        let i = 0;
-        while (walk.nextNode()) {
-          const n = walk.currentNode;
-          i += n.length;
-          if (i > pos)
-            n.data = n.data.slice(0, Math.max(0, n.length + pos - i));
-        }
+        maskInstruction(text, "换头像");
       }
       async function square(file) {
         if (
@@ -9293,14 +9292,11 @@
           );
           return;
         }
-        const tail =
-          m.mes.match(
-            /(?:\s*<(?:农场|动态|QQ秀)>[^<>]*<\/(?:农场|动态|QQ秀)>)+\s*$/,
-          )?.[0] || "";
+        const raw = m.mes;
         clean(m);
         let success = 0;
         const commands = Array.from(
-          tail.matchAll(/<农场>([^<>]*)<\/农场>/g),
+          raw.matchAll(/<农场>([^<>]*)<\/农场>/g),
           (m) => m[1],
         )
           .flatMap((v) => v.split(/[\n;；]/))
@@ -9346,7 +9342,7 @@
         status(
           s,
           !commands.length
-            ? "没有识别到回复末尾的有效农场指令"
+            ? "回复中有农场标签，但未识别到完整的非空指令"
             : success
               ? "已执行 " + success + " / " + commands.length + " 条指令"
               : "指令未执行，请检查格式、地块状态、余额和存储",
@@ -9364,16 +9360,7 @@
           text.querySelector("textarea")
         )
           return;
-        const pos = text.textContent.indexOf("<农场>");
-        if (pos < 0) return;
-        const walk = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
-        let i = 0;
-        while (walk.nextNode()) {
-          const n = walk.currentNode;
-          i += n.length;
-          if (i > pos)
-            n.data = n.data.slice(0, Math.max(0, n.length + pos - i));
-        }
+        maskInstruction(text, "农场");
       }
       // Pixel artwork uses a fixed low-resolution grid for crisp edges at phone sizes.
       function paint(w, h) {
