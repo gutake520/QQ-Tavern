@@ -6158,121 +6158,63 @@ body.q-host .bd-prompt-editor .menu_button[id$="_entry_form_save"] {
   color: white !important;
   min-width: 72px;
 }
-body.q-host .bd-prompt-editor .menu_button[id$="_entry_form_save"]::after {
-  content: "保存";
-}
-body.q-host .q-page [class$="prompt_manager_footer"] {
-  flex-wrap: wrap !important;
-  gap: 5px;
-}
-body.q-host .q-page select[id$="prompt_manager_footer_append_prompt"] {
-  flex: 1 0 100%;
-  width: 100% !important;
-  min-width: 0;
-}
-body.q-host .q-page [id$="prompt_manager_list"] li[data-pm-identifier] {
-  grid-template-columns: minmax(0, 1fr) 84px 40px !important;
-  align-items: center;
-  box-sizing: border-box;
-  padding-right: 4px !important;
-  border-radius: 10px;
-}
-body.q-host .q-page [data-pm-name] {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
+
+/* Preserve native actions and the host's own drag/sort listeners. */
 body.q-host
   .q-page
-  .prompt_manager_prompt_controls:has(.bd-prompt-tools)
-  > span:is(
+  [id$="prompt_manager_list"]
+  .prompt_manager_prompt_controls
+  > :is(
+    .prompt-manager-toggle-action,
     .prompt-manager-edit-action,
-    .prompt-manager-detach-action,
-    .fa-solid:empty:not([class*="prompt-manager-"])
+    .prompt-manager-detach-action
   ) {
-  display: none !important;
-}
-body.q-host
-  .q-page
-  .prompt_manager_prompt_controls
-  .prompt-manager-toggle-action {
-  align-items: center;
-  justify-content: center;
-  width: 34px !important;
-  height: 36px !important;
-}
-body.q-host .q-page .bd-prompt-tools {
-  color: var(--b-theme) !important;
-  background: var(--q-soft) !important;
-  font: 500 13px sans-serif;
-  border-radius: 9px;
-  border: 0;
-  padding: 0;
-  width: 46px;
-  height: 36px;
-  cursor: pointer;
-}
-body.q-host .q-page ul[id$="prompt_manager_list"] {
-  padding-inline: 0 !important;
-  box-sizing: border-box;
-  width: 100%;
-}
-body.q-host .q-page [id$="prompt_manager_list"] [data-pm-name] {
-  white-space: normal !important;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-height: 1.45;
-  padding-right: 6px;
-}
-body.q-host
-  .q-page
-  .prompt_manager_prompt_controls
-  .prompt-manager-toggle-action {
-  color: var(--q-gray) !important;
-  text-shadow: none !important;
-}
-body.q-host
-  .q-page
-  .prompt_manager_prompt_controls
-  .prompt-manager-toggle-action.fa-toggle-on {
-  color: var(--b-theme) !important;
-}
-body.q-host .q-page [class$="prompt_manager_footer"] > .menu_button {
-  min-width: 32px;
+  pointer-events: auto !important;
+  touch-action: manipulation;
   min-height: 34px;
-  flex: 1;
-  margin: 0;
-  display: flex;
   align-items: center;
   justify-content: center;
 }
-body.q-host .q-page [class$="prompt_manager_footer"] > .menu_button.caution {
-  color: #d5525b !important;
-}
-body.q-host
-  .bd-prompt-editor
-  .menu_button:is(
-    [id$="_entry_form_close"],
-    [id$="_entry_form_reset"],
-    [id$="_entry_form_save"]
-  ) {
-  font-size: 0 !important;
-  min-width: 28%;
-  padding: 0 !important;
-}
-body.q-host .bd-prompt-editor .menu_button[id$="_entry_form_close"]::after {
-  content: "取消";
-}
-body.q-host .bd-prompt-editor .menu_button[id$="_entry_form_reset"]::after {
-  content: "重置";
-}
-body.q-host
-  .bd-prompt-editor
-  .menu_button:is(
-    [id$="_entry_form_close"],
-    [id$="_entry_form_reset"],
-    [id$="_entry_form_save"]
-  )::after {
-  font: 500 14px var(--mainFontFamily, sans-serif);
-  margin: 0;
+@media (max-width: 600px) {
+  body.q-host .q-page ul[id$="prompt_manager_list"] {
+    padding-inline: 0 !important;
+    box-sizing: border-box;
+  }
+  body.q-host .q-page ul[id$="prompt_manager_list"] li[data-pm-identifier] {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) 96px 32px !important;
+    box-sizing: border-box;
+    padding-inline-end: 3px !important;
+  }
+  body.q-host
+    .q-page
+    ul[id$="prompt_manager_list"]
+    li[data-pm-identifier]
+    > .drag-handle {
+    position: absolute !important;
+    left: 0;
+    top: 0;
+    width: 20px;
+    box-sizing: border-box;
+  }
+  body.q-host .q-page ul[id$="prompt_manager_list"] [data-pm-name] {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.q-host
+    .q-page
+    ul[id$="prompt_manager_list"]
+    .prompt_manager_prompt_controls
+    > span {
+    width: 32px !important;
+  }
+  body.q-host .q-page [class$="prompt_manager_footer"] {
+    flex-wrap: wrap !important;
+  }
+  body.q-host .q-page select[id$="prompt_manager_footer_append_prompt"] {
+    width: 100% !important;
+    flex-basis: 100%;
+    min-width: 0;
+  }
 }
