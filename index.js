@@ -3234,17 +3234,30 @@
           el(
             "small",
             "",
-            "按住左侧拖动排序，点名称编辑。前四项基础功能始终保留。",
+            "点名称修改显示名称和图标，按住左侧拖动排序。固定功能也能改名。",
           ),
           reorder(
             shortcuts,
             (s, j) =>
               btn(s.name || all.get(s.id)?.name || "暂不可用", () => {
                 let info = all.get(s.id);
-                const sub = modal("编辑快捷功能"),
+                const sub = modal("编辑快捷方式"),
                   input = el("input"),
                   grid = el("div", "bd-icons");
-                input.value = s.name || info?.name || "";
+                const original = info?.name || "";
+                input.value = s.name || original;
+                input.placeholder = original;
+                input.setAttribute("aria-label", "显示名称");
+                const nameRow = el("div", "bx-flex");
+                nameRow.append(el("strong", "", "显示名称"));
+                if (original)
+                  nameRow.append(
+                    btn("恢复原名", () => {
+                      input.value = original;
+                      input.focus();
+                      input.select();
+                    }),
+                  );
                 input.maxLength = 20;
                 let key = s.key || info?.key;
                 for (const k of Object.keys(shapes)) {
@@ -3261,12 +3274,21 @@
                   grid.append(b);
                 }
                 sub.box.append(
+                  nameRow,
                   input,
+                  el(
+                    "small",
+                    "",
+                    original ? "原功能 · " + original : "当前功能暂不可用",
+                  ),
+                  el("strong", "", "图标"),
                   grid,
                   btn(
                     "完成",
                     () => {
-                      s.name = input.value.trim();
+                      const label = input.value.trim();
+                      if (label && label !== original) s.name = label;
+                      else delete s.name;
                       s.key = key;
                       sub.d.close();
                       render();
@@ -3478,37 +3500,17 @@
           bio,
           el("div", "bd-stars", "Lv." + level + "  " + badges),
           progress,
-          el(
-            "small",
-            "",
-            "相伴第 " +
-              days() +
-              " 天 · 已记录 " +
-              data.floors +
-              " 楼 · 每 100 楼升级",
-          ),
+          el("small", "", "相伴第 " + days() + " 天"),
         );
-        const all = links(),
-          hint = {
-            preset: $("#settings_preset_openai option:checked")?.textContent,
-            api:
-              $("#chat_completion_source option:checked")?.textContent ||
-              $("#main_api option:checked")?.textContent,
-            format: $("#context_presets option:checked")?.textContent,
-          };
+        const all = links();
         for (const s of shortcuts) {
           const i = all.get(s.id);
           if (!i) continue;
           list.append(
-            line(
-              s.name || i.name,
-              s.key || i.key,
-              () => {
-                d.close();
-                i.run();
-              },
-              hint[s.id] || "",
-            ),
+            line(s.name || i.name, s.key || i.key, () => {
+              d.close();
+              i.run();
+            }),
           );
         }
         box.replaceChildren(hero, profile, list);
@@ -6421,7 +6423,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.17.7 · QQ-Tavern"),
+        el("small", "", "蓝信 3.17.8 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
