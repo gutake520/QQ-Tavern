@@ -6180,27 +6180,63 @@ body.q-host
     padding-inline: 0 !important;
     box-sizing: border-box;
   }
+  /* TT places cells explicitly in columns 1–4. ST normally floats the grip.
+     Keep a real grip column on both, collapsed when sorting is disabled. */
   body.q-host .q-page ul[id$="prompt_manager_list"] li[data-pm-identifier] {
-    position: relative;
-    grid-template-columns: minmax(0, 1fr) 96px 32px !important;
+    --bd-grip: 0px;
+    grid-template-columns: var(--bd-grip) minmax(0, 1fr) 96px minmax(
+        26px,
+        max-content
+      ) !important;
     box-sizing: border-box;
-    padding-inline-end: 3px !important;
+    width: 100%;
+    padding: 5px 4px !important;
+    align-items: center;
+  }
+  body.q-host
+    .q-page
+    ul[id$="prompt_manager_list"]
+    li[data-pm-identifier]:has(> .drag-handle.ui-sortable-handle) {
+    --bd-grip: 26px;
   }
   body.q-host
     .q-page
     ul[id$="prompt_manager_list"]
     li[data-pm-identifier]
     > .drag-handle {
-    position: absolute !important;
-    left: 0;
-    top: 0;
-    width: 20px;
+    grid-column: 1 !important;
+    position: static !important;
+    height: 100%;
     box-sizing: border-box;
+    justify-content: center;
+    padding: 0 !important;
   }
-  body.q-host .q-page ul[id$="prompt_manager_list"] [data-pm-name] {
+  body.q-host
+    .q-page
+    ul[id$="prompt_manager_list"]
+    li[data-pm-identifier]
+    > [data-pm-name] {
+    grid-column: 2 !important;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  body.q-host
+    .q-page
+    ul[id$="prompt_manager_list"]
+    li[data-pm-identifier]
+    > span:has(> .prompt_manager_prompt_controls) {
+    grid-column: 3 !important;
+    min-width: 0;
+  }
+  body.q-host
+    .q-page
+    ul[id$="prompt_manager_list"]
+    li[data-pm-identifier]
+    > .prompt_manager_prompt_tokens {
+    grid-column: 4 !important;
+    white-space: nowrap;
   }
   body.q-host
     .q-page
@@ -6208,6 +6244,8 @@ body.q-host
     .prompt_manager_prompt_controls
     > span {
     width: 32px !important;
+    margin: 0 !important;
+    box-sizing: border-box;
   }
   body.q-host .q-page [class$="prompt_manager_footer"] {
     flex-wrap: wrap !important;
