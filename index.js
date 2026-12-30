@@ -6423,7 +6423,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.17.8 · QQ-Tavern"),
+        el("small", "", "蓝信 3.17.9 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
