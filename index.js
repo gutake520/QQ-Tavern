@@ -4329,7 +4329,7 @@
         activePrompt = false;
       const promptKey = "blue_space_posts";
       const rules = [
-        "【蓝信空间】仅当你自己想分享时，在全部回复末尾另起一行追加一条或多条说说。完全可以不发。若有QQ秀指令，将动态放在它前面。",
+        "【蓝信空间】请尽量每轮都发一条新说说，有多个想法可连发。没有大事也可以写一句此刻的心情、随手观察或小吐槽。仅在确实不合情境或只能重复时略过。正文结束后每条另起一行，排在农场指令之后、换装和头像指令之前（如有）。",
         "用符合人物性格和所处时代的自然口吻。可以只发几个字、吐槽生活小事、连续碎碎念，重要的事可以长写。你有自己的生活，无须总围绕对话对象。不要复述剧情或泄露私聊隐私。",
         "正文、对话、旁白、番外和状态栏都不要提及这项功能、指令或操作。每条以</动态>结束，以<动态>开始，块内只写：可见范围｜说说正文｜配图描述。范围只选公开、仅你可见、仅自己可见、不给你看。你指当前聊天对象。配图仅用文字描绘画面，可用两个分号分隔多张。正文和配图可任选其一留空，保留两个分隔符。禁止代码围栏。",
       ].join("\n");
@@ -6365,7 +6365,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.17 · QQ-Tavern"),
+        el("small", "", "蓝信 3.17.1 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -7806,8 +7806,19 @@
           }),
         );
       }
+      function styled(state, wear) {
+        const saved = state[state.classic ? "classicStyled" : "styled"];
+        if (saved === true) return true;
+        const initial = outfit({ classic: state.classic });
+        return ["发型", "上衣", "下装", "鞋子"].some(
+          (k) =>
+            wear[k][0] !== initial[k][0] ||
+            wear[k][1].toLowerCase() !== initial[k][1].toLowerCase(),
+        );
+      }
       function apply(state, command) {
         const wear = outfit(state);
+        const alreadyStyled = styled(state, wear);
         let changed = false;
         for (const line of command.split(/[\n;；]/)) {
           const match = line
@@ -7827,6 +7838,8 @@
           changed = true;
         }
         if (changed) {
+          if (alreadyStyled || styled(state, wear))
+            state[state.classic ? "classicStyled" : "styled"] = true;
           state[state.classic ? "classicWear" : "wear"] = wear;
           store();
           render();
@@ -7835,10 +7848,11 @@
       function promptFor(state) {
         const wear = outfit(state);
         return [
-          "【蓝信·QQ秀】你可依照自己的喜好和当下想法自主选择外观或表情。无需每次更换，保持不变时不要输出任何指令。只由你决定。",
+          styled(state, wear)
+            ? "【蓝信·QQ秀】你可依照自己的喜好和当下想法自主选择外观或表情。无需每次更换，保持不变时不要输出任何指令。只由你决定。"
+            : "【蓝信·QQ秀｜首次换装必做】本轮必须在正文后输出一组换装指令。按你的性格、身份与审美搭配新造型，至少让发型、上衣、下装、鞋子中的一项款式或颜色与目前不同。只改表情、照抄当前造型或口头描述均不算完成。",
           "这项功能与故事完全隔离。严禁在正文、对话、旁白、内心独白、番外、状态栏等任何地方提及QQ秀、装扮操作、指令或选择理由。",
-          "仅需变化时，在所有内容结束后另起一行输出结束标记为 </QQ秀>、开始标记为 <QQ秀> 的唯一指令块。块内每行只写一个变化的部位，格式为 部位：款式，#六位十六进制颜色。颜色可省略，肤色只写色号。不要加代码围栏或解释。块内示例：",
-          "眼睛：星星眼，#566856\n肤色：#ffd8b5",
+          "换装时，在正文及其他附加内容之后、头像指令之前（如有）另起一行输出结束标记为 </QQ秀>、开始标记为 <QQ秀> 的唯一指令块。块内每行只写一个变化的部位，格式为 部位：款式，#六位十六进制颜色。颜色可省略，肤色只写色号。不要加代码围栏或解释。",
           state.classic
             ? "【古风专用】当前为古风衣柜。根据人物身份和场景自行搭配古风服饰，禁止现代造型。"
             : "【现代专用】当前为现代衣柜。禁止古风造型，不因提到古装、历史等内容切换时代。",
@@ -9065,10 +9079,12 @@
                 crops[b.type][0] +
                 (left(b)
                   ? minutes(left(b)) + "分" + (b.water ? "已浇" : "可浇")
-                  : b.taken
-                    ? "已被摘"
-                    : own
-                      ? "成熟"
+                  : own
+                    ? b.taken
+                      ? "成熟可收7份"
+                      : "成熟可收10份"
+                    : b.taken
+                      ? "已被摘"
                       : "可偷"),
           )
           .filter(Boolean);
@@ -9078,6 +9094,31 @@
       }
       function prompt(id) {
         const p = plot(id);
+        const choices = [];
+        const plots = (action, indices) => {
+          if (indices.length)
+            choices.push(
+              action + "(" + indices.map((n) => n + 1).join("、") + "号地)",
+            );
+        };
+        plots("收获", batchTargets(id, "收获"));
+        if (batchTargets(mine, "偷菜").length) choices.push("一键偷菜");
+        const empty = p.beds.slice(0, p.land).flatMap((b, n) => (b ? [] : [n]));
+        const rescue =
+          !p.seeds.some(Boolean) &&
+          !p.stock.some(Boolean) &&
+          !p.beds.some(Boolean);
+        const plantable = crops.filter(
+          (c, t) => p.seeds[t] || p.coins >= c[2] || (rescue && t === 0),
+        );
+        if (plantable.length)
+          plots("种植可选" + plantable.map((c) => c[0]).join("、"), empty);
+        plots("浇水|自己", batchTargets(id, "浇水"));
+        plots("浇水|对方", batchTargets(mine, "浇水"));
+        const goods = crops.filter((_, t) => p.stock[t] > 0);
+        if (goods.length)
+          choices.push("出售可选" + goods.map((c) => c[0]).join("、"));
+        if (p.land < 12 && p.coins >= price(p.land)) choices.push("开地");
         const log = account()
           .logs.filter((l) => l.actor === id || l.target === id)
           .slice(0, 4)
@@ -9085,15 +9126,25 @@
           .map((l) => l.line)
           .join("；");
         return [
-          "【蓝信农场】你可以按性格自主经营或不操作。仅在想操作时，正常回复结束后，其他附加指令之前，每行写一条，最多六条。不要在正文或状态栏展示指令。格式示例 <农场>种植|1|萝卜</农场>。标签中仅填以下一种操作，用竖线分隔。地号从1起。",
-          "种植|地号|作物名（自动买种）；收获|地号；浇水|自己或对方|地号（填自己、对方二选一）；一键偷菜（决定偷菜时只写一次 <农场>一键偷菜</农场>，摘取对方全部可偷地块，不用写地号）；出售|作物名；开地。每地成熟10份，限被偷一次3份。只可收种自己的田，可帮对方浇水。",
+          choices.length
+            ? "【蓝信农场｜本轮必做】每轮有可执行操作时，必须实际输出1至6条有效指令，不能只口头说做了。优先收获、一次偷完可偷的菜，再考虑播种、浇水、出售或开地。依次执行，注意余额和地块变化，不重复操作。本轮可做：" +
+              choices.join("；")
+            : "【蓝信农场】本轮暂无可执行操作，不输出农场指令。",
+          ...(choices.length
+            ? [
+                "正文结束后，其他附加内容之前，每行一条，每条以</农场>结束、以<农场>开始。块内只写以下一种格式，地号用从1开始的整数，不写括号、单位或说明。不要在正文或状态栏展示指令。",
+                "种植|地号|作物名（先用种子，没有则自动买种）；收获|地号；浇水|自己或对方|地号（自己、对方二选一）；一键偷菜（只写一次，摘取对方全部可偷地块，不写地号）；出售|作物名；开地。每地成熟10份，限被偷一次3份。只可收种自己的田，可帮对方浇水。",
+              ]
+            : []),
           "你有" +
             p.coins +
             "金币，" +
             (p.land === 12 ? "土地全开" : "下块地" + price(p.land) + "金币") +
-            "。作物名/种价/分钟/库存：" +
+            "。作物名/种价/分钟/库存/种子数：" +
             crops
-              .map(([name, m, c], i) => [name, c, m, p.stock[i]].join("/"))
+              .map(([name, m, c], i) =>
+                [name, c, m, p.stock[i], p.seeds[i]].join("/"),
+              )
               .join("，"),
           report(id),
           report(mine),
