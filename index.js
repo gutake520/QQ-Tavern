@@ -3401,6 +3401,20 @@
     function personal() {
       const { box, d, top } = modal("个人主页", "bd-me");
       sideMotion(d, -1);
+      let fadeTimer;
+      function revealCoverTools() {
+        clearTimeout(fadeTimer);
+        d.classList.remove("bd-cover-quiet");
+        fadeTimer = setTimeout(() => d.classList.add("bd-cover-quiet"), 5000);
+      }
+      d.addEventListener("close", () => clearTimeout(fadeTimer), {
+        once: true,
+      });
+      top.addEventListener("click", revealCoverTools);
+      d.addEventListener("keydown", (e) => {
+        if (e.key === "Tab") revealCoverTools();
+      });
+      revealCoverTools();
       top.prepend(btn("编辑功能", () => editLinks(draw), "edit"));
       const foot = el("footer");
       function draw() {
@@ -3408,6 +3422,7 @@
           hero = el("div", "bd-cover"),
           profile = el("section", "bd-id"),
           list = el("div", "bd-menu");
+        hero.addEventListener("click", revealCoverTools);
         hero.append(btn("更换封面", () => appearance("global"), "image"));
         const face = btn("切换身份", pickPersona, "", "bd-face");
         face.replaceChildren(personaImage(personas?.user_avatar, ctx().name1));
@@ -6406,7 +6421,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.17.6 · QQ-Tavern"),
+        el("small", "", "蓝信 3.17.7 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -8702,6 +8717,7 @@
     }
     const farm = setupFarm();
     function setupFarm() {
+      const maxFarmActions = 20;
       // name, minutes, seed cost, sale price per unit, sprite colours and pattern
       const crops = [
         [
@@ -9170,7 +9186,9 @@
           .join("；");
         return [
           choices.length
-            ? "【蓝信农场｜本轮必做】每轮有可执行操作时，必须实际输出1至6条有效指令，不能只口头说做了。优先收获、一次偷完可偷的菜，再考虑播种、浇水、出售或开地。依次执行，注意余额和地块变化，不重复操作。本轮可做：" +
+            ? "【蓝信农场｜本轮必做】每轮有可执行操作时，必须实际输出1至" +
+              maxFarmActions +
+              "条有效指令，不能只口头说做了。优先收获、一次偷完可偷的菜，再考虑播种、浇水、出售或开地。依次执行，注意余额和地块变化，不重复操作。本轮可做：" +
               choices.join("；")
             : "【蓝信农场】本轮暂无可执行操作，不输出农场指令。",
           ...(choices.length
@@ -9302,7 +9320,7 @@
           .flatMap((v) => v.split(/[\n;；]/))
           .map((v) => v.trim())
           .filter(Boolean)
-          .slice(0, 6);
+          .slice(0, maxFarmActions);
         for (const command of commands) {
           const args = command.split(/[|｜]/).map((a) => a.trim()),
             [op, a, b] = args;
@@ -9381,6 +9399,42 @@
           );
         }
         return { node, rect, stamp };
+      }
+      function farmIcon(key) {
+        const { node, stamp } = paint(16, 16);
+        const palette = {
+          k: "#593629",
+          w: "#fff9dd",
+          a: "#ffde87",
+          b: "#e8a74f",
+          c: "#bb6f38",
+          d: "#8d4828",
+          g: "#74bd45",
+          l: "#c1eb62",
+          s: "#337442",
+          r: "#ea5938",
+          p: "#ffb781",
+          B: "#255976",
+          t: "#4597c7",
+          u: "#76d9ef",
+          f: "#ff8150",
+        };
+        const stamps = {
+          farmDrop:
+            ".......BB/......BuuB/......BuuB/.....BuwuuB/....BuwwuuuB/....BuwuuuuB/...BuwuuuuuutB/...BuwuuuuuutB/..BuwwuuuuuutB/..BuwuuuuuuutB/..BuuuuuuuuttB/...BuuuuuutttB/...BttttttttB/....BBttttBB/......BBBB",
+          farmBasket:
+            "......kkkk/.....kaabbk/....kbk..kbk/....kk....kk/..sskk.g..kkss/.slggskgksgggls/.sgskrrrkrrrks/.kkkrfrrkrrfrkk/kwwaaaaaaaaaaabk/kbbbbbbbbbbbbcck/.kkckckckckckkk/.kbabababababck/.kcbcbcbcbcbcck/..kcbcbcbcbcck/..kddddddddddk/...kkkkkkkkkk",
+          sprout:
+            "......ss...sss/.....slgs.slggs/.....sgggsggss/..kkkkksgsskkk/..kwwwwgswwwwk/..kaaaaaaaaaak/..kbbbbbbbbbbk/..kawwsssswwak/..kawslggsswak/..kawwssggswak/..kawwrfrwwwak/..kawwwrwwwwak/..kaaaaaaaaaak/..kbbbbbbbbbbk/..kcccccccccck/..kkkkkkkkkkkk",
+          boxFarm:
+            "....kkkkkkkkkk/...kawwwwwwwkbk/..kaabbbbbbkbbk/.kaabbbbbbkbbck/kkkkkkkkkkkkccck/kwaaaaaaaabkcbck/kbkkkkkkkkbkbbck/kbkaabbcckbkccck/kbkcabbbackbkbck/kbkccabbakbkccck/kbkbccaabkbkbcck/kbkbbccbakbkcck/kbkkkkkkkkbkck/kabbbbbbbbckk/kcccccccccck/kkkkkkkkkkkk",
+          people:
+            "...kkkk/..kwwaak/.kbaaaabk..kkk/kwwaaaaabkkwwwk/.kddddddkkrttrrk/.kdppppdkkddddk/.kpkppkpkdppppdk/.kppppppkkpkpkpk/..kppppkkkppppk/.kskaaksk.kkkk/kggkwwkggkbrbrk/kgsggggsgkbrbrbk/kpsggggspkrrrrpk/.kksssssskkkkkkk/..kkkkkkk",
+          back: ".......kk..kk/......kfrkkck/.....kffrrkck/....kfffrrrkk/...kffffrrrrk/..kffffrrrrrrk/.kffrrrrrrrrrrk/krrrrrrrrrrrrrrk/.kkkkkkkkkkkkkk/..kaawwwwwwwbk/..kattakkkwak/..kattakckwak/..kaaaakbcwwbk/..kbbbbkckbbbk/..kkkkkkkkkkkk",
+        };
+        stamp(0, 0, stamps[key], palette);
+        node.className = "bf-pixel";
+        return node;
       }
       function landscape() {
         const { node, rect: r } = paint(180, 45);
@@ -9916,15 +9970,11 @@
             ? ["收获", "一键收菜", "farmBasket"]
             : ["偷菜", "一键偷菜", "farmBasket"],
         ].map(([op, label, k]) => {
-          const action = btn(
-            label,
-            () => {
-              if (box.isConnected) batch(id, op);
-            },
-            k,
-          );
+          const action = btn(label, () => {
+            if (box.isConnected) batch(id, op);
+          });
           const count = el("span");
-          action.append(el("span", "", label), count);
+          action.replaceChildren(farmIcon(k), el("span", "", label), count);
           bulk.append(action);
           return () => {
             const n = batchTargets(id, op).length;
@@ -9981,8 +10031,8 @@
             farmTimer = setTimeout(draw, Math.min(30000, ...wait) + 30);
         }
         const shortcut = (title, k, fn) => {
-          const b = btn(title, fn, k);
-          b.append(el("span", "", title));
+          const b = btn(title, fn);
+          b.replaceChildren(farmIcon(k), el("span", "", title));
           tools.append(b);
         };
         shortcut("种子店", "sprout", () => shop("种子店"));
@@ -9993,11 +10043,13 @@
             visiting = "";
             show();
           });
-        box.append(top, scene, grid, bulk, tools);
+        const deck = el("div", "bf-deck");
+        deck.append(bulk, tools);
+        box.append(top, scene, grid, deck);
         const last = account().logs.find(
           (l) => own || l.target === id || l.actor === id,
         );
-        box.append(
+        deck.append(
           el(
             "div",
             "bf-note",
