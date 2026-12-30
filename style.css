@@ -6072,3 +6072,207 @@ body.blue-on.bl-self-decorated
   background-size: var(--b-decoSize) var(--b-decoSize) !important;
   padding-block: var(--b-decoSize) !important;
 }
+
+/* The host mounts this editor next to the settings stack, outside our page. */
+body.blue-on.q-host
+  .bd-prompt-editor:is(
+    #completion_prompt_manager_popup,
+    #openai_prompt_manager_popup
+  ).drawer-content.openDrawer {
+  position: fixed !important;
+  z-index: 3060 !important;
+  inset: var(--blue-top) 0 auto !important;
+  width: var(--q-wide) !important;
+  max-width: 100vw !important;
+  height: calc(
+    var(--blue-height, 100dvh) - var(--blue-top) - var(--blue-bottom)
+  ) !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  margin: 0 auto !important;
+  box-sizing: border-box;
+  padding: 12px !important;
+  overflow: auto !important;
+  overscroll-behavior: contain;
+  pointer-events: auto !important;
+  visibility: visible !important;
+  background: var(--q-paper) !important;
+  color: var(--q-ink) !important;
+  --SmartThemeBodyColor: var(--q-ink);
+  --SmartThemeBorderColor: var(--q-rule);
+  border: 0 !important;
+  border-radius: 0 !important;
+  text-shadow: none !important;
+  font-size: var(--b-ui);
+  color-scheme: light;
+}
+body.q-host.bd-dark .bd-prompt-editor.openDrawer {
+  color-scheme: dark;
+}
+body.q-host
+  .bd-prompt-editor
+  :is([id$="_popup_edit"], [id$="_popup_inspect"], form) {
+  height: auto !important;
+  min-height: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+}
+body.q-host
+  .bd-prompt-editor
+  :is(
+    input:not([type="checkbox"]),
+    textarea,
+    select,
+    .select2-selection,
+    .menu_button
+  ) {
+  min-width: 0;
+  max-width: 100%;
+  background: var(--q-soft) !important;
+  color: var(--q-ink) !important;
+  border: 1px solid var(--q-rule) !important;
+  border-radius: 10px !important;
+  text-shadow: none !important;
+}
+body.q-host .bd-prompt-editor textarea[id$="_entry_form_prompt"] {
+  min-height: 32dvh !important;
+  width: 100%;
+  line-height: 1.55;
+  padding: 12px;
+}
+body.q-host .bd-prompt-editor [class$="popup_entry_form_footer"] {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  gap: 10px;
+  background: var(--q-paper);
+  padding: 10px 0;
+  display: flex;
+}
+body.q-host .bd-prompt-editor [class$="popup_entry_form_footer"] .menu_button {
+  min-width: 42px;
+  min-height: 40px;
+}
+body.q-host .bd-prompt-editor .menu_button[id$="_entry_form_save"] {
+  background: var(--b-theme) !important;
+  color: white !important;
+  min-width: 72px;
+}
+body.q-host .bd-prompt-editor .menu_button[id$="_entry_form_save"]::after {
+  content: "保存";
+}
+body.q-host .q-page [class$="prompt_manager_footer"] {
+  flex-wrap: wrap !important;
+  gap: 5px;
+}
+body.q-host .q-page select[id$="prompt_manager_footer_append_prompt"] {
+  flex: 1 0 100%;
+  width: 100% !important;
+  min-width: 0;
+}
+body.q-host .q-page [id$="prompt_manager_list"] li[data-pm-identifier] {
+  grid-template-columns: minmax(0, 1fr) 84px 40px !important;
+  align-items: center;
+  box-sizing: border-box;
+  padding-right: 4px !important;
+  border-radius: 10px;
+}
+body.q-host .q-page [data-pm-name] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+body.q-host
+  .q-page
+  .prompt_manager_prompt_controls:has(.bd-prompt-tools)
+  > span:is(
+    .prompt-manager-edit-action,
+    .prompt-manager-detach-action,
+    .fa-solid:empty:not([class*="prompt-manager-"])
+  ) {
+  display: none !important;
+}
+body.q-host
+  .q-page
+  .prompt_manager_prompt_controls
+  .prompt-manager-toggle-action {
+  align-items: center;
+  justify-content: center;
+  width: 34px !important;
+  height: 36px !important;
+}
+body.q-host .q-page .bd-prompt-tools {
+  color: var(--b-theme) !important;
+  background: var(--q-soft) !important;
+  font: 500 13px sans-serif;
+  border-radius: 9px;
+  border: 0;
+  padding: 0;
+  width: 46px;
+  height: 36px;
+  cursor: pointer;
+}
+body.q-host .q-page ul[id$="prompt_manager_list"] {
+  padding-inline: 0 !important;
+  box-sizing: border-box;
+  width: 100%;
+}
+body.q-host .q-page [id$="prompt_manager_list"] [data-pm-name] {
+  white-space: normal !important;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.45;
+  padding-right: 6px;
+}
+body.q-host
+  .q-page
+  .prompt_manager_prompt_controls
+  .prompt-manager-toggle-action {
+  color: var(--q-gray) !important;
+  text-shadow: none !important;
+}
+body.q-host
+  .q-page
+  .prompt_manager_prompt_controls
+  .prompt-manager-toggle-action.fa-toggle-on {
+  color: var(--b-theme) !important;
+}
+body.q-host .q-page [class$="prompt_manager_footer"] > .menu_button {
+  min-width: 32px;
+  min-height: 34px;
+  flex: 1;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+body.q-host .q-page [class$="prompt_manager_footer"] > .menu_button.caution {
+  color: #d5525b !important;
+}
+body.q-host
+  .bd-prompt-editor
+  .menu_button:is(
+    [id$="_entry_form_close"],
+    [id$="_entry_form_reset"],
+    [id$="_entry_form_save"]
+  ) {
+  font-size: 0 !important;
+  min-width: 28%;
+  padding: 0 !important;
+}
+body.q-host .bd-prompt-editor .menu_button[id$="_entry_form_close"]::after {
+  content: "取消";
+}
+body.q-host .bd-prompt-editor .menu_button[id$="_entry_form_reset"]::after {
+  content: "重置";
+}
+body.q-host
+  .bd-prompt-editor
+  .menu_button:is(
+    [id$="_entry_form_close"],
+    [id$="_entry_form_reset"],
+    [id$="_entry_form_save"]
+  )::after {
+  font: 500 14px var(--mainFontFamily, sans-serif);
+  margin: 0;
+}
