@@ -2515,7 +2515,7 @@ body.blue-on
   #blue-home
   :is(
     .b-info small,
-    .b-info span,
+    .b-info > span,
     .bd-title small,
     .bd-line small,
     nav button span:last-child
