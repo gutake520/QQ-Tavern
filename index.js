@@ -6454,7 +6454,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.18.5 · QQ-Tavern"),
+        el("small", "", "蓝信 3.19.0 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -6629,9 +6629,24 @@
       ],
       凤冠婚服: ["广袖襦衫", "马面裙", "绣鞋", "#cc303d", "#ad2035", "#98182d"],
     };
-    function drawShow(canvas, wear, blink = false, edge = "", peek = false) {
+    function drawShow(
+      canvas,
+      wear,
+      blink = false,
+      edge = "",
+      peek = false,
+      pose = "",
+      tick = 0,
+    ) {
       const g = canvas.getContext("2d");
       g.clearRect(0, 0, 40, 56);
+      const sleeping = pose === "sleep",
+        resting = pose === "sit" || sleeping;
+      g.save();
+      if (resting) g.translate(0, 6);
+      if (pose === "walk" && tick % 4 === 2) g.translate(0, -1);
+      if (pose === "lift")
+        g.translate(tick % 4 === 0 ? 1 : tick % 4 === 2 ? -1 : 0, -1);
       const ink = "#32283f",
         white = "#fffaf2";
       function tint(c, t) {
@@ -7722,6 +7737,11 @@
         }
       }
 
+      g.save();
+      if (sleeping) {
+        blink = true;
+        g.translate(0, Math.round(1 - Math.cos((tick * Math.PI) / 9)));
+      }
       // Hair silhouette and face.
       block(h, 7, 9, 26, 14);
       block(h, 9, 6, 22, 10);
@@ -8293,6 +8313,7 @@
         );
       }
 
+      g.restore();
       if (edge) {
         // Reuse the dressed head only. Pivot it above a fixed shoulder and grip.
         const head = el("canvas");
@@ -8359,6 +8380,222 @@
         stamp(0, 37, [...fingers].reverse(), palette);
         g.restore();
       }
+      // Articulate the limbs on the same pixel grid as the wardrobe.
+      if (pose && !edge) {
+        const cloth = {
+          k: ink,
+          s,
+          d: sd,
+          l: tint(s, 0.35),
+          f: skin,
+          h: shadow,
+          w: white,
+          b,
+          c: bl,
+          v: tint(b, -0.33),
+          p,
+          t: pd,
+          u: tint(p, 0.32),
+          g: gold,
+        };
+        const robe = han && pants !== "束脚裤";
+        const skirt = robe || pants.includes("裙") || bottom === "浴袍下摆";
+        const short = pants === "短裤" || skirt;
+        const high = shoe === "靴子" || shoe === "皂靴";
+        const sole = shoe === "运动鞋" ? white : cloth.v;
+        if (resting) {
+          // Knees bend forward, soles face the viewer, hands rest on the lap.
+          g.clearRect(0, 43, 40, 14);
+          block(pd, 11, 42, 18, 5);
+          mirror(
+            9,
+            41,
+            ["..kkkkkkk", "..kuuuupk", ".kupppppt", ".kppppppt", ".kttttttt"],
+            cloth,
+          );
+          if (skirt) {
+            r(p, 12, 42, 16, 3);
+            r(robe ? gold : white, 12, 44, 16);
+            mirror(12, 42, [".t..u...", ".t..u..."], cloth);
+          }
+          mirror(
+            7,
+            38,
+            [
+              ".kllssk..",
+              ".kssssk..",
+              ".kssddkk.",
+              ".kddkffhk",
+              "..kkkffhk",
+              ".....kkk.",
+            ],
+            cloth,
+          );
+          mirror(
+            9,
+            43,
+            [
+              "..kkkkkk.",
+              ".kbccbbk.",
+              "kbbbbbbbk",
+              "kvvvvvvvk",
+              "kvccvccvk",
+              ".kvvvvvk.",
+              "..kkkkk..",
+            ],
+            cloth,
+          );
+          if (sleeping) {
+            const rise = Math.floor(tick / 3) % 6;
+            const z = (x, y) =>
+              stamp(
+                x,
+                y,
+                [
+                  "wwwww.",
+                  "kkkkkw",
+                  "...kw.",
+                  "..kw..",
+                  ".kw...",
+                  "kkkkkw",
+                  ".wwwww",
+                ],
+                { k: "#596587", w: white },
+              );
+            z(33, -1 - rise);
+            if (rise < 4) z(30, 7 - rise);
+          }
+        } else {
+          const lift = pose === "lift";
+          const stride = (lift ? [1, 0, -1, 0] : [0, 1, 1, 0, 0, -1, -1, 0])[
+            tick % (lift ? 4 : 8)
+          ];
+          const cut = robe ? 50 : skirt ? 48 : 45;
+          g.clearRect(0, cut, 40, 56 - cut);
+          if (lift && robe) {
+            g.clearRect(0, 45, 12, 5);
+            g.clearRect(28, 45, 12, 5);
+            mirror(11, 45, ["k", "k", "k", "k", "k"], cloth);
+          }
+          for (const side of [-1, 1]) {
+            const swing = stride * side;
+            const raised = swing > 0;
+            const outward = lift
+              ? raised
+                ? 5
+                : 2
+              : swing === 0
+                ? 0
+                : raised
+                  ? 2
+                  : -1;
+            const x = (side < 0 ? 12 : 21) + side * outward;
+            const y = 50 - (raised ? (lift ? 4 : 2) : lift ? 1 : 0);
+            // Segment the knee and shin so lifted boots stay attached.
+            if (raised && lift && !skirt) {
+              block(short ? skin : p, side < 0 ? 9 : 24, 44, 7, 3);
+            }
+            if (!robe) {
+              for (let j = cut; j <= y + 1; j++) {
+                const left =
+                  x -
+                  side *
+                    Math.round(
+                      (outward * Math.max(0, y - j)) / Math.max(1, y - cut + 1),
+                    );
+                const tone = high && j >= y - 3 ? b : short ? skin : p;
+                r(ink, left - 1, j, 9);
+                r(tone, left, j, 7);
+                r(tone === b ? cloth.v : short ? shadow : pd, left + 5, j, 2);
+              }
+            }
+            const shoeRows = [
+              ".kkkkkkk.",
+              "kbbccbbbk",
+              "kbbbbbbvk",
+              "kvvvvvvvk",
+              "kwwwwwwwk",
+              ".kkkkkkk.",
+            ];
+            if (shoe === "拖鞋") shoeRows[1] = "kffffffhk";
+            if (shoe === "绣鞋") shoeRows[2] = "kbbgwgbvk";
+            stamp(x - 1, y, shoeRows, { ...cloth, w: sole });
+            g.save();
+            if (side > 0) {
+              g.translate(40, 0);
+              g.scale(-1, 1);
+            }
+            if (lift) {
+              // Above the elbow the sleeve stays attached to the shoulder.
+              g.clearRect(0, 35, 12, 10);
+              stamp(
+                4,
+                34,
+                [
+                  "....kkkkk",
+                  "...klsssk",
+                  "..klssssk",
+                  ".kssssdkk",
+                  "kssssdkk.",
+                  "kddddk...",
+                  "kkkkk....",
+                ],
+                cloth,
+              );
+              if (raised)
+                stamp(
+                  0,
+                  33,
+                  [
+                    ".kkk.....",
+                    "kfffkk...",
+                    "kffhkskk.",
+                    ".kkkdlssk",
+                    "...kddssk",
+                    "....kkksk",
+                    ".......kk",
+                  ],
+                  cloth,
+                );
+              else
+                stamp(
+                  2,
+                  38,
+                  ["..ksssk", ".kdddk.", "kfffk..", "kffhk..", ".kkk..."],
+                  cloth,
+                );
+            } else if (swing !== 0) {
+              const reach = raised ? 1 : -1;
+              if (!han) {
+                g.clearRect(6, 37, 7, 8);
+                r(ink, 7, 37, 7);
+                r(s, 8, 37, 5);
+                r(ink, 12, 38, 1, 7);
+              }
+              stamp(
+                7 + reach,
+                raised ? 37 : 38,
+                [
+                  ".kllssk",
+                  ".kssssk",
+                  ".ksssdk",
+                  ".kddddk",
+                  ".kfffhk",
+                  ".khhhhk",
+                  "..kkkk.",
+                ],
+                cloth,
+              );
+            }
+            g.restore();
+          }
+          if (lift) {
+            const yy = 24 + (tick % 3);
+            mirror(1, yy, [".ww..", "...ww", ".....", "ww..."], cloth);
+          }
+        }
+      }
+      g.restore();
     }
     function setupPixelShow() {
       const options = {
@@ -8545,6 +8782,98 @@
       let peeking = false,
         peekTimer,
         beats = 0;
+      // Idle motion is transient. Only explicit dragging changes the saved anchor.
+      let pose = "",
+        tick = 0,
+        actionTimer,
+        walkX = null;
+      const random = (min, max) =>
+        min + Math.floor(Math.random() * (max - min + 1));
+      function canMove() {
+        return (
+          shown &&
+          visible() &&
+          current() === shown &&
+          !document.hidden &&
+          !reduce.matches
+        );
+      }
+      function setPose(next) {
+        clearTimeout(actionTimer);
+        pose = next;
+        tick = 0;
+        if (next) doll.dataset.pose = next;
+        else delete doll.dataset.pose;
+      }
+      function idle() {
+        setPose("");
+        if (shown) paint();
+        if (canMove() && !drag && !states[shown].edge)
+          actionTimer = setTimeout(chooseAction, random(4500, 11000));
+      }
+      function chooseAction() {
+        if (!canMove() || drag || states[shown].edge || !doll.offsetParent)
+          return;
+        if ($("dialog[open]") || body.classList.contains("q-host"))
+          return idle();
+        const pick = Math.random();
+        if (pick < 0.45 && bounds().dx > 40) {
+          setPose("walk");
+          const width = bounds().dx;
+          const start = walkX ?? states[shown].x ?? 0.025;
+          const sign =
+            start < 0.3 ? 1 : start > 0.7 ? -1 : Math.random() < 0.5 ? -1 : 1;
+          const end = Math.min(
+            0.97,
+            Math.max(0.03, start + (sign * random(66, 156)) / width),
+          );
+          const steps = Math.max(
+            8,
+            Math.round((Math.abs(end - start) * width) / 4),
+          );
+          function step() {
+            if (!canMove() || drag || states[shown].edge) return idle();
+            walkX = start + (end - start) * (++tick / steps);
+            place();
+            paint();
+            if (tick < steps) actionTimer = setTimeout(step, 110);
+            else idle();
+          }
+          step();
+        } else {
+          setPose("sit");
+          paint();
+          if (pick < 0.73) actionTimer = setTimeout(idle, random(3500, 6800));
+          else
+            actionTimer = setTimeout(() => {
+              setPose("sleep");
+              const length = random(32, 52);
+              function doze() {
+                if (!canMove() || ++tick > length) return idle();
+                paint();
+                actionTimer = setTimeout(doze, 200);
+              }
+              doze();
+            }, 950);
+        }
+      }
+      function wriggle() {
+        if (!drag?.moved || !canMove()) return;
+        setPose("lift");
+        function kick() {
+          if (!drag?.moved || !canMove()) return;
+          tick++;
+          paint();
+          actionTimer = setTimeout(kick, 105);
+        }
+        kick();
+      }
+      function motionChanged() {
+        idle();
+        if (drag?.moved) wriggle();
+      }
+      document.addEventListener("visibilitychange", motionChanged);
+      reduce.addEventListener("change", motionChanged);
       function paint(blink = false) {
         if (shown)
           drawShow(
@@ -8553,6 +8882,8 @@
             blink,
             drag?.moved ? "" : states[shown].edge,
             peeking,
+            pose,
+            tick,
           );
       }
       function blink() {
@@ -8590,7 +8921,7 @@
             ? -w * 0.3
             : s.edge === "right"
               ? dx + w * 0.3
-              : (s.x ?? 0.025) * dx;
+              : (walkX ?? s.x ?? 0.025) * dx;
         if (doll.dataset.edge !== (s.edge || "") || doll.dataset.moving) {
           delete doll.dataset.moving;
           peeking = false;
@@ -8611,8 +8942,10 @@
           beats = 0;
           clearInterval(blinkTimer);
           clearTimeout(openTimer);
+          walkX = null;
           shown = key;
           doll.hidden = !shown;
+          idle();
           if (shown) blinkTimer = setInterval(blink, 4300);
         }
         if (!shown) return;
@@ -8624,6 +8957,8 @@
       doll.onpointerdown = (e) => {
         if (!e.isPrimary || e.button !== 0 || !shown) return;
         e.stopPropagation();
+        setPose("");
+        paint();
         doll.setPointerCapture(e.pointerId);
         doll.classList.add("dragging");
         const box = bounds();
@@ -8647,6 +8982,7 @@
         if (!drag.moved) {
           drag.moved = true;
           doll.dataset.moving = "1";
+          wriggle();
           paint();
         }
         drag.px =
@@ -8658,6 +8994,7 @@
       function expand() {
         const s = states[shown];
         if (!s?.edge) return;
+        walkX = null;
         s.x = s.edge === "left" ? 0.03 : 0.97;
         s.edge = "";
         store();
@@ -8668,7 +9005,12 @@
         const { box, px, py, moved } = drag;
         drag = null;
         doll.classList.remove("dragging");
-        if (!moved) return expand();
+        if (!moved) {
+          expand();
+          idle();
+          return;
+        }
+        walkX = null;
         Object.assign(states[shown], {
           x: clamp(px / (box.dx || 1), 1),
           y: py / (box.dy || 1),
@@ -8676,15 +9018,20 @@
         });
         store();
         place();
+        idle();
       };
       doll.onclick = (e) => {
         e.stopPropagation();
-        if (!e.detail) expand();
+        if (!e.detail) {
+          expand();
+          idle();
+        }
       };
       doll.onlostpointercapture = () => {
         if (drag) {
           drag = null;
           doll.classList.remove("dragging");
+          idle();
           place();
         }
       };
