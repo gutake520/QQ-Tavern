@@ -5047,6 +5047,9 @@ body #sheld > button.b-pixel-show {
 body.blue-on #sheld > button.b-pixel-show:not([hidden]) {
   display: block !important;
 }
+body #sheld > button.b-pixel-show[data-pose="walk"] {
+  transition: none !important;
+}
 body #sheld > button.b-pixel-show.dragging {
   transition: none;
   cursor: grabbing;
@@ -5061,7 +5064,7 @@ body #sheld > button.b-pixel-show.dragging {
   transform-origin: 50% 95%;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .b-pixel-show:not(.dragging) canvas {
+  .b-pixel-show:not(.dragging):not([data-pose]) canvas {
     animation: blue-breathe 4s steps(2, end) infinite;
   }
   .b-pixel-show:not(.dragging):is([data-edge="left"], [data-edge="right"])
