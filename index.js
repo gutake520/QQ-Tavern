@@ -299,6 +299,8 @@
         else
           for (const node of r.addedNodes)
             if (node.nodeType === 1) {
+              if (t === chatRoot && node.matches(".welcomePanel"))
+                checkChatExit();
               if (node.matches(".mes")) queue(node);
               else node.querySelectorAll(".mes").forEach(queue);
             }
@@ -1854,6 +1856,21 @@
         left.append(node);
       }
     }
+    function returnToMessages() {
+      body.classList.remove("blue-chat");
+      tray.hidden = true;
+      tab = 0;
+      filter = 0;
+      query = "";
+      show();
+    }
+    // TT's Android Back closes the host chat. The welcome panel and CHAT_CHANGED
+    // can arrive in either order. Never leave a live conversation during a switch.
+    function checkChatExit() {
+      if (!body.matches(".blue-on.blue-chat") || busy) return;
+      if (!current() || chatRoot.querySelector(":scope > .welcomePanel"))
+        returnToMessages();
+    }
     function refresh() {
       const i = active();
       const name = data.profiles[i?.key]?.alias || i?.name || "选择一个会话";
@@ -1880,17 +1897,7 @@
         );
       }
       bar.replaceChildren(
-        btn(
-          "返回消息",
-          () => {
-            body.classList.remove("blue-chat");
-            tray.hidden = true;
-            tab = 0;
-            query = "";
-            show();
-          },
-          "back",
-        ),
+        btn("返回消息", returnToMessages, "back"),
         title,
         ...(origin?.key === conversation()
           ? [btn("返回原位", () => jump(0, true), "", "bx-return")]
@@ -3660,6 +3667,7 @@
               (recent[i.key] ||
                 millis(i.a.date_last_chat) ||
                 i.a.chat_size > 0 ||
+                previews.get(i.key) ||
                 (i.key === current() && ctx().chat?.length))
             : filter === 3
               ? data.stars.includes(i.key)
@@ -5380,73 +5388,86 @@
         notice("当前无法打开聊天记录");
       }
     }
-    // Include the latest reply, but leave arrow controls and horizontal widgets alone.
-    function relationshipSwipe(root, direction, run) {
+    // Capture before embedded message handlers. Only claim a horizontal drag.
+    function relationshipSwipe(root) {
       let start;
+      function eligible(target) {
+        if (
+          !body.matches(".blue-on:not(.q-host)") ||
+          target.closest(
+            'a,button:not(.b-title),input,textarea,select,[contenteditable]:not([contenteditable="false"]),pre,code,iframe,video,summary,.qs-badge,.swipe_left,.swipe_right,.swipes-counter',
+          )
+        )
+          return false;
+        for (let n = target; n && n !== root; n = n.parentElement) {
+          if (n.matches(".mes_text,.mes_block,.mes")) break;
+          if (
+            n.scrollWidth > n.clientWidth + 2 &&
+            /auto|scroll/.test(getComputedStyle(n).overflowX)
+          )
+            return false;
+        }
+        return true;
+      }
+      const passive = { capture: true, passive: true };
+      const clear = () => {
+        start = null;
+      };
       root.addEventListener(
         "touchstart",
         (e) => {
-          start = null;
-          if (
-            e.touches.length !== 1 ||
-            e.target.closest(
-              "a,button:not(.b-title),input,textarea,select,[contenteditable],pre,code,iframe,video,details,summary,.qs-badge,.swipe_left,.swipe_right,.swipes-counter",
-            )
-          )
-            return;
-          for (let n = e.target; n && n !== root; n = n.parentElement)
-            if (
-              n.scrollWidth > n.clientWidth + 2 &&
-              /auto|scroll/.test(getComputedStyle(n).overflowX)
-            )
-              return;
+          clear();
+          if (e.touches.length !== 1 || !eligible(e.target)) return;
           const t = e.touches[0];
           start = {
             x: t.clientX,
             y: t.clientY,
             time: e.timeStamp,
-            key: child(),
+            key: current(),
           };
         },
-        { passive: true },
+        passive,
       );
-      root.addEventListener("touchcancel", () => (start = null), {
-        passive: true,
-      });
+      root.addEventListener("touchcancel", clear, passive);
       root.addEventListener(
         "touchmove",
         (e) => {
-          if (
-            start &&
-            (e.touches.length !== 1 ||
-              Math.abs(e.touches[0].clientY - start.y) > 38)
-          )
-            start = null;
+          if (!start) return;
+          if (e.touches.length !== 1) return clear();
+          const t = e.touches[0],
+            dx = start.x - t.clientX,
+            dy = Math.abs(t.clientY - start.y);
+          if (dx < -12 || (dy > 12 && dy > Math.abs(dx))) return clear();
+          if (dx > 12 && dx > dy * 1.3 && e.cancelable) e.preventDefault();
         },
-        { passive: true },
+        { capture: true, passive: false },
       );
       root.addEventListener(
         "touchend",
         (e) => {
           const s = start,
             t = e.changedTouches[0];
-          start = null;
+          clear();
           if (
             !s ||
             !t ||
             e.touches.length ||
-            e.timeStamp - s.time > 700 ||
-            child() !== s.key ||
-            window.getSelection()?.isCollapsed === false
+            e.timeStamp - s.time > 950 ||
+            current() !== s.key
           )
             return;
-          if (
-            (t.clientX - s.x) * direction >=
-            Math.max(60, 2 * Math.abs(t.clientY - s.y))
-          )
-            run();
+          if (s.x - t.clientX >= Math.max(38, 1.3 * Math.abs(t.clientY - s.y)))
+            slideOpen();
         },
-        { passive: true },
+        passive,
+      );
+      // Hosts also dispatch a directional event for shorter flicks.
+      root.addEventListener(
+        "swiped-left",
+        (e) => {
+          if (eligible(e.target)) slideOpen();
+        },
+        passive,
       );
     }
     function sideMotion(d, side) {
@@ -6145,12 +6166,13 @@
         body.matches(".blue-on:not(.q-host)") &&
         (wide.matches || body.classList.contains("blue-chat")) &&
         !$("dialog[open]") &&
-        !home.querySelector(".q-card")
+        window.getSelection()?.isCollapsed !== false &&
+        (!wide.matches || !home.querySelector(".q-card"))
       )
         relationship(active());
     };
-    relationshipSwipe(chatRoot, -1, slideOpen);
-    relationshipSwipe(bar, -1, slideOpen);
+    relationshipSwipe(chatRoot);
+    relationshipSwipe(bar);
     function menu(i) {
       tray.hidden = true;
       sheet("会话选项", [
@@ -6430,7 +6452,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.18.2 · QQ-Tavern"),
+        el("small", "", "蓝信 3.18.3 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -10665,6 +10687,7 @@
         C.eventSource.on(ev, (id, type) => {
           if (name === "CHAT_CHANGED") {
             origin = null;
+            if (!current()) requestAnimationFrame(checkChatExit);
             queueSeed(active());
             $("#blue-look[open]")?.close();
           }
