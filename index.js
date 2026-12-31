@@ -205,6 +205,13 @@
       return n > 1e9 && n < 1e11 ? n * 1000 : n;
     }
     const chatRoot = $("#chat");
+    // Both hosts translate these bubbling events into arrow clicks at document.
+    // Leave touch events intact for scrolling and the relationship panel.
+    function blockReplySwipe(event) {
+      if (body.classList.contains("blue-on")) event.stopPropagation();
+    }
+    for (const gesture of ["swiped-left", "swiped-right"])
+      $("#sheld").addEventListener(gesture, blockReplySwipe);
     const watching = new Set();
     let scheduled = false;
     function decorate(m) {
@@ -6423,7 +6430,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.18.0 · QQ-Tavern"),
+        el("small", "", "蓝信 3.18.1 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
