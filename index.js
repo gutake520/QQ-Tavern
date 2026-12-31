@@ -266,7 +266,9 @@
           .querySelector(".mesAvatarWrapper .tokenCounterDisplay")
           ?.textContent?.trim() ||
         (data?.extra?.token_count ? data.extra.token_count + "t" : "");
-      const label = [clock, timer, tokens].filter(Boolean).join("  ·  ");
+      // Use the host ID, not the position in TT's partially loaded chat.
+      const floor = /^\d+$/.test(id) ? id + "楼" : "";
+      const label = [floor, clock, timer, tokens].filter(Boolean).join("  ·  ");
       if (label) text.dataset.blueMeta = label;
       else delete text.dataset.blueMeta;
       if (
@@ -6452,7 +6454,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.18.3 · QQ-Tavern"),
+        el("small", "", "蓝信 3.18.4 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
