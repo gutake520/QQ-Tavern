@@ -5380,7 +5380,7 @@
         notice("当前无法打开聊天记录");
       }
     }
-    // Keep native reply swiping on the last message and ignore horizontal widgets.
+    // Include the latest reply, but leave arrow controls and horizontal widgets alone.
     function relationshipSwipe(root, direction, run) {
       let start;
       root.addEventListener(
@@ -5390,7 +5390,7 @@
           if (
             e.touches.length !== 1 ||
             e.target.closest(
-              "a,button:not(.b-title),input,textarea,select,[contenteditable],pre,code,iframe,video,details,summary,.qs-badge,.swipe_left,.swipe_right,.swipes-counter,.last_mes",
+              "a,button:not(.b-title),input,textarea,select,[contenteditable],pre,code,iframe,video,details,summary,.qs-badge,.swipe_left,.swipe_right,.swipes-counter",
             )
           )
             return;
@@ -6430,7 +6430,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.18.1 · QQ-Tavern"),
+        el("small", "", "蓝信 3.18.2 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
