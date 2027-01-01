@@ -6549,21 +6549,21 @@ body.bd-dark #blue-home .ph-home {
 #blue-home .ph-stage .ph-say {
   position: absolute;
   width: max-content;
-  max-width: min(170px, 65%);
+  max-width: min(136px, 52%);
   box-sizing: border-box;
   pointer-events: none;
-  padding: 7px 10px;
-  font-size: 13px;
+  padding: 4px 7px;
+  font-size: 11.5px;
   font-weight: 400;
   text-align: center;
-  line-height: 1.45;
+  line-height: 1.35;
   white-space: normal;
   overflow-wrap: anywhere;
   color: var(--ph-ink);
   background: var(--ph-paper);
-  border: 2px solid var(--ph-ink);
-  border-radius: 10px;
-  box-shadow: 0 3px #62382a38;
+  border: 1px solid var(--ph-ink);
+  border-radius: 8px;
+  box-shadow: 0 2px #62382a38;
 }
 #blue-home .ph-stage .ph-say[hidden] { display:none; }
 #blue-home .ph-stage .ph-say::after {
@@ -6575,7 +6575,7 @@ body.bd-dark #blue-home .ph-home {
   height: 8px;
   background: var(--ph-paper);
   border: solid var(--ph-ink);
-  border-width: 0 2px 2px 0;
+  border-width: 0 1px 1px 0;
   transform: rotate(45deg);
 }
 #blue-home .ph-stage .ph-say.under::after {
@@ -6586,3 +6586,49 @@ body.bd-dark #blue-home .ph-home {
 dialog.ph-voice .bx-body { gap:8px; font-size:14px; }
 dialog.ph-voice .bx-body small { line-height:1.55; }
 dialog.ph-voice .bx-body small:empty { display:none; }
+
+#blue-home .ph-home .bf-top .ph-rooms {
+  width: auto;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 0 4px;
+}
+dialog.ph-roomlist .bx-body .ph-room-row,
+dialog.ph-voice .bx-body .ph-identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  min-height: 48px;
+  white-space: normal;
+}
+dialog.ph-roomlist .ph-room-row strong { flex: none; }
+dialog.ph-roomlist .ph-room-row span {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+dialog.ph-roomlist .ph-room-row:disabled { color: var(--b-theme); opacity: 1; }
+dialog.ph-roomlist .ph-room-confirm { display:grid; gap:8px; }
+dialog.ph-roomlist .ph-room-confirm:empty { display:none; }
+dialog.ph-voice .ph-identity .bp-image { width: 40px; height: 40px; flex:none; }
+dialog.ph-voice .ph-identity span:nth-child(2) { min-width:0; flex:1; }
+dialog.ph-voice .ph-identity :is(small,strong) {
+  display:block;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#blue-home .ph-home .ph-quantity {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  width:100%;
+}
+#blue-home .ph-home .ph-quantity button { width:36px; }
+#blue-home .ph-home .ph-stock { width:100%;text-align:center;font-size:12px; }
