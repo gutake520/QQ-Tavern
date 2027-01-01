@@ -3,6 +3,7 @@
   const $ = (s) => document.querySelector(s),
     ctx = () => window.SillyTavern?.getContext?.();
   const shapes = {
+    cottage: "M2 11L12 3l10 8M5 9v12h14V9M10 21v-7h4v7",
     farmDrop: "M12 2C10 6 5 11 5 15a7 7 0 1 0 14 0c0-4-5-9-7-13ZM9 15q0 3 3 3",
     farmBasket: "M3 10h18l-2 10H5zM7 10l4-7m6 7-4-7M9 14v3m6-3v3",
     sprout:
@@ -1586,6 +1587,8 @@
       }
       body.classList.toggle("blue-on", on);
       if (!on) {
+        houseView?.cleanup();
+        houseView = null;
         portraits.clear();
         farm.clear();
         zoneHooks.clear();
@@ -1699,6 +1702,7 @@
       )
         return;
       delete r.waiting[chat];
+      awardHome(key, chat, pending);
       r.floors++;
       if (r.last === day) return;
       r.run = r.last === day - 1 ? r.run + 1 : 1;
@@ -3570,7 +3574,71 @@
       }
       return h;
     }
+    // One household per account, independent of persona and farm wallets.
+    let houseView = null;
+    const readHouse = () =>
+      read("pixelHome1", {
+        coins: 500,
+        items: [],
+        wall: 0,
+        floor: 0,
+        residents: [],
+        rounds: [],
+      });
+    function commitHouse(next) {
+      try {
+        storage.setItem("blue1.pixelHome1", JSON.stringify(next));
+        return true;
+      } catch {
+        notice("小家保存失败，请检查存储空间，未扣款");
+        return false;
+      }
+    }
+    function awardHome(key, chat, pending) {
+      const state = readHouse();
+      const round = JSON.stringify([key, chat, pending.index, pending.stamp]);
+      if (state.rounds.includes(round)) return;
+      state.rounds = [...state.rounds.slice(-127), round];
+      state.coins += 10;
+      if (commitHouse(state)) houseView?.credit();
+    }
+    async function showHouse(box) {
+      const leave = () => {
+        activity = "hub";
+        show();
+      };
+      try {
+        const { mountHouse } = await import("./pixel-home.js");
+        if (!box.isConnected || activity !== "cottage") return;
+        houseView = mountHouse({
+          box,
+          el,
+          btn,
+          drawShow,
+          read: readHouse,
+          commit: commitHouse,
+          uid,
+          leave,
+          people: () =>
+            entries()
+              .filter((i) => !i.group && pixelShow.resident(i.key))
+              .map((i) => ({
+                key: i.key,
+                name: data.profiles[i.key]?.alias || i.name,
+                wear: pixelShow.resident(i.key),
+              })),
+        });
+      } catch (err) {
+        console.error("蓝信 · 像素小家", err);
+        box.replaceChildren(
+          btn("返回动态", leave),
+          el("p", "", "加载小家失败，请检查扩展是否更新完整。"),
+        );
+      }
+    }
     function show() {
+      houseView?.cleanup();
+      houseView = null;
       clearTimeout(farmTimer);
       home.dataset.tab = tab;
       view = null;
@@ -3614,6 +3682,7 @@
             .catch(() => {});
         if (activity === "space") feed(box);
         else if (activity === "garden") farm.garden(box);
+        else if (activity === "cottage") showHouse(box);
         else {
           const h = head("动态");
           h.lastChild.remove();
@@ -6454,7 +6523,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.19.0 · QQ-Tavern"),
+        el("small", "", "蓝信 3.20.0-beta.1 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -9206,6 +9275,7 @@
               : "QQ秀 已关闭 · 已保留装扮",
           );
         },
+        resident: (key) => (states[key]?.on ? outfit(states[key]) : null),
         classic: () => !!states[current()]?.classic,
         chooseEra() {
           const key = current(),
@@ -10529,6 +10599,7 @@
         for (const [title, id, k] of [
           ["空间动态", "space", "feed"],
           ["蓝信农场", "garden", "sprout"],
+          ["像素小家", "cottage", "cottage"],
         ]) {
           const row = btn(
             title,
@@ -10544,6 +10615,7 @@
           row.append(el("span", "", title), info, icon("right"));
           box.append(row);
           if (id === "garden" && zoneId()) info.textContent = summary();
+          if (id === "cottage") info.textContent = readHouse().coins + " 金币";
         }
         input.oninput = () =>
           box
