@@ -893,6 +893,7 @@ export function mountHouse({
   leave,
   uid,
   trial = false,
+  voice,
 }) {
   const base = surface(),
     scene = surface(),
@@ -948,11 +949,261 @@ export function mountHouse({
     target = action = null;
     wait = 20;
   };
+  const bubble = el("div", "ph-say"),
+    config = () => state.voices?.[guest?.key];
+  bubble.hidden = true;
+  bubble.setAttribute("role", "status");
+  frame.append(bubble);
+  let busy = null,
+    nextIdle = 0,
+    lastCall = 0,
+    hideTimer,
+    liftTimer,
+    settingsDialog;
+  const recent = [];
+  function postpone() {
+    const minutes = config()?.idle;
+    nextIdle = minutes
+      ? Date.now() + minutes * 60000 * (1 + Math.random())
+      : Infinity;
+  }
+  function clearVoice() {
+    busy?.abort();
+    busy = null;
+    clearTimeout(hideTimer);
+    clearTimeout(liftTimer);
+    bubble.hidden = true;
+    postpone();
+  }
+  function allowed() {
+    return (
+      !stopped &&
+      guest &&
+      config()?.enabled &&
+      !edit &&
+      !document.hidden &&
+      box.isConnected &&
+      frame.getBoundingClientRect().bottom > 0 &&
+      frame.getBoundingClientRect().top < innerHeight &&
+      frame.clientWidth &&
+      document.body.classList.contains("blue-on") &&
+      !document.querySelector("dialog[open]")
+    );
+  }
+  function positionVoice() {
+    if (bubble.hidden || !guest?.bounds) return;
+    const [x, y, w, h] = guest.bounds;
+    const px = ((panX + (x + w / 2) * scale) * frame.clientWidth) / W,
+      py = ((panY + y * scale) * frame.clientHeight) / H;
+    const width = bubble.offsetWidth,
+      height = bubble.offsetHeight;
+    const left = clamp(px - width / 2, 5, frame.clientWidth - width - 5);
+    const under = py < height + 12;
+    bubble.classList.toggle("under", under);
+    bubble.style.left = left + "px";
+    bubble.style.top =
+      clamp(
+        under ? py + (h * scale * frame.clientHeight) / H + 7 : py - height - 8,
+        4,
+        frame.clientHeight - height - 4,
+      ) + "px";
+    bubble.style.setProperty("--tip", clamp(px - left, 12, width - 12) + "px");
+  }
+  async function speak(event, idle = false) {
+    if (!allowed()) return;
+    postpone();
+    if (busy || Date.now() - lastCall < 2500) return;
+    const key = guest.key,
+      controller = new AbortController();
+    busy = controller;
+    lastCall = Date.now();
+    const deadline = setTimeout(() => controller.abort(), 45000);
+    try {
+      const raw = await voice.reply(key, config(), event, controller.signal);
+      if (
+        busy !== controller ||
+        controller.signal.aborted ||
+        !allowed() ||
+        guest.key !== key
+      )
+        return;
+      const line = raw
+        .replace(/<think\b[^>]*>[\s\S]*?<\/think>/gi, "")
+        .trim()
+        .split(/\r?\n/)[0]
+        .replace(/^[「“『"]|[」”』"]$/g, "")
+        .trim();
+      if (!line || /[<>]/.test(line)) throw Error();
+      const chars =
+        typeof Intl.Segmenter === "function"
+          ? Array.from(new Intl.Segmenter("zh").segment(line), (v) => v.segment)
+          : Array.from(line);
+      const words = chars.slice(0, 20).join("");
+      if (recent.includes(words)) {
+        if (!idle) status.textContent = "刚说过这句啦，稍后再戳戳";
+        return;
+      }
+      recent.push(words);
+      if (recent.length > 6) recent.shift();
+      bubble.textContent = words;
+      bubble.hidden = false;
+      positionVoice();
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => (bubble.hidden = true), 5500);
+    } catch (e) {
+      if (busy === controller && allowed()) {
+        status.textContent =
+          e.homeNotice || "小家气泡生成失败，请检查 API 和预设";
+        if (idle) nextIdle = Infinity;
+      }
+    } finally {
+      clearTimeout(deadline);
+      if (busy === controller) busy = null;
+    }
+  }
+  function watchVoice() {
+    if (!voice || !config()?.enabled) return;
+    if (!allowed()) {
+      if (busy || !bubble.hidden) clearVoice();
+      return;
+    }
+    if (!held && !drag && Date.now() >= nextIdle) {
+      const activity = action
+        ? "正在使用" + name(action) + "，动作是" + goods[action.kind][4]
+        : route.length
+          ? "在屋子里散步"
+          : "独自在屋里发呆";
+      speak(activity + "，没人打扰你，随口冒一句自己的小心思", true);
+    }
+  }
+  async function voiceEditor() {
+    if (!guest) return;
+    const key = guest.key,
+      old = config() || {};
+    clearVoice();
+    const { d, box: form } = voice.modal(
+      "小家气泡 · " + guest.name,
+      "ph-voice",
+    );
+    settingsDialog = d;
+    d.addEventListener(
+      "close",
+      () => {
+        settingsDialog = null;
+        postpone();
+      },
+      { once: true },
+    );
+    function choices(title, values, value) {
+      const select = el("select");
+      select.setAttribute("aria-label", title);
+      for (const [id, text] of values) select.add(new Option(text, id));
+      if (value != null) select.value = String(value);
+      form.append(el("small", "", title), select);
+      return select;
+    }
+    const mode = choices(
+      "气泡开关",
+      [
+        ["off", "关闭"],
+        ["on", "开启 · 使用当前 API"],
+      ],
+      old.enabled ? "on" : "off",
+    );
+    const identity = choices("我的酒馆身份", [["", "请选择身份"]]);
+    const relation = el("input");
+    relation.placeholder = "例如 朋友 / 同事";
+    relation.value = old.relation || "";
+    relation.setAttribute("aria-label", "关系");
+    form.append(el("small", "", "和对方的关系 · 多个关系用 / 分开"), relation);
+    const idle = choices(
+      "待机时主动说话",
+      [
+        [0, "仅互动时说话"],
+        [1, "每 1～2 分钟"],
+        [3, "每 3～6 分钟"],
+        [5, "每 5～10 分钟"],
+      ],
+      old.idle ?? 1,
+    );
+    const help = el(
+      "small",
+      "",
+      "每次生成会单独调用聊天补全 API，可能产生费用。仅使用入住角色设定、关联世界书启用条目、当前预设、所选身份、关系与小家动作。不读写聊天记录。",
+    );
+    const notice = el("small");
+    const submit = btn(
+      "保存",
+      () => {
+        const enabled = mode.value === "on";
+        const rel = [
+          ...new Set(
+            relation.value
+              .split(/[/／、,，\n]+/)
+              .map((s) => s.trim())
+              .filter(Boolean),
+          ),
+        ].join(" / ");
+        if (enabled && (!identity.value || !rel)) {
+          notice.textContent = "请选择身份并填写关系";
+          return;
+        }
+        if (guest?.key !== key || stopped) return;
+        const current = read();
+        const next = {
+          ...current,
+          voices: {
+            ...current.voices,
+            [key]: {
+              enabled,
+              identity: identity.value || old.identity || "",
+              relation: rel,
+              idle: Number(idle.value),
+            },
+          },
+        };
+        if (!commit(next)) {
+          notice.textContent = "保存失败";
+          return;
+        }
+        state = next;
+        recent.length = 0;
+        lastCall = 0;
+        d.close();
+        refresh();
+        postpone();
+        status.textContent = enabled
+          ? "气泡已开启 · 戳戳或拎起小人试试"
+          : "小家气泡已关闭";
+      },
+      "",
+      "bx-ok",
+    );
+    form.oninput = () => (notice.textContent = "");
+    form.append(help, notice, submit);
+    try {
+      const identities = await voice.identities();
+      for (const i of identities) identity.add(new Option(i.name, i.id));
+      if (identities.some((i) => i.id === old.identity))
+        identity.value = old.identity;
+      if (!identities.length) notice.textContent = "请先在酒馆创建身份";
+    } catch {
+      notice.textContent = "读取身份失败，请稍后重试";
+    }
+  }
+
   function inhabit() {
+    clearVoice();
+    const previous = guest?.key;
     // The saved roster is typed for additional residents and a future user avatar.
     const slot = state.residents.find((r) => r.type === "character");
     const member = slot && people().find((i) => i.key === slot.key);
     guest = member ? { ...member, x: 5, y: 6 } : null;
+    if (previous !== guest?.key) {
+      recent.length = 0;
+      lastCall = 0;
+    }
+    postpone();
     resetAction();
     if (guest && solid(guest.x, guest.y)) {
       const [x, y] = free().sort(
@@ -1050,6 +1301,7 @@ export function mountHouse({
       document.hidden ||
       !document.body.classList.contains("blue-on") ||
       document.querySelector("dialog[open]") ||
+      drag?.grab ||
       reduce.matches
     )
       return;
@@ -1498,6 +1750,7 @@ export function mountHouse({
     }
     g.imageSmoothingEnabled = false;
     g.drawImage(pic, panX, panY, W * scale, H * scale);
+    positionVoice();
   }
   function view(s, x, y) {
     scale = clamp(s, 1, 3);
@@ -1551,6 +1804,7 @@ export function mountHouse({
     explain();
   }
   function release() {
+    clearTimeout(liftTimer);
     held = drag = pinch = null;
     draw();
     explain();
@@ -1562,6 +1816,7 @@ export function mountHouse({
     pointers.set(e.pointerId, q);
     if (pointers.size >= 2) {
       const [a, b] = [...pointers.values()];
+      clearTimeout(liftTimer);
       held = drag = null;
       pinch = {
         d: Math.max(dist(a, b), 1),
@@ -1582,6 +1837,19 @@ export function mountHouse({
     const move = edit && contains(edit, u, v);
     drag = { q, panX, panY, grab, move, id: e.pointerId };
     if (grab) {
+      drag.activity = action ? "正在" + goods[action.kind][4] : "在屋里";
+      if (config()?.enabled) {
+        postpone();
+        liftTimer = setTimeout(() => {
+          if (!drag?.grab) return;
+          drag.lifted = true;
+          resetAction();
+          held ??= [p[0], p[1] + 18];
+          draw();
+          speak(drag.activity + "，被对方拎起来悬在半空");
+        }, 650);
+        return;
+      }
       resetAction();
       held = [p[0], p[1] + 18];
       draw();
@@ -1606,6 +1874,10 @@ export function mountHouse({
     if (dist(drag.q, q) > 3) drag.moved = true;
     if (!drag.moved) return;
     const p = world(q);
+    if (drag.grab && !held) {
+      resetAction();
+      held = [p[0], p[1] + 10];
+    }
     if (held) {
       held = [p[0], p[1] + 10];
       clock++;
@@ -1619,15 +1891,25 @@ export function mountHouse({
     const p = world(point(e)),
       [x, y] = cell(...p);
     if (drag && !pinch) {
+      if (drag.grab && !held && guest)
+        speak(drag.activity + "，被对方轻轻戳了一下");
       if (held && guest) {
         const f = hit(p);
+        if (!drag.lifted)
+          speak(
+            drag.activity +
+              "，被对方拎起来" +
+              (f
+                ? "放到" + name(f) + "上，准备" + goods[f.kind][4]
+                : "又放到地上"),
+          );
         if (f) startUse(f, [x, y]);
         else if (inside(x, y)) {
           guest.x = Math.floor(x);
           guest.y = Math.floor(y);
         }
       } else if (edit && !drag.moved) moveItem(p);
-      else if (!edit && !drag.moved && hit(p)) select(hit(p));
+      else if (!drag.grab && !edit && !drag.moved && hit(p)) select(hit(p));
     }
     release();
   };
@@ -1661,6 +1943,7 @@ export function mountHouse({
     return true;
   }
   function select(f) {
+    clearVoice();
     resetAction();
     held = null;
     edit = { ...f };
@@ -1753,6 +2036,7 @@ export function mountHouse({
               edit = null;
               startUse(f);
               refresh();
+              speak("对方让你使用" + name(f) + "，动作是" + goods[f.kind][4]);
             },
             "active",
           ),
@@ -1907,6 +2191,12 @@ export function mountHouse({
         }
       } else {
         panel.append(el("strong", "", "邀请 QQ 秀入住 · 当前限一位"));
+        if (guest && voice) {
+          const button = B("小家气泡", voiceEditor, "ph-config");
+          button.textContent =
+            "小家气泡 · " + (config()?.enabled ? "已开启" : "设置");
+          panel.append(button);
+        }
         const list = people();
         if (state.residents.length)
           panel.append(
@@ -1940,9 +2230,15 @@ export function mountHouse({
   room(base, state.wall, state.floor);
   refresh();
   const timer = setInterval(tick, 125);
+  const chatter = setInterval(watchVoice, 1000);
+  document.addEventListener("visibilitychange", clearVoice);
   function cleanup() {
     stopped = true;
     clearInterval(timer);
+    clearInterval(chatter);
+    document.removeEventListener("visibilitychange", clearVoice);
+    clearVoice();
+    settingsDialog?.close();
     pointers.clear();
   }
   return {
