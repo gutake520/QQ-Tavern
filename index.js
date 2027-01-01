@@ -3624,7 +3624,7 @@
         };
       });
     }
-    async function homeReply(key, config, event, signal) {
+    async function homeBank(key, config, instructions, signal) {
       const fail = (message) => {
         throw Object.assign(new Error(message), { homeNotice: message });
       };
@@ -3724,14 +3724,14 @@
             "【互动对象】" + user.name,
             clean(user.description),
             "【你们的关系，可以同时成立】" + config.relation,
-            "只说一句符合当下动作的中文口语，1至20个字，标点也算。不要引号、旁白、动作描写、标签、状态栏或其他指令。别复述设定，像本人一样自然，可以有小情绪。",
+            "本次批量创作气泡台词，只输出用户要求的 JSON。每句符合动作，中文口语，1至20个字，标点也算。台词内容不要旁白、动作描写、标签、状态栏或其他指令。别复述设定，像本人一样自然，可以有小情绪。",
           ]
             .filter(Boolean)
             .join("\n"),
         },
         {
           role: "user",
-          content: "此刻在像素小家：" + event + "。请直接说出头顶气泡里的话。",
+          content: instructions,
         },
       ];
       signal.throwIfAborted();
@@ -3756,7 +3756,7 @@
         if (!box.isConnected || activity !== "cottage") return;
         houseView = mountHouse({
           trial: homeTrial,
-          voice: { modal, reply: homeReply, identities: homeIdentities },
+          voice: { modal, generate: homeBank, identities: homeIdentities },
           box,
           el,
           btn,
@@ -6669,7 +6669,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.20.0-beta.5 · QQ-Tavern"),
+        el("small", "", "蓝信 3.20.0-beta.6 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
