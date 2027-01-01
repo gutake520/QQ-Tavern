@@ -431,7 +431,19 @@ function discAt(g, x, y, rx, ry, c) {
     g.fillRect(Math.round(x) - half, Math.round(y) + dy, half * 2 + 1, 1);
   }
 }
-function piece(g, f, lit = false) {
+// Keep the rider and both attachment points in the same local coordinates.
+function swingOffset(f, phase) {
+  const a = Math.sin((phase * Math.PI) / 8) * 0.34;
+  const d = Math.round(18 * Math.sin(a));
+  return [
+    (f.turn < 2 ? -1 : 1) * d,
+    Math.round(
+      ((f.turn === 0 || f.turn === 3 ? 1 : -1) * d) / 2 -
+        40 * (1 - Math.cos(a)),
+    ),
+  ];
+}
+function piece(g, f, lit = false, phase = 0) {
   const { line, quad, rect, stamp } = brushes(g),
     [, k, d, m, l, w, a, r, j] = themes[f.theme];
   const [, , W0, H0] = goods[f.kind];
@@ -581,14 +593,30 @@ function piece(g, f, lit = false) {
       }
       disc(...P(0.48, 0.5, 35), 4, 4, "#60393a");
       break;
-    case 17:
-      for (const u of [0.14, 2.8]) {
-        wood(u, 0.15, 0.1, 1.6, 0, 3);
-        for (const v of [0.18, 1.72]) line(r, P(u, v, 2), P(u, 1, 54), 2);
-        line(d, P(u, 1, 53), P(u, 1, 12), 1);
+    case 17: {
+      const [dx, dy] = swingOffset(f, phase);
+      for (const u of [0.06, 2.94]) {
+        wood(u - 0.05, 0.09, 0.1, 1.82, 0, 3);
+        for (const v of [0.09, 1.91]) line(r, P(u, v, 2), P(u, 1, 55), 2);
       }
-      soft(0.14, 0.86, 2.72, 0.27, 53, 3);
-      linen(0.15, 0.46, 2.66, 1, 10, 4);
+      for (const u of [0.2, 2.8]) {
+        const pivot = P(u, 1, 54);
+        const [sx, sy] = P(u, 1, 14);
+        const knot = [sx + dx, sy + dy - 7];
+        line(k, pivot, knot);
+        for (const v of [0.58, 1.42]) {
+          const [tx, ty] = P(u, v, 14);
+          line(k, knot, [tx + dx, ty + dy]);
+        }
+        disc(...knot, 2, 2, r);
+        disc(...knot, 1, 1, w);
+      }
+      g.save();
+      g.translate(dx, dy);
+      soft(0.16, 0.52, 2.68, 0.96, 9, 4);
+      linen(0.18, 0.54, 2.64, 0.92, 13, 2);
+      g.restore();
+      soft(0.02, 0.9, 2.96, 0.2, 54, 2);
       for (let i = 0; i < 7; i++) {
         const [x, y] = P(0.22 + i * 0.4, 1, 56);
         stamp(
@@ -599,6 +627,7 @@ function piece(g, f, lit = false) {
         );
       }
       break;
+    }
     case 18:
       for (const u of [0.14, 1.64]) wood(u, 0.35, 0.18, 0.48, 0, 20);
       linen(0.02, 0.02, 1.96, 0.96, 15, 7);
@@ -1060,7 +1089,7 @@ export function mountHouse({
       const bath = id === 19;
       const [x, y] = bath ? P(1.5, 1, 18) : P(1.5, 1.07, 20);
       const [, ink, , , trim, cream, quilt] = themes[f.theme];
-      head(x, y + Math.round(Math.sin(clock * 0.32)), !bath || t === 1);
+      if (bath) head(x, y + Math.round(Math.sin(clock * 0.32)), t === 1);
       if (bath) {
         for (let i = 0; i < 7; i++)
           discAt(
@@ -1078,14 +1107,40 @@ export function mountHouse({
         }
         at(x + 6, y, ["..yy.", "..ykrr", "yyyy.", "yyyy"]);
       } else {
-        // Pillow position follows the headboard in all four orientations.
+        // Rest the whole upper body against the pillow. The duvet overlaps the waist.
         const rise = Math.round(Math.sin(clock * 0.35));
-        rect(ink, x - 13, y, 26, 5);
-        rect(quilt, x - 12, y + 1, 24, 5 + rise);
-        rect(cream, x - 12, y + 1, 24, 2);
-        for (const dx of [-10, 5])
-          at(x + dx, y - 2, [".kkk.", "ksssk", "ksask", ".kkk."]);
-        const shift = x > 320 ? -25 : 13;
+        const side = f.turn < 2 ? -1 : 1;
+        const near = f.turn === 1 || f.turn === 2;
+        const [u, v] = near ? P(1.5, 1.37, 21) : P(1.5, 1.65, 18);
+        const baseY = v + 2;
+        discAt(pg, u - side * 7, baseY - 13, 18, 10, trim);
+        discAt(pg, u - side * 7, baseY - 14, 17, 10, cream);
+        if (near) {
+          // Fold the near edge toward the sleeper; keep the headboard in front.
+          discAt(pg, u + side * 7, baseY, 18, 7, quilt);
+          discAt(pg, u + side * 14, baseY - 4, 11, 6, quilt);
+        }
+        drawShow(avatar, guest.wear, true);
+        pg.save();
+        pg.translate(u, baseY);
+        pg.rotate(-side * 0.33);
+        pg.drawImage(avatar, 0, 0, 40, 46, -15, -32, 30, 35);
+        pg.restore();
+        guest.bounds = [u - side * 6 - 16, baseY - 33, 32, 43];
+        for (let i = -14; i <= 14; i++) {
+          const edge = baseY - 4 + rise + Math.round((i * i) / 40);
+          rect(ink, u + i, edge, 1, 2);
+          rect(cream, u + i, edge + 1, 1, 3);
+          rect(quilt, u + i, edge + 4, 1, 5 - Math.round((i * i) / 45));
+        }
+        for (const dx of [-11, 5])
+          at(u + dx, baseY - 5 + rise, [
+            ".kkkk.",
+            "kssssk",
+            "kssask",
+            ".kkkk.",
+          ]);
+        const shift = side > 0 ? -28 : 17;
         for (let i = 0; i < 2; i++) {
           const u = x + shift + i * 5,
             v = y - 22 - i * 8 - Math.floor(t / 3);
@@ -1102,10 +1157,9 @@ export function mountHouse({
       x = cx;
       y = cy - { 1: 14, 7: 13, 8: 0, 17: 14, 23: 5 }[id];
       if (id === 17) {
-        x += Math.round(Math.sin(clock * 0.4) * 6);
-        y -= bob;
-        for (const u of [0.14, 2.8])
-          line(k, P(u, 1, 52), [x + (u < 1 ? -13 : 13), y - 3]);
+        const [dx, dy] = swingOffset(f, clock);
+        x += dx;
+        y += dy + 8;
       }
     }
     if (id === 13) [x, y] = P(1.5, 1.88, 5);
@@ -1366,14 +1420,15 @@ export function mountHouse({
   const sprites = new Map(),
     hits = [];
   function furniture(f, lit = false) {
-    const key = [f.theme, f.kind, f.turn, lit].join();
+    const phase = lit && f.kind === 17 ? clock % 16 : 0;
+    const key = [f.theme, f.kind, f.turn, lit, phase].join();
     let sprite = sprites.get(key);
     const [x, y] = xy(...mid(f));
     if (!sprite) {
       const c = surface(120, 104),
         ctx = c.getContext("2d");
       ctx.translate(60 - x, 68 - y);
-      piece(ctx, f, lit);
+      piece(ctx, f, lit, phase);
       sprite = { c, data: ctx.getImageData(0, 0, 120, 104).data };
       sprites.set(key, sprite);
     }
