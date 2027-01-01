@@ -909,16 +909,124 @@ export function mountHouse({
     coins = el("b", "ph-gold"),
     zoom = el("div", "ph-zoom");
   const B = (name, fn, c = "") => btn(name, fn, "", "ph-button " + c);
-  top.append(
-    btn("返回动态", leave, "back"),
-    el("strong", "", "像素小家"),
-    coins,
-  );
+  // Keep the active room in the original save fields. Only placed pieces
+  // live in the other rooms; stored furniture travels with the household.
+  const roomPrices = [0, 1000, 3000, 5000, 10000];
+  const roomButton = btn("切换房间", showRooms, "", "ph-rooms");
+  function showRooms() {
+    if (edit || !voice) return;
+    const { d, box: body } = voice.modal("切换房间", "ph-roomlist");
+    settingsDialog = d;
+    d.addEventListener(
+      "close",
+      () => {
+        if (settingsDialog === d) settingsDialog = null;
+      },
+      { once: true },
+    );
+    const here = state.roomId ?? 0;
+    const info = el(
+      "small",
+      "",
+      trial
+        ? "测试版解锁不扣金币 · 收纳中的家具各房间共用"
+        : "收纳中的家具各房间共用",
+    );
+    const prompt = el("div", "ph-room-confirm");
+    body.append(info);
+    roomPrices.forEach((price, id) => {
+      const current = id === here,
+        saved = current ? state : state.rooms?.[id];
+      const title = id + 1 + " 号房";
+      const row = btn(
+        title,
+        () => {
+          if (current) return;
+          if (saved) {
+            enter();
+            return;
+          }
+          const confirm = btn("解锁并进入", enter, "", "bx-ok");
+          confirm.disabled = !trial && state.coins < price;
+          prompt.replaceChildren(
+            el(
+              "small",
+              "",
+              confirm.disabled
+                ? "金币不足"
+                : trial
+                  ? "免费解锁 " + title + "？"
+                  : "花 " + currency(price) + " 解锁 " + title + "？",
+            ),
+            confirm,
+          );
+          prompt.scrollIntoView({ block: "nearest" });
+        },
+        "",
+        "ph-room-row",
+      );
+      function enter() {
+        const cost = saved || trial ? 0 : price;
+        if (!d.open || state.coins < cost || stopped) return;
+        const rooms = {
+          ...state.rooms,
+          [here]: {
+            wall: state.wall,
+            floor: state.floor,
+            residents: state.residents,
+            items: state.items.filter((f) => f.placed),
+          },
+        };
+        delete rooms[id];
+        const room = saved ?? { wall: 0, floor: 0, residents: [], items: [] };
+        const items = [...room.items, ...state.items.filter((f) => !f.placed)];
+        if (
+          update({
+            ...state,
+            roomId: id,
+            rooms,
+            items,
+            wall: room.wall,
+            floor: room.floor,
+            residents: room.residents,
+            coins: state.coins - cost,
+          })
+        ) {
+          d.close();
+          view(1, 0, 0);
+          box.scrollTop = 0;
+        }
+      }
+      row.disabled = current;
+      const person = saved?.residents?.[0]?.key;
+      const who = person ? people().find((p) => p.key === person)?.name : "";
+      row.replaceChildren(
+        el("strong", "", title),
+        el(
+          "span",
+          "",
+          saved
+            ? [
+                who,
+                saved.items.filter((f) => f.placed).length + " 件家具",
+                current ? "当前" : "进入",
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : currency(price) + " 解锁",
+        ),
+      );
+      body.append(row);
+    });
+    body.append(prompt);
+  }
+  top.append(btn("返回动态", leave, "back"), roomButton, coins);
   scene.setAttribute("aria-label", "10×10 像素小家");
   frame.append(scene, zoom);
   box.classList.add("ph-home");
   box.append(top, frame, status, nav, panel);
   let state = read(),
+    quantity = 1,
     tab = 0,
     theme = 0,
     edit = null,
@@ -1131,7 +1239,28 @@ export function mountHouse({
       ],
       ready() ? "on" : "off",
     );
-    const identity = choices("我的酒馆身份", [["", "请选择身份"]]);
+    const identity = btn(
+      "选择小家身份",
+      () =>
+        voice.pickPersona({ selected: identity.value, choose: setIdentity }),
+      "",
+      "ph-identity",
+    );
+    function setIdentity(id, name, desc) {
+      identity.value = id;
+      const text = el("span");
+      text.append(
+        el("strong", "", name),
+        el("small", "", String(desc || "暂无人设").slice(0, 100)),
+      );
+      identity.replaceChildren(
+        voice.personaImage(id, name),
+        text,
+        el("span", "", "›"),
+      );
+      notice.textContent = "";
+    }
+    form.append(el("small", "", "我的酒馆身份"), identity);
     const relation = el("input");
     relation.placeholder = "例如 朋友 / 同事";
     relation.value = old.relation || "";
@@ -1291,9 +1420,9 @@ export function mountHouse({
     form.append(summary, help, notice, generate, submit);
     try {
       const identities = await voice.identities();
-      for (const i of identities) identity.add(new Option(i.name, i.id));
-      if (identities.some((i) => i.id === old.identity))
-        identity.value = old.identity;
+      const saved = identities.find((i) => i.id === old.identity);
+      if (saved && !identity.value)
+        setIdentity(saved.id, saved.name, saved.title || saved.description);
       if (!identities.length) notice.textContent = "请先在酒馆创建身份";
     } catch {
       notice.textContent = "读取身份失败，请稍后重试";
@@ -2046,6 +2175,7 @@ export function mountHouse({
     clearVoice();
     resetAction();
     held = null;
+    quantity = 1;
     edit = { ...f };
     if (!f.placed) {
       const spots = [];
@@ -2080,12 +2210,18 @@ export function mountHouse({
   }
   function place() {
     if (!edit || !fits(edit, state.items)) return;
-    const cost = edit.id || trial ? 0 : goods[edit.kind][1];
+    const cost = edit.id || trial ? 0 : goods[edit.kind][1] * quantity;
     if (state.coins < cost) return;
     const items = state.items.filter((f) => f.id !== edit.id);
     items.push({ ...edit, id: edit.id || uid() });
+    const label = name(edit);
+    for (let i = 1; i < quantity; i++)
+      items.push({ ...edit, id: uid(), placed: false });
     if (update({ ...state, items, coins: state.coins - cost }))
-      status.textContent = name(items.at(-1)) + " 已摆好";
+      status.textContent =
+        label +
+        " 已摆好" +
+        (quantity > 1 ? " · 另 " + (quantity - 1) + " 件已收纳" : "");
   }
   function itemCard(f, owned) {
     const [label, price] = goods[f.kind];
@@ -2114,6 +2250,8 @@ export function mountHouse({
     return b;
   }
   function refresh() {
+    roomButton.textContent = "小家 · " + ((state.roomId ?? 0) + 1) + " 号房 ▾";
+    roomButton.disabled = !!edit;
     coins.textContent = trial ? "∞ 金币" : currency(state.coins);
     nav.replaceChildren();
     panel.replaceChildren();
@@ -2164,13 +2302,40 @@ export function mountHouse({
             }),
           ),
         );
+      if (!edit.id) {
+        const step = el("div", "ph-quantity");
+        const minus = B("减少数量", () => {
+          quantity--;
+          refresh();
+        });
+        const plus = B("增加数量", () => {
+          quantity++;
+          refresh();
+        });
+        minus.textContent = "−";
+        plus.textContent = "＋";
+        minus.disabled = quantity <= 1;
+        plus.disabled =
+          quantity >= 99 ||
+          (!trial && (quantity + 1) * goods[edit.kind][1] > state.coins);
+        step.append(minus, el("span", "", "购买 " + quantity + " 件"), plus);
+        panel.append(step);
+        if (quantity > 1)
+          panel.append(
+            el(
+              "small",
+              "ph-stock",
+              "摆放 1 件，其余 " + (quantity - 1) + " 件收进「我的家具」",
+            ),
+          );
+      }
       panel.append(
         B(
           edit.id
             ? "摆好"
             : trial
               ? "免费摆放"
-              : "购买 · " + currency(goods[edit.kind][1]),
+              : "购买 · " + currency(goods[edit.kind][1] * quantity),
           place,
           "ph-yes active",
         ),
