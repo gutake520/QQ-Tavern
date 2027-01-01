@@ -3575,6 +3575,7 @@
       return h;
     }
     // One household per account, independent of persona and farm wallets.
+    const homeTrial = true;
     let houseView = null;
     const readHouse = () =>
       read("pixelHome1", {
@@ -3611,6 +3612,7 @@
         const { mountHouse } = await import("./pixel-home.js");
         if (!box.isConnected || activity !== "cottage") return;
         houseView = mountHouse({
+          trial: homeTrial,
           box,
           el,
           btn,
@@ -6523,7 +6525,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.20.0-beta.1 · QQ-Tavern"),
+        el("small", "", "蓝信 3.20.0-beta.2 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -10615,7 +10617,10 @@
           row.append(el("span", "", title), info, icon("right"));
           box.append(row);
           if (id === "garden" && zoneId()) info.textContent = summary();
-          if (id === "cottage") info.textContent = readHouse().coins + " 金币";
+          if (id === "cottage")
+            info.textContent = homeTrial
+              ? "∞ 金币"
+              : readHouse().coins + " 金币";
         }
         input.oninput = () =>
           box
