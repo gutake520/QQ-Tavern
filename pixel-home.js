@@ -46,7 +46,7 @@ const goods = [
   ["小书架", 110, 2, 1, "看书"],
   ["电视柜", 150, 3, 1, "看电视"],
   ["软垫凳", 60, 1, 1, "坐坐"],
-  ["格纹毯", 70, 4, 3, "坐坐"],
+  ["格纹毯", 70, 4, 3, "坐在地毯上"],
   ["五斗柜", 90, 2, 1, "整理"],
   ["小熊玩偶", 65, 1, 1, "抱抱"],
   ["盆栽花树", 100, 1, 1, "赏花"],
@@ -962,11 +962,30 @@ export function mountHouse({
       guest.y = y;
     }
   }
-  function startUse(f) {
+  // Rugs share floor space with solids. Retain the actual free tile on arrival.
+  const rugTiles = (f) => free().filter(([x, y]) => contains(f, x, y));
+  function startUse(f, drop) {
     const reached = target === f;
     resetAction();
+    if (f.kind === 8) {
+      const [px, py] = drop || mid(f);
+      const score = ([x, y]) =>
+        Math.hypot(x + 0.5 - px, y + 0.5 - py) - (drop ? 0 : (x + y) * 0.8);
+      const tile = reached
+        ? [guest.x, guest.y]
+        : rugTiles(f).sort((a, b) => score(a) - score(b))[0];
+      if (!tile || solid(...tile) || !contains(f, ...tile)) {
+        explain();
+        return;
+      }
+      [guest.x, guest.y] = tile;
+    }
     action = f;
     wait = 35 + Math.floor(Math.random() * 32);
+    if (f.kind === 8) {
+      explain();
+      return;
+    }
     const [cx, cy] = mid(f);
     const score = ([x, y]) =>
       Math.hypot(x + 0.5 - cx, y + 0.5 - cy) +
@@ -1153,15 +1172,18 @@ export function mountHouse({
     const seated = [1, 7, 8, 12, 13, 17, 18].includes(id);
     const running = id === 23;
     let [x, y] = held || xy(guest.x + 0.5, guest.y + 0.5);
-    if ([1, 7, 8, 17, 23].includes(id)) {
-      x = cx;
-      y = cy - { 1: 14, 7: 13, 8: 0, 17: 14, 23: 5 }[id];
-      if (id === 17) {
-        const [dx, dy] = swingOffset(f, clock);
-        x += dx;
-        y += dy + 8;
-      }
+    // The seated sprite ends six pixels below the hips.
+    if (id === 1)
+      [x, y] = P(f.turn === 0 || f.turn === 3 ? 1.94 : 1.06, 1.18, 9);
+    if (id === 7) [x, y] = P(0.5, 0.5, 7);
+    if (id === 8) y += 5;
+    if (id === 23) [x, y] = [cx, cy - 5];
+    if (id === 17) {
+      const [dx, dy] = swingOffset(f, clock);
+      x = cx + dx;
+      y = cy - 6 + dy;
     }
+    if ([1, 7, 8].includes(id)) discAt(pg, x, y - 5, 10, 3, "#56382f44");
     if (id === 13) [x, y] = P(1.5, 1.88, 5);
     if (id === 4 || id === 11 || id === 3 || id === 21) {
       x = cx + (x < cx ? -20 : 20);
@@ -1172,8 +1194,7 @@ export function mountHouse({
       x = u + (f.turn === 1 || f.turn === 2 ? -17 : 17);
       y = v + 5;
     }
-    if (id === 7) y += bob;
-    if (id === 8) y += Math.round(Math.sin(clock * 0.24) * 2);
+
     if (id === 16 || id === 26 || id === 22) y -= Math.abs(bob) * 3;
     const pose = held
       ? "lift"
@@ -1451,7 +1472,12 @@ export function mountHouse({
     let pending = guest && !edit;
     for (const f of items) {
       if (f.kind === 8) continue;
-      if (pending && !held && !action && guest.x + guest.y + 1 < depth(f)) {
+      if (
+        pending &&
+        !held &&
+        (!action || action.kind === 8) &&
+        guest.x + guest.y + 1 < depth(f)
+      ) {
         person();
         pending = false;
       }
@@ -1595,7 +1621,7 @@ export function mountHouse({
     if (drag && !pinch) {
       if (held && guest) {
         const f = hit(p);
-        if (f) startUse(f);
+        if (f) startUse(f, [x, y]);
         else if (inside(x, y)) {
           guest.x = Math.floor(x);
           guest.y = Math.floor(y);
@@ -1712,7 +1738,12 @@ export function mountHouse({
       if (
         guest &&
         edit.id &&
-        state.items.some((o) => o.id === edit.id && o.placed)
+        state.items.some(
+          (o) =>
+            o.id === edit.id &&
+            o.placed &&
+            (o.kind !== 8 || rugTiles(o).length),
+        )
       )
         panel.append(
           B(
