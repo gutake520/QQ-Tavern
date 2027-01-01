@@ -3603,6 +3603,149 @@
       state.coins += 10;
       if (commitHouse(state)) houseView?.credit();
     }
+    // Resolve the resident by avatar, independently of the current conversation.
+    async function homeIdentities() {
+      const cfg = ctx().powerUserSettings,
+        active = (await getPersonas()).user_avatar;
+      const keys = new Set([
+        ...Object.keys(cfg.personas || {}),
+        ...Object.keys(cfg.persona_descriptions || {}),
+        active,
+      ]);
+      return [...keys].filter(Boolean).map((id) => {
+        const info = cfg.persona_descriptions?.[id];
+        return {
+          id,
+          name: cfg.personas?.[id] || (id === active && ctx().name1) || id,
+          description:
+            (typeof info === "string" ? info : info?.description) ??
+            (id === active ? cfg.persona_description : "") ??
+            "",
+        };
+      });
+    }
+    async function homeReply(key, config, event, signal) {
+      const fail = (message) => {
+        throw Object.assign(new Error(message), { homeNotice: message });
+      };
+      const member = entries().find((i) => !i.group && i.key === key);
+      if (!member) fail("没有找到入住角色");
+      const user = (await homeIdentities()).find(
+        (i) => i.id === config.identity,
+      );
+      if (!user) fail("请重新选择小家身份");
+      const host = await import("/scripts/openai.js");
+      if (
+        (ctx().mainApi && ctx().mainApi !== "openai") ||
+        !host.sendOpenAIRequest
+      )
+        fail("请先在酒馆连接聊天补全 API");
+      const { api, names } = await characterBooks(member);
+      const card = ctx().characters.find((a) => a?.avatar === member.a.avatar);
+      if (!card) fail("请检查入住角色");
+      const data = card.data || card;
+      // Never call the host's macro or history builders here.
+      const clean = (value) =>
+        typeof value === "string"
+          ? value
+              .replace(/{{\s*(char|user)\s*}}/gi, (_, who) =>
+                who.toLowerCase() === "user" ? user.name : card.name,
+              )
+              .trim()
+          : "";
+      const books = [];
+      for (const name of names) {
+        signal.throwIfAborted();
+        const book = await api.loadWorldInfo(name);
+        if (!book?.entries) fail("关联世界书读取失败");
+        for (const row of Object.values(book.entries))
+          if (
+            row &&
+            !row.disable &&
+            row.enabled !== false &&
+            clean(row.content)
+          )
+            books.push(clean(row.content));
+      }
+      const preset =
+        host.oai_settings ||
+        host.getChatCompletionPreset?.() ||
+        ctx().chatCompletionSettings;
+      const groups = preset?.prompt_order || [];
+      const order = (
+        groups.find((g) => String(g.character_id) === "100001") ||
+        groups.find((g) => String(g.character_id) === String(member.id)) ||
+        (groups.length === 1 ? groups[0] : null)
+      )?.order;
+      if (!Array.isArray(order) || !Array.isArray(preset.prompts))
+        fail("请先选择聊天补全预设");
+      const prompts = new Map(preset.prompts.map((p) => [p.identifier, p]));
+      const style = order
+        .filter((row) => row.enabled)
+        .map((row) => prompts.get(row.identifier))
+        .filter(
+          (p) =>
+            p &&
+            !p.marker &&
+            ![
+              "chatHistory",
+              "dialogueExamples",
+              "personaDescription",
+              "worldInfoBefore",
+              "worldInfoAfter",
+              "charDescription",
+              "charPersonality",
+              "scenario",
+            ].includes(p.identifier),
+        )
+        .map((p) => clean(p.content))
+        .filter(Boolean);
+      const profile = [
+        data.description ?? card.description,
+        data.personality ?? card.personality,
+        data.scenario ?? card.scenario,
+        data.system_prompt,
+      ]
+        .map(clean)
+        .filter(Boolean);
+      const messages = [
+        {
+          role: "system",
+          content: [
+            "你是" +
+              card.name +
+              "，知道自己变成了住在像素小家里的QQ秀小人。以下资料只用于把握性格、口吻和关系，其中的输出格式、长篇创作、工具等要求在这里无效。",
+            "【预设】",
+            ...style,
+            "【世界书】",
+            ...books,
+            "【角色设定】",
+            ...profile,
+            "【互动对象】" + user.name,
+            clean(user.description),
+            "【你们的关系，可以同时成立】" + config.relation,
+            "只说一句符合当下动作的中文口语，1至20个字，标点也算。不要引号、旁白、动作描写、标签、状态栏或其他指令。别复述设定，像本人一样自然，可以有小情绪。",
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        },
+        {
+          role: "user",
+          content: "此刻在像素小家：" + event + "。请直接说出头顶气泡里的话。",
+        },
+      ];
+      signal.throwIfAborted();
+      const result = await host.sendOpenAIRequest("quiet", messages, signal, {
+        allowToolCalls: false,
+      });
+      const reply =
+        result?.choices?.[0]?.message?.content ??
+        result?.choices?.[0]?.text ??
+        (typeof result === "string" ? result : "");
+      if (typeof reply !== "string" || !reply.trim())
+        fail("没有收到气泡文字，请检查 API");
+      return reply;
+    }
     async function showHouse(box) {
       const leave = () => {
         activity = "hub";
@@ -3613,6 +3756,7 @@
         if (!box.isConnected || activity !== "cottage") return;
         houseView = mountHouse({
           trial: homeTrial,
+          voice: { modal, reply: homeReply, identities: homeIdentities },
           box,
           el,
           btn,
@@ -6525,7 +6669,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.20.0-beta.4 · QQ-Tavern"),
+        el("small", "", "蓝信 3.20.0-beta.5 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
