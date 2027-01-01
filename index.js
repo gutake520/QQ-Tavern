@@ -2529,7 +2529,8 @@
         );
       box.append(error, saveButton);
     }
-    async function pickPersona() {
+    async function pickPersona(options) {
+      const local = typeof options?.choose === "function";
       if ($("#blue-personas")) return;
       const dlg = el("dialog", "blue"),
         header = el("div", "bp-head"),
@@ -2539,12 +2540,13 @@
         detail = el("div", "bp-detail"),
         actions = el("div", "bp-actions");
       dlg.id = "blue-personas";
-      dlg.setAttribute("aria-label", "切换身份");
+      const heading = local ? "选择小家身份" : "切换身份";
+      dlg.setAttribute("aria-label", heading);
       search.type = "search";
       search.placeholder = "搜索名字或人设";
       search.setAttribute("aria-label", search.placeholder);
       const close = btn("关闭", () => dlg.close(), "close");
-      header.append(el("strong", "", "切换身份"), close);
+      header.append(el("strong", "", heading), close);
       dlg.append(header, search, list, detail, status, actions);
       dlg.addEventListener("close", () => dlg.remove());
       body.append(dlg);
@@ -2571,7 +2573,7 @@
         });
       const add = btn("＋ 添加身份", () => edit(null), "", "bp-add");
       close.before(add);
-      selected = api.user_avatar;
+      selected = (local && options.selected) || api.user_avatar;
       function draw() {
         const cfg = ctx().powerUserSettings,
           who = api.user_avatar,
@@ -2587,7 +2589,12 @@
           );
         };
         const choices = [
-          ...new Set([who, ...Object.keys(cfg.personas || {}), ...ids]),
+          ...new Set([
+            who,
+            ...Object.keys(cfg.personas || {}),
+            ...(local ? Object.keys(cfg.persona_descriptions || {}) : []),
+            ...ids,
+          ]),
         ].filter(
           (id) =>
             id &&
@@ -2655,6 +2662,25 @@
           el("div", "bp-desc", desc(id) || "这份身份还没有填写人设。"),
         );
         if (book) detail.append(el("small", "bp-lore", "世界书 · " + book));
+        if (local) {
+          actions.append(
+            btn(
+              "选为小家身份",
+              () => {
+                options.choose(
+                  id,
+                  name(id),
+                  cfg.persona_descriptions?.[id]?.title || desc(id),
+                );
+                dlg.close();
+              },
+              "",
+              "bp-confirm",
+            ),
+          );
+          status.textContent = "仅用于小家气泡，不切换聊天身份";
+          return;
+        }
         async function perform(fn) {
           if (locked) return;
           locked = true;
@@ -3616,6 +3642,7 @@
         const info = cfg.persona_descriptions?.[id];
         return {
           id,
+          title: info?.title,
           name: cfg.personas?.[id] || (id === active && ctx().name1) || id,
           description:
             (typeof info === "string" ? info : info?.description) ??
@@ -3756,7 +3783,13 @@
         if (!box.isConnected || activity !== "cottage") return;
         houseView = mountHouse({
           trial: homeTrial,
-          voice: { modal, generate: homeBank, identities: homeIdentities },
+          voice: {
+            modal,
+            generate: homeBank,
+            identities: homeIdentities,
+            pickPersona,
+            personaImage,
+          },
           box,
           el,
           btn,
@@ -6669,7 +6702,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.20.0-beta.6 · QQ-Tavern"),
+        el("small", "", "蓝信 3.20.0-beta.7 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
