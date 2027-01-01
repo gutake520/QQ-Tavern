@@ -50,7 +50,36 @@ const goods = [
   ["五斗柜", 90, 2, 1, "整理"],
   ["小熊玩偶", 65, 1, 1, "抱抱"],
   ["盆栽花树", 100, 1, 1, "赏花"],
+  ["砖砌壁炉", 190, 3, 1, "烤火"],
+  ["橡木钢琴", 260, 3, 2, "弹琴"],
+  ["林间画架", 130, 2, 2, "画画"],
+  ["面包烤箱", 170, 2, 1, "烤面包"],
+  ["黄铜留声机", 160, 2, 1, "听唱片"],
+  ["花藤秋千", 210, 3, 2, "荡秋千"],
+  ["蝴蝶梳妆台", 155, 2, 1, "梳头"],
+  ["泡泡浴缸", 220, 3, 2, "泡泡浴"],
+  ["草莓蛋糕车", 175, 2, 1, "吃蛋糕"],
+  ["糖果扭蛋机", 125, 1, 1, "抽扭蛋"],
+  ["霓虹街机", 215, 2, 2, "打游戏"],
+  ["智能跑步机", 195, 2, 3, "跑步"],
+  ["观星望远镜", 180, 2, 2, "看星星"],
+  ["水族箱", 200, 3, 1, "喂鱼"],
+  ["黑胶打碟台", 230, 3, 1, "打碟"],
 ];
+const finishes = {
+  wall: [
+    ["雏菊绿野", 95, "#b3d6bc", "#78ac94"],
+    ["樱桃奶霜", 115, "#ffd4d7", "#eb869c"],
+    ["星月夜", 155, "#46547c", "#8284af"],
+    ["海盐波浪", 120, "#b2e3eb", "#60adcc"],
+  ],
+  floor: [
+    ["蜂蜜拼木", 105, "#eba973", "#ffe0a2"],
+    ["莓果棋盘", 125, "#efa4b6", "#fff3e3"],
+    ["墨绿金砖", 145, "#426664", "#59807a"],
+    ["蓝白花砖", 135, "#93c4e1", "#d5ecfa"],
+  ],
+};
 const W = 360,
   H = 296;
 const xy = (x, y, z = 0) => [
@@ -138,7 +167,8 @@ function brushes(g) {
 function room(base, wall, floor) {
   const g = base.getContext("2d"),
     { rect, line, quad, tile, stamp } = brushes(g);
-  const [, ink, d, m, l, cream, pink, rose, leaf, plaster] = themes[wall];
+  const [, ink, d, m, l, cream, pink, rose, leaf, plaster] =
+    themes[[0, 1, 2, 0, 1, 2, 0][wall]];
   for (let i = 0; i < 15; i++)
     rect(
       ["#8fcfd9", "#a5dce1", "#b9e5e5", "#cdeae4", "#dfefe2"][
@@ -184,6 +214,29 @@ function room(base, wall, floor) {
     for (let i = 0; i < 20; i++) {
       band(flip ? l : plaster, i / 2 + 0.12, i / 2 + 0.21, 19, 65);
       band(i % 2 ? m : l, i / 2, i / 2 + 0.49, 0, 18);
+    }
+    if (wall >= 3) {
+      const [, , bg, accent] = finishes.wall[wall - 3];
+      band(bg, 0.1, 9.88, 20, 64);
+      for (let i = 0; i < 14; i++)
+        for (let t = 0; t < 5; t++) {
+          const [x, y] = P(0.45 + i * 0.69 + (t % 2) * 0.22, 26 + t * 13);
+          const rows = [
+            [".ww.", "wwww", "wyyw", ".ww.", "..g.", "ggg."],
+            ["...g..", "..g.g.", ".g..g.", "rr..rr", "ar..ar"],
+            (i + t) % 4 === 0
+              ? [".yy..", "yy...", "yy...", "yyy.y", ".yyy."]
+              : ["..w..", "..w..", "wwyww", "..w..", "..w.."],
+            ["..aaa...", "aa...aaa", "..www...", "ww...www"],
+          ][wall - 3];
+          stamp(x - 3, y - 3, rows, {
+            w: "#fffef6",
+            r: "#c14e69",
+            y: "#ffdb73",
+            a: accent,
+            g: "#51845b",
+          });
+        }
     }
     for (const [z, c, h] of [
       [0, d, 4],
@@ -293,10 +346,51 @@ function room(base, wall, floor) {
     quad(d, xy(...a, -2), xy(...b, -2), xy(...b, -9), xy(...a, -9));
     line(l, xy(...a, -2), xy(...b, -2), 2);
   }
-  const [, , fd, fm, fl, fc] = themes[floor];
+  const [, , fd, fm, fl, fc] = themes[[0, 1, 2, 0, 1, 2, 0][floor]];
   tile(fd, 0, 0, 10, 10);
   for (let i = 0; i < 10; i++)
     for (let j = 0; j < 10; j++) {
+      if (floor >= 3) {
+        const [, , a, b] = finishes.floor[floor - 3];
+        const [x, y] = xy(i + 0.5, j + 0.5);
+        tile((i + j) % 2 ? a : b, i, j, 1, 1);
+        if (floor === 3) {
+          for (let t = 0; t < 4; t++) {
+            let v = t / 4,
+              u = (t + 1) / 4;
+            if ((i + j) % 2) line("#c18353", xy(i + v, j), xy(i + v, j + 1));
+            else line("#d49762", xy(i, j + u), xy(i + 1, j + u));
+          }
+        } else if (floor === 4) {
+          if ((i + j) % 2)
+            stamp(
+              x - 3,
+              y - 2,
+              [".ww.ww.", "wwwwwww", ".wwwww.", "..www..", "...w..."],
+              { w: b },
+            );
+        } else if (floor === 5) {
+          line("#d6b371", xy(i, j), xy(i + 1, j));
+          line("#d6b371", xy(i, j), xy(i, j + 1));
+          tile("#ffe195", i + 0.43, j + 0.43, 0.15, 0.15);
+        } else {
+          stamp(
+            x - 5,
+            y - 3,
+            [
+              "....gg....",
+              "...gwwg...",
+              "ggggwwgggg",
+              ".wwgyygww.",
+              "ggggwwgggg",
+              "...gwwg...",
+              "....gg....",
+            ],
+            { g: "#517daa", w: "#fffdf0", y: "#ffc879" },
+          );
+        }
+        continue;
+      }
       tile(
         floor === 2
           ? (i + j) % 2
@@ -319,19 +413,30 @@ function room(base, wall, floor) {
     }
 }
 // Furniture is drawn in local coordinates. Turning a piece rotates its parts too.
+function local(f, u, v, z = 0) {
+  const [, , W0, H0] = goods[f.kind];
+  const [x, y] = [
+    [u, v],
+    [H0 - v, u],
+    [W0 - u, H0 - v],
+    [v, W0 - u],
+  ][f.turn];
+  return xy(f.x + x, f.y + y, z);
+}
+
+function discAt(g, x, y, rx, ry, c) {
+  g.fillStyle = c;
+  for (let dy = -ry; dy <= ry; dy++) {
+    const half = Math.round(rx * Math.sqrt(1 - (dy / ry) ** 2));
+    g.fillRect(Math.round(x) - half, Math.round(y) + dy, half * 2 + 1, 1);
+  }
+}
 function piece(g, f, lit = false) {
   const { line, quad, rect, stamp } = brushes(g),
     [, k, d, m, l, w, a, r, j] = themes[f.theme];
   const [, , W0, H0] = goods[f.kind];
-  const P = (u, v, z = 0) => {
-    const [x, y] = [
-      [u, v],
-      [H0 - v, u],
-      [W0 - u, H0 - v],
-      [v, W0 - u],
-    ][f.turn];
-    return xy(f.x + x, f.y + y, z);
-  };
+  const P = (u, v, z) => local(f, u, v, z);
+  const disc = (...args) => discAt(g, ...args);
   function box(x, y, width, height, z, h, top = l, left = m, right = d) {
     const corners = [
       [x, y],
@@ -404,6 +509,200 @@ function piece(g, f, lit = false) {
   const part = (fn, x, y, ...args) =>
     ops.push([P(x + args[0] / 2, y + args[1] / 2)[1], () => fn(x, y, ...args)]);
   switch (f.kind) {
+    case 12: // brick hearth
+      wood(0.06, 0.04, 2.88, 0.84, 1, 31);
+      box(0.48, 0.87, 2, 0.06, 2, 21, k, k, k);
+      for (let i = 0; i < 5; i++)
+        for (const u of [0.07, 2.47])
+          box(u, 0.8, 0.45, 0.19, i * 5, 5, m, r, d);
+      wood(0, 0, 3, 1, 30, 4);
+      linen(0.18, 0.3, 0.2, 0.21, 34, 7);
+      plant(...P(2.5, 0.45, 34), false);
+      if (lit)
+        for (const u of [1, 1.5, 2]) {
+          const [x, y] = P(u, 0.94, 7);
+          stamp(
+            x - 4,
+            y - 10,
+            [
+              "...a....",
+              "..aa..a.",
+              "..ara.a.",
+              ".arrrraa",
+              "aarrgrra",
+              "arggggra",
+              ".agwwga.",
+            ],
+            { a: "#ec6542", r: "#ff9e39", g: "#ffe664", w },
+          );
+        }
+      break;
+    case 13: // piano
+      wood(0.1, 0.1, 2.8, 0.72, 0, 33);
+      wood(0.02, 0, 2.96, 0.88, 32, 4);
+      for (const x of [0.16, 2.6]) wood(x, 1.3, 0.22, 0.22, 0, 16);
+      wood(0.1, 0.79, 2.8, 0.8, 14, 4);
+      for (let i = 0; i < 13; i++) {
+        linen(0.2 + i * 0.2, 0.84, 0.195, 0.66, 18, 2);
+        if (![2, 6].includes(i % 7))
+          box(0.31 + i * 0.2, 0.84, 0.12, 0.38, 20, 2, k, k, k);
+      }
+      linen(1, 0.77, 1, 0.08, 22, 10);
+      soft(0.6, 1.63, 1.8, 0.36, 2, 8);
+      break;
+    case 14:
+      for (const u of [0.13, 1.83]) line(d, P(u, 1, 0), P(1, 0.4, 48), 3);
+      wood(0.91, 0.07, 0.14, 1.2, 0, 3);
+      wood(0.1, 0.42, 1.8, 0.22, 13, 30);
+      box(0.2, 0.65, 1.6, 0.04, 15, 26, w, lit ? "#88cfe9" : w, l);
+      if (lit) {
+        for (let i = 0; i < 8; i++)
+          box(0.2 + 0.2 * i, 0.7, 0.2, 0.04, 15, 5 + (i % 4) * 2, j, j, j);
+        box(0.44, 0.7, 0.27, 0.05, 32, 5, l, l, l);
+      }
+      wood(0, 0.4, 2, 0.6, 11, 3);
+      break;
+    case 15:
+      linen(0.1, 0.08, 1.8, 0.9, 0, 26);
+      box(0.27, 0.93, 1.46, 0.06, 4, 13, k, lit ? "#fcac55" : k, k);
+      for (let i = 0; i < 3; i++) wood(0.4 + i * 0.5, 0.94, 0.18, 0.08, 20, 3);
+      for (const u of [0.3, 1.1]) box(u, 0.26, 0.55, 0.52, 26, 2, k, k, k);
+      soft(0.28, 0.26, 0.6, 0.5, 28, 6);
+      linen(0.24, 0.21, 0.68, 0.6, 34, 2);
+      break;
+    case 16:
+      wood(0.1, 0.1, 1.8, 0.87, 0, 13);
+      box(0.18, 0.17, 1, 0.75, 13, 2, k, d, k);
+      line(d, P(1.6, 0.5, 12), P(1.6, 0.5, 29), 3);
+      for (let i = 0; i < 8; i++) {
+        const [x, y] = P(1.6 - i * 0.16, 0.5, 28 + i);
+        disc(x, y, 3 + i, 3 + i, "#926031");
+        disc(x, y, 2 + i, 2 + i, i === 7 ? "#ab6333" : "#ffd073");
+      }
+      disc(...P(0.48, 0.5, 35), 4, 4, "#60393a");
+      break;
+    case 17:
+      for (const u of [0.14, 2.8]) {
+        wood(u, 0.15, 0.1, 1.6, 0, 3);
+        for (const v of [0.18, 1.72]) line(r, P(u, v, 2), P(u, 1, 54), 2);
+        line(d, P(u, 1, 53), P(u, 1, 12), 1);
+      }
+      soft(0.14, 0.86, 2.72, 0.27, 53, 3);
+      linen(0.15, 0.46, 2.66, 1, 10, 4);
+      for (let i = 0; i < 7; i++) {
+        const [x, y] = P(0.22 + i * 0.4, 1, 56);
+        stamp(
+          x - 3,
+          y - 2,
+          [".waaw.", "awwwwa", "aaawaa", ".aaaa.", "..aa.."],
+          { w, a: i % 2 ? a : r },
+        );
+      }
+      break;
+    case 18:
+      for (const u of [0.14, 1.64]) wood(u, 0.35, 0.18, 0.48, 0, 20);
+      linen(0.02, 0.02, 1.96, 0.96, 15, 7);
+      {
+        const [x, y] = P(1, 0.19, 36);
+        disc(x, y, 14, 17, r);
+        disc(x, y, 12, 15, w);
+        disc(x, y, 10, 13, "#a2ddea");
+        line(w, [x - 6, y], [x + 3, y - 9], 2);
+        line(w, [x - 1, y + 4], [x + 6, y - 3]);
+      }
+      for (const u of [0.18, 1.6]) {
+        soft(u, 0.6, 0.22, 0.25, 22, 5);
+        linen(u, 0.62, 0.15, 0.16, 27, 2);
+      }
+      break;
+    case 19:
+      linen(0.05, 0.1, 2.9, 1.8, 2, 14);
+      box(0.23, 0.28, 2.54, 1.44, 16, 2, "#8edeee", a, a);
+      for (let i = 0; i < 9; i++)
+        disc(...P(0.4 + i * 0.27, 0.55 + (i % 3) * 0.36, 19), 4, 3, w);
+      wood(0.24, 0.13, 0.13, 0.12, 17, 10);
+      wood(0.24, 0.13, 0.15, 0.56, 27, 2);
+      break;
+    case 20:
+      for (const u of [0.22, 1.75]) disc(...P(u, 0.8, 4), 5, 5, d);
+      soft(0.05, 0.04, 1.9, 0.9, 5, 10);
+      linen(0.04, 0.05, 1.92, 0.92, 15, 3);
+      for (let i = 0; i < 3; i++) {
+        linen(0.2 + i * 0.57, 0.35, 0.4, 0.4, 18, 6);
+        disc(...P(0.4 + i * 0.57, 0.55, 26), 2, 2, r);
+      }
+      for (const u of [0.1, 1.82]) wood(u, 0.12, 0.08, 0.1, 18, 23);
+      for (let i = 0; i < 8; i++)
+        box(i / 4, 0, 0.25, 1, 39, 4, ...Array(3).fill(i % 2 ? w : a));
+      break;
+    case 21:
+      soft(0.05, 0.05, 0.9, 0.9, 0, 17);
+      disc(cx, cy - 30, 14, 14, r);
+      disc(cx, cy - 30, 12, 12, "#c8eaf2");
+      for (let i = 0; i < 8; i++)
+        disc(
+          cx - 7 + (i % 3) * 7,
+          cy - 25 - Math.floor(i / 3) * 6,
+          3,
+          3,
+          [a, l, j][i % 3],
+        );
+      rect(w, cx - 8, cy - 37, 4, 3);
+      rect(k, cx - 7, cy - 10, 10, 4);
+      disc(cx, cy - 15, 3, 3, w);
+      break;
+    case 22:
+      box(0.15, 0.14, 1.7, 1.3, 0, 44, m, d, k);
+      box(0.27, 1.42, 1.46, 0.08, 22, 18, k, lit ? "#705ab6" : "#243460", k);
+      box(0.04, 0.05, 1.92, 1.56, 42, 5, k, "#ed86c4", d);
+      box(0.12, 1.32, 1.76, 0.64, 17, 4, m, d, k);
+      disc(...P(0.53, 1.66, 25), 3, 3, r);
+      for (let i = 0; i < 3; i++)
+        disc(...P(1 + i * 0.24, 1.65, 22), 2, 2, i ? j : w);
+      break;
+    case 23:
+      box(0.12, 0.1, 1.76, 2.8, 0, 4, d, m, k);
+      box(0.35, 0.17, 1.3, 2.6, 4, 1, k, d, d);
+      for (const u of [0.24, 1.7]) {
+        line(m, P(u, 0.65, 2), P(u, 0.35, 27), 2);
+        line(d, P(u, 0.4, 23), P(u, 1.38, 23), 2);
+      }
+      box(0.14, 0.1, 1.72, 0.58, 26, 4, k, "#75dcc4", d);
+      break;
+    case 24:
+      for (const [u, v] of [
+        [0.2, 0.25],
+        [1.84, 0.65],
+        [0.9, 1.87],
+      ])
+        line(k, P(u, v, 1), P(1, 1, 28), 2);
+      for (let i = 0; i < 14; i++)
+        disc(
+          ...P(0.15 + i * 0.13, 1, 24 + i * 1.6),
+          i > 9 ? 7 : 5,
+          i > 9 ? 7 : 5,
+          i === 13 ? "#659ad6" : i % 4 === 0 ? k : w,
+        );
+      break;
+    case 25:
+      box(0.05, 0.05, 2.9, 0.9, 0, 13, d, k, d);
+      box(0.1, 0.08, 2.8, 0.84, 13, 25, "#a5eff1", "#5cb0cd", "#3987ac");
+      for (let i = 0; i < 9; i++) {
+        const [x, y] = P(0.22 + i * 0.31, 0.93, 15);
+        rect(j, x, y - (i % 4) * 2, 2, 4 + (i % 4) * 2);
+      }
+      box(0.02, 0.02, 2.96, 0.96, 37, 3, d, k, d);
+      break;
+    case 26:
+      for (const u of [0.15, 2.55]) box(u, 0.15, 0.3, 0.68, 0, 17, d, k, d);
+      box(0.03, 0, 2.94, 1, 16, 6, d, k, m);
+      for (const u of [0.6, 2.4]) {
+        disc(...P(u, 0.5, 23), 9, 5, k);
+        disc(...P(u, 0.5, 23), 4, 2, "#7ce3cf");
+      }
+      for (let i = 0; i < 4; i++)
+        box(1.18 + 0.19 * i, 0.22, 0.12, 0.6, 22, 2, i % 2 ? a : w, d, d);
+      break;
     case 0:
       wood(0.1, 0.12, 2.8, 3.8, 1, 8);
       linen(0.14, 0.2, 2.72, 3.6, 9, 6);
@@ -479,8 +778,8 @@ function piece(g, f, lit = false) {
               r,
             );
         } else {
-          part(linen, 0.1, 0.68, 1.8, 0.33, 2 + i * 10, 8);
-          part(wood, 0.85, 0.96, 0.3, 0.13, 5 + i * 10, 2);
+          part(linen, 0.1, lit && i ? 1.05 : 0.68, 1.8, 0.33, 2 + i * 10, 8);
+          part(wood, 0.85, lit && i ? 1.33 : 0.96, 0.3, 0.13, 5 + i * 10, 2);
         }
       }
       break;
@@ -517,6 +816,7 @@ function piece(g, f, lit = false) {
         }
       break;
     case 10:
+      if (lit) break;
       stamp(
         cx - 10,
         cy - 21,
@@ -563,6 +863,7 @@ export function mountHouse({
   commit,
   leave,
   uid,
+  trial = false,
 }) {
   const base = surface(),
     scene = surface(),
@@ -638,11 +939,11 @@ export function mountHouse({
     action = f;
     wait = 35 + Math.floor(Math.random() * 32);
     const [cx, cy] = mid(f);
-    const landing = free().sort(
-      ([x, y], [a, b]) =>
-        Math.hypot(x + 0.5 - cx, y + 0.5 - cy) -
-        Math.hypot(a + 0.5 - cx, b + 0.5 - cy),
-    )[0];
+    const score = ([x, y]) =>
+      Math.hypot(x + 0.5 - cx, y + 0.5 - cy) +
+      (x + y + 1 < cx + cy ? 3 : 0) +
+      (Math.abs(x - y - (cx - cy)) < 1.4 ? 1 : 0);
+    const landing = free().sort((a, b) => score(a) - score(b))[0];
     if (landing && !reached) [guest.x, guest.y] = landing;
     explain();
   }
@@ -720,53 +1021,188 @@ export function mountHouse({
     draw();
   }
   function person() {
-    const sit = action && [0, 1, 7, 8].includes(action.kind);
-    const [x, y] =
-      held ||
-      (sit
-        ? xy(
-            ...mid(action),
-            [0, 8].includes(action.kind) ? (action.kind === 0 ? 16 : 0) : 12,
-          )
-        : xy(guest.x + 0.5, guest.y + 0.5));
+    const f = held ? null : action,
+      id = f?.kind;
+    const { rect, stamp, line } = brushes(pg),
+      bob = Math.round(Math.sin(clock * 0.7)),
+      t = clock % 16;
+    const k = "#513442",
+      w = "#fff9e8",
+      r = "#ed6379",
+      a = "#ffb4ae",
+      b = "#6dc2ee",
+      yell = "#ffcb52",
+      j = "#66ac82",
+      skin = guest.wear.肤色[1];
+    const pal = { k, w, r, a, b, y: yell, j, s: skin };
+    const at = (x, y, rows) => stamp(Math.round(x), Math.round(y), rows, pal);
+    const heart = (x, y) =>
+      at(x, y, [
+        ".rr.rr.",
+        "rwrrrrr",
+        "rrrrrrr",
+        ".rrrrr.",
+        "..rrr..",
+        "...r...",
+      ]);
+    const spark = (x, y) =>
+      at(x, y, ["..y..", "..w..", "ywwwy", "..w..", "..y.."]);
+    const note = (x, y) =>
+      at(x, y, ["..kkkkk", "..k...k", "..k...k", "kkk.kkk", "kkk.kkk"]);
+    const [cx, cy] = f ? xy(...mid(f)) : [0, 0];
+    const P = (u, v, z) => local(f, u, v, z);
+    function head(x, y, closed) {
+      drawShow(avatar, guest.wear, closed);
+      pg.drawImage(avatar, 0, 0, 40, 31, x - 16, y - 24, 32, 25);
+      guest.bounds = [x - 16, y - 24, 32, 30];
+    }
+    if (id === 0 || id === 19) {
+      const bath = id === 19;
+      const [x, y] = bath ? P(1.5, 1, 18) : P(1.5, 1.07, 20);
+      const [, ink, , , trim, cream, quilt] = themes[f.theme];
+      head(x, y + Math.round(Math.sin(clock * 0.32)), !bath || t === 1);
+      if (bath) {
+        for (let i = 0; i < 7; i++)
+          discAt(
+            pg,
+            x - 15 + 5 * i,
+            y + 2 + (i % 2),
+            4,
+            3,
+            i % 2 ? w : "#ccefff",
+          );
+        for (let i = 0; i < 4; i++) {
+          const h = (clock + i * 8) % 30;
+          discAt(pg, x + (i % 2 ? 17 : -16) + bob, y - h, 3, 3, w);
+          discAt(pg, x + (i % 2 ? 17 : -16) + bob, y - h, 2, 2, b);
+        }
+        at(x + 6, y, ["..yy.", "..ykrr", "yyyy.", "yyyy"]);
+      } else {
+        // Pillow position follows the headboard in all four orientations.
+        const rise = Math.round(Math.sin(clock * 0.35));
+        rect(ink, x - 13, y, 26, 5);
+        rect(quilt, x - 12, y + 1, 24, 5 + rise);
+        rect(cream, x - 12, y + 1, 24, 2);
+        for (const dx of [-10, 5])
+          at(x + dx, y - 2, [".kkk.", "ksssk", "ksask", ".kkk."]);
+        const shift = x > 320 ? -25 : 13;
+        for (let i = 0; i < 2; i++) {
+          const u = x + shift + i * 5,
+            v = y - 22 - i * 8 - Math.floor(t / 3);
+          at(u + 1, v + 1, ["kkkk", "..k.", ".k..", "kkkk"]);
+          at(u, v, ["wwww", "..w.", ".w..", "wwww"]);
+        }
+      }
+      return;
+    }
+    const seated = [1, 7, 8, 12, 13, 17, 18].includes(id);
+    const running = id === 23;
+    let [x, y] = held || xy(guest.x + 0.5, guest.y + 0.5);
+    if ([1, 7, 8, 17, 23].includes(id)) {
+      x = cx;
+      y = cy - { 1: 14, 7: 13, 8: 0, 17: 14, 23: 5 }[id];
+      if (id === 17) {
+        x += Math.round(Math.sin(clock * 0.4) * 6);
+        y -= bob;
+        for (const u of [0.14, 2.8])
+          line(k, P(u, 1, 52), [x + (u < 1 ? -13 : 13), y - 3]);
+      }
+    }
+    if (id === 13) [x, y] = P(1.5, 1.88, 5);
+    if (id === 4 || id === 11 || id === 3 || id === 21) {
+      x = cx + (x < cx ? -20 : 20);
+      y = cy + 8;
+    }
+    if (id === 24) {
+      const [u, v] = P(1, 1, 0);
+      x = u + (f.turn === 1 || f.turn === 2 ? -17 : 17);
+      y = v + 5;
+    }
+    if (id === 7) y += bob;
+    if (id === 8) y += Math.round(Math.sin(clock * 0.24) * 2);
+    if (id === 16 || id === 26 || id === 22) y -= Math.abs(bob) * 3;
     const pose = held
       ? "lift"
-      : route.length
+      : route.length || running
         ? "walk"
-        : action?.kind === 0
-          ? "sleep"
-          : sit
-            ? "sit"
-            : "";
-    drawShow(avatar, guest.wear, clock % 39 === 35, "", false, pose, clock);
-    const lying = action?.kind === 0 && !held;
-    guest.bounds = [
-      x - (lying ? 21 : 15),
-      y - (lying ? 25 : 42),
-      lying ? 42 : 30,
-      lying ? 32 : 42,
-    ];
-    pg.save();
-    pg.imageSmoothingEnabled = false;
-    if (lying) {
-      pg.translate(x, y - 9);
-      pg.rotate([1.1, -1.1, -2.04, 2.04][action.turn]);
-      pg.drawImage(avatar, -14, -20, 28, 40);
-    } else pg.drawImage(avatar, x - 15, y - 42, 30, 42);
-    pg.restore();
-    if (action && !held) {
-      const { stamp, rect } = brushes(pg);
-      const colors = {
-        k: "#693e43",
-        w: "#fff7dc",
-        r: "#d75c69",
-        b: "#88d6f2",
-        g: "#f2ba60",
-      };
-      if (action.kind === 5)
-        stamp(
-          x - 8,
-          y - 15,
+        : seated
+          ? "sit"
+          : "";
+    drawShow(
+      avatar,
+      guest.wear,
+      clock % 39 === 35 || id === 8 || id === 16,
+      "",
+      false,
+      pose,
+      clock,
+    );
+    pg.drawImage(avatar, x - 15, y - 42, 30, 42);
+    guest.bounds = [x - 15, y - 42, 30, 42];
+    if (!f) return;
+    const mark = (rows, dy = 0) =>
+      at(x - Math.floor(rows[0].length / 2), y - 17 + dy, rows);
+    const grasp = (dx, dy = 0) => {
+      for (const side of [-1, 1])
+        at(x + side * dx - 2, y - 14 + dy, [
+          ".kkk.",
+          "ksssk",
+          "ksssk",
+          ".kkk.",
+        ]);
+    };
+    const mug = () =>
+      mark(
+        [
+          "..w..w...",
+          ".w..w....",
+          ".........",
+          "kkkkkkk..",
+          "kgggggkkk",
+          "kwwwwwkwk",
+          ".kkkkk...",
+        ].map((v) => v.replaceAll("g", "a")),
+        bob - 2,
+      );
+    switch (id) {
+      case 1:
+        heart(x + 9, y - 46 - bob);
+        mark([".aa..aa.", "arrrrrra", ".rrrrrr.", "..rrrr..", "...rr..."], 2);
+        break;
+      case 2:
+        mug();
+        grasp(5, bob - 2);
+        for (let i = 0; i < 2; i++)
+          rect(w, x + i * 4 + bob, y - 19 - (t % 6), 1, 2);
+        break;
+      case 3:
+        for (let i = 0; i < 3; i++)
+          spark(cx - 14 + 14 * i, cy - 34 + (i % 2 ? 0 : 8) + bob);
+        break;
+      case 4:
+        mark([
+          "..bbb.....",
+          "bbbbbbb..b",
+          "bwwbbbbbb.",
+          "bbbbbbb...",
+          "..bbbbb...",
+        ]);
+        grasp(5);
+        for (let n = 0; n < 9; n++) {
+          const a = ((clock + n * 3) % 24) / 24;
+          rect(
+            b,
+            x + (cx - x) * a,
+            y - 16 + (cy - 20 - y + 16) * a - 10 * Math.sin(a * Math.PI),
+            2,
+            2,
+          );
+        }
+        for (let i = 0; i < 4; i++)
+          rect(b, cx - 6 + i * 4, cy - 30 + ((t * 2 + i * 4) % 13), 2, 3);
+        break;
+      case 5:
+        mark(
           [
             "kkkkkkk..kkkkkkk",
             "kwwwwwwkkwwwwwwk",
@@ -775,67 +1211,155 @@ export function mountHouse({
             "krrggrrkkrrggrrk",
             "krrrrrrkkrrrrrrk",
             "kkkkkkkkkkkkkkkk",
-          ],
-          colors,
+          ].map((v) => v.replaceAll("g", "y")),
         );
-      if (action.kind === 2)
-        stamp(
-          x - 5,
-          y - 15,
-          [
-            "..w..w...",
-            ".w..w....",
-            "..w..w...",
-            "kkkkkkk..",
-            "kgggggkkk",
-            "kwwwwwkwk",
-            "kwwwwwkkk",
-            ".kkkkk...",
-          ],
-          colors,
-        );
-      if (action.kind === 4 || action.kind === 11) {
-        const [u, v] = xy(...mid(action));
+        grasp(8);
+        line(w, [x, y - 16], [x + Math.round(6 * Math.cos(t * 0.4)), y - 18]);
+        break;
+      case 6:
+        mark(["kkkkkk", "krkwwk", "kkkkkk"]);
+        at(cx + t - 10, cy - 28, ["..w.b..", "bbbbb.b", "bwbbbbb", "bbbbb.b"]);
+        break;
+      case 7:
+        at(x + 12, y - 30 - bob, ["..y..", ".yyy.", "..y.."]);
+        break;
+      case 8:
         for (let i = 0; i < 3; i++)
-          rect(
-            "#5aafe8",
-            u - 5 + i * 4,
-            v - 29 + ((clock * 2 + i * 4) % 13),
-            2,
-            3,
-          );
-      }
-      if (action.kind === 10)
-        stamp(
-          x - 6,
-          y - 18,
+          rect(j, x - 14 + i * 14, y - 29 - (t % 9), 2, 2);
+        break;
+      case 9:
+        mark(
           [
-            "ggg......ggg",
-            "grggggggggrg",
-            ".gggggggggg.",
-            ".ggkggggkgg.",
-            ".gggwwwwggg.",
-            "..gggkkggg..",
-            "...grrrrg...",
+            "..aaaaaa..",
+            "aaaaaaaaaa",
+            "rrrrrrrrrr",
+            "wwwwwwwwww",
+            "bbbbbbbbbb",
           ],
-          colors,
+          bob,
         );
-    }
-    if (action && !lying && !held) {
-      const { stamp } = brushes(pg);
-      stamp(
-        x - 4,
-        y - 48 - Math.round(Math.sin(clock * 0.35) * 2),
-        [
-          ".rr..rr.",
-          "rwwrrrrr",
-          "rrrrrrrr",
-          ".rrrrrr.",
-          "..rrrr..",
-          "...rr...",
-        ],
-        { r: "#e85773", w: "#fff3cc" },
-      );
+        spark(cx + 9, cy - 30 - bob);
+        break;
+      case 10:
+        mark([
+          "kkk......kkk",
+          "kyyyyyyyyyyk",
+          ".yykyyyykyy.",
+          ".yyyywwyyyy.",
+          "..yyykkyyy..",
+          "...yrrryy...",
+        ]);
+        grasp(6);
+        heart(x + 11, y - 44 - bob);
+        break;
+      case 11:
+        for (let i = 0; i < 4; i++)
+          at(cx - 15 + i * 8 + bob, cy - 42 + ((t + i * 7) % 26), [
+            ".rr",
+            "aa.",
+          ]);
+        break;
+      case 12:
+        mug();
+        grasp(5, bob - 2);
+        for (let i = 0; i < 3; i++) {
+          const [u, v] = P(0.9 + i * 0.6, 0.96, 8);
+          rect(yell, u, v - 3 - i - bob, 2, 6 + bob);
+        }
+        break;
+      case 13:
+      case 16:
+      case 26:
+        for (let i = 0; i < 2; i++)
+          note(cx - 13 + i * 22, cy - 41 - ((t + i * 8) % 16));
+        if (id === 13)
+          for (const side of [-1, 1]) {
+            at(x + side * 7 - 2, y - 13 + side * bob, [
+              ".kkk.",
+              "ksssk",
+              "ksssk",
+              ".kkk.",
+            ]);
+            const key = P(1.5 + side * 1.05 + 0.1 * bob, 1.35, 21);
+            if (Math.abs(key[0] - x) > 14) rect(b, ...key, 3, 2);
+          }
+        if (id === 26)
+          for (let i = 0; i < 8; i++)
+            rect(
+              i % 2 ? b : r,
+              cx - 12 + i * 3,
+              cy - 31,
+              2,
+              -(clock + i * 5) % 11,
+            );
+        break;
+      case 14:
+        line(k, [x, y - 10], [x + 9, y - 22 + bob], 2);
+        rect(r, x + 9, y - 24 + bob, 3, 3);
+        spark(cx, cy - 43);
+        break;
+      case 15:
+        mark(
+          [
+            ".kkkkkkkk.",
+            "kyyyyyyyyk",
+            "kywwywwyyk",
+            "kyyyyyyyyk",
+            ".kkkkkkkk.",
+          ],
+          bob,
+        );
+        rect(w, cx + bob, cy - 39 - (t % 7), 2, 4);
+        break;
+      case 17:
+        heart(x + 12, y - 45 - bob);
+        break;
+      case 18:
+        at(x + 6, y - 33 + bob * 3, ["rrrrrrrr", "r.r.r.r."]);
+        spark(cx + 8, cy - 42 + bob);
+        break;
+      case 20:
+        mark(
+          [
+            "...rr...",
+            "..rrrr..",
+            "wwwwwwww",
+            "yyyyyyyy",
+            "rrrrrrrr",
+            "wwwwwwww",
+          ],
+          bob - 2,
+        );
+        break;
+      case 21:
+        discAt(pg, x, y - 13 - bob, 5, 5, k);
+        discAt(pg, x, y - 13 - bob, 4, 4, t < 8 ? r : b);
+        rect(w, x - 4, y - 13 - bob, 9, 1);
+        spark(x + 8, y - 17);
+        break;
+      case 22:
+        mark([".kkkkkkkk.", "kbwbbbbrbk", "kkk....kkk"]);
+        at(cx - 10 + t, cy - 29, [".y.y.", "yyyyy", "y.y.y"]);
+        break;
+      case 23:
+        for (let i = 0; i < 3; i++)
+          rect(w, x - 18, y - 12 + i * 3, 4 + (t % 4), 1);
+        break;
+      case 24:
+        for (let i = 0; i < 3; i++)
+          spark(cx - 15 + i * 16, cy - 49 + (i % 2) * 7 + bob);
+        break;
+      case 25:
+        mark(["kkkkkk", "kyyyyk", "krrrrk", "kkkkkk"]);
+        grasp(4);
+        for (let i = 0; i < 4; i++)
+          rect(yell, cx - 8 + i * 6, cy - 37 + ((clock + 4 * i) % 15), 2, 2);
+        for (let i = 0; i < 2; i++) {
+          const [u, v] = P(0.5 + ((t + i * 8) % 16) / 8, 0.95, 23 + i * 6);
+          at(u - 4, v, [".yy..y", "ykyyyy", ".yy..y"]);
+          rect(w, u + 3, v - 3 - (t % 4), 1, 2);
+        }
+        break;
     }
   }
   // Cache local sprites, using opaque pixels for taps on raised surfaces.
@@ -1042,7 +1566,9 @@ export function mountHouse({
             : route.length
               ? "散步中"
               : "拎到家具上试试")
-        : "每轮单聊 +10 金币 · 所有身份共享";
+        : trial
+          ? "测试版 · 购物不扣金币"
+          : "每轮单聊 +10 金币 · 所有身份共享";
   }
   function update(next) {
     if (!commit(next)) return false;
@@ -1072,7 +1598,7 @@ export function mountHouse({
         [8.5, 1],
         [2, 5],
         [9, 1],
-      ][f.kind];
+      ][f.kind] ?? [5, 5];
       for (let y = 0; y < 10; y++)
         for (let x = 0; x < 10; x++) {
           const o = { ...edit, x, y };
@@ -1090,7 +1616,7 @@ export function mountHouse({
   }
   function place() {
     if (!edit || !fits(edit, state.items)) return;
-    const cost = edit.id ? 0 : goods[edit.kind][1];
+    const cost = edit.id || trial ? 0 : goods[edit.kind][1];
     if (state.coins < cost) return;
     const items = state.items.filter((f) => f.id !== edit.id);
     items.push({ ...edit, id: edit.id || uid() });
@@ -1103,7 +1629,7 @@ export function mountHouse({
       thumb = surface(100, 84);
     const [cx, cy] = xy(...mid(f));
     const context = thumb.getContext("2d");
-    context.translate(50, 52);
+    context.translate(50, 56);
     context.scale(0.82, 0.82);
     context.translate(-cx, -cy);
     piece(context, f);
@@ -1120,14 +1646,31 @@ export function mountHouse({
           : currency(price),
       ),
     );
-    b.disabled = !owned && price > state.coins;
+    b.disabled = !trial && !owned && price > state.coins;
     return b;
   }
   function refresh() {
-    coins.textContent = currency(state.coins);
+    coins.textContent = trial ? "∞ 金币" : currency(state.coins);
     nav.replaceChildren();
     panel.replaceChildren();
     if (edit) {
+      if (
+        guest &&
+        edit.id &&
+        state.items.some((o) => o.id === edit.id && o.placed)
+      )
+        panel.append(
+          B(
+            "让小人互动",
+            () => {
+              const f = state.items.find((i) => i.id === edit.id);
+              edit = null;
+              startUse(f);
+              refresh();
+            },
+            "active",
+          ),
+        );
       panel.append(
         el("strong", "", themes[edit.theme][0] + " · " + name(edit)),
         B("旋转", () => {
@@ -1153,7 +1696,11 @@ export function mountHouse({
         );
       panel.append(
         B(
-          edit.id ? "摆好" : "购买 · " + currency(goods[edit.kind][1]),
+          edit.id
+            ? "摆好"
+            : trial
+              ? "免费摆放"
+              : "购买 · " + currency(goods[edit.kind][1]),
           place,
           "ph-yes active",
         ),
@@ -1185,10 +1732,21 @@ export function mountHouse({
           ),
         );
         const grid = el("div", "ph-grid");
-        goods.forEach((_, kind) =>
-          grid.append(itemCard({ kind, x: 0, y: 0, theme, turn: 0 }, false)),
+        const special = el("div", "ph-grid");
+        goods.forEach((_, kind) => {
+          if (kind < 12)
+            grid.append(itemCard({ kind, x: 0, y: 0, theme, turn: 0 }, false));
+          else if (Math.floor((kind - 12) / 5) === theme)
+            special.append(
+              itemCard({ kind, x: 0, y: 0, theme, turn: 0 }, false),
+            );
+        });
+        panel.append(
+          el("strong", "", themes[theme][0] + " · 特色家具"),
+          special,
+          el("strong", "", "基础家具"),
+          grid,
         );
-        panel.append(grid);
       } else if (tab === 1) {
         const grid = el("div", "ph-grid");
         for (const f of state.items) grid.append(itemCard(f, true));
@@ -1200,15 +1758,66 @@ export function mountHouse({
       } else if (tab === 2) {
         for (const key of ["wall", "floor"]) {
           panel.append(el("strong", "", key === "wall" ? "墙纸" : "地板"));
-          themes.forEach(([n], i) =>
-            panel.append(
-              B(
-                n,
-                () => update({ ...state, [key]: i }),
-                state[key] === i ? "selected" : "",
+          const grid = el("div", "ph-grid");
+          const styles = [...themes.map((t) => [t[0], 0]), ...finishes[key]];
+          styles.forEach(([label, price], i) => {
+            const owned = !price || state.finishes?.[key]?.includes(i);
+            const cost = trial || owned ? 0 : price;
+            const card = B(
+              label,
+              () => {
+                if (state.coins < cost) return;
+                const inventory = { ...state.finishes };
+                if (!owned) inventory[key] = [...(inventory[key] || []), i];
+                if (
+                  update({
+                    ...state,
+                    [key]: i,
+                    coins: state.coins - cost,
+                    finishes: inventory,
+                  })
+                )
+                  status.textContent =
+                    (owned ? "已使用" : "已购买并使用") + " · " + label;
+              },
+              "ph-card" + (state[key] === i ? " selected" : ""),
+            );
+            const swatch = surface(96, 54),
+              sample = surface();
+            room(
+              sample,
+              key === "wall" ? i : state.wall,
+              key === "floor" ? i : state.floor,
+            );
+            swatch
+              .getContext("2d")
+              .drawImage(
+                sample,
+                ...(key === "wall" ? [186, 52] : [132, 164]),
+                96,
+                54,
+                0,
+                0,
+                96,
+                54,
+              );
+            card.replaceChildren(
+              swatch,
+              el("span", "", label),
+              el(
+                "small",
+                "",
+                state[key] === i
+                  ? "使用中"
+                  : owned
+                    ? "使用"
+                    : "购买 · " + price,
               ),
-            ),
-          );
+            );
+            card.disabled = cost > state.coins;
+            grid.append(card);
+          });
+          panel.append(grid);
         }
       } else {
         panel.append(el("strong", "", "邀请 QQ 秀入住 · 当前限一位"));
@@ -1254,7 +1863,7 @@ export function mountHouse({
     cleanup,
     credit() {
       state = read();
-      coins.textContent = currency(state.coins);
+      coins.textContent = trial ? "∞ 金币" : currency(state.coins);
       if (!edit) refresh();
     },
   };
