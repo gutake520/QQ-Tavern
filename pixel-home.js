@@ -36,6 +36,18 @@ const themes = [
     "#8bbeb6",
     "#d8d9df",
   ],
+  [
+    "烟雨江南",
+    "#472d2b",
+    "#76473b",
+    "#ae7652",
+    "#e0b278",
+    "#fff2cf",
+    "#82b5a6",
+    "#397570",
+    "#6e9c71",
+    "#efe1bc",
+  ],
 ];
 const goods = [
   ["软绵床", 160, 3, 4, "睡觉"],
@@ -65,6 +77,11 @@ const goods = [
   ["观星望远镜", 180, 2, 2, "看星星"],
   ["水族箱", 200, 3, 1, "喂鱼"],
   ["黑胶打碟台", 230, 3, 1, "打碟"],
+  ["松风琴案", 230, 3, 2, "拨弦抚琴"],
+  ["云子棋枰", 160, 2, 2, "执子对弈"],
+  ["青瓷茶炉", 155, 2, 1, "煮水品茗"],
+  ["流苏荷灯", 115, 1, 1, "挑灯赏莲"],
+  ["远山折屏", 180, 3, 1, "屏前扑蝶"],
 ];
 const finishes = {
   wall: [
@@ -168,7 +185,7 @@ function room(base, wall, floor) {
   const g = base.getContext("2d"),
     { rect, line, quad, tile, stamp } = brushes(g);
   const [, ink, d, m, l, cream, pink, rose, leaf, plaster] =
-    themes[[0, 1, 2, 0, 1, 2, 0][wall]];
+    themes[[0, 1, 2, 0, 1, 2, 0, 3][wall]];
   for (let i = 0; i < 15; i++)
     rect(
       ["#8fcfd9", "#a5dce1", "#b9e5e5", "#cdeae4", "#dfefe2"][
@@ -215,7 +232,7 @@ function room(base, wall, floor) {
       band(flip ? l : plaster, i / 2 + 0.12, i / 2 + 0.21, 19, 65);
       band(i % 2 ? m : l, i / 2, i / 2 + 0.49, 0, 18);
     }
-    if (wall >= 3) {
+    if (wall >= 3 && wall < 7) {
       const [, , bg, accent] = finishes.wall[wall - 3];
       band(bg, 0.1, 9.88, 20, 64);
       for (let i = 0; i < 14; i++)
@@ -250,7 +267,79 @@ function room(base, wall, floor) {
     band(m, 9.76, 10, 0, 89);
     band(m, 0, 0.19, 0, 87);
     band(ink, 10, 10.1, -11, 12);
-    if (!flip) {
+    if (wall === 7) {
+      // Plaster, dark timber and a painted vista behind the lattice.
+      band("#fff4d9", 0.2, 9.68, 21, 61);
+      for (let t = 1; t < 10; t++) band(d, t - 0.04, t + 0.04, 3, 14);
+      for (const t of [1.25, 8.7]) band(d, t, t + 0.18, 20, 63);
+      if (!flip) {
+        band(ink, 1.55, 8.58, 25, 52);
+        band("#d9ede4", 1.8, 8.3, 28, 46);
+        for (const [z, col, phase] of [
+          [18, "#aaccc0", 1],
+          [10, "#77a9a2", 3],
+          [4, "#467979", 0],
+        ]) {
+          for (let i = 0; i < 52; i++) {
+            const t = 1.8 + i / 8;
+            band(
+              col,
+              t,
+              t + 0.126,
+              28,
+              z +
+                Math.round(
+                  (Math.cos(t * 2 + phase) + 1) * 5 +
+                    Math.sin(4 * t + phase) * 2,
+                ),
+            );
+          }
+        }
+        discAt(g, ...P(4, 63), 5, 5, "#ed906c");
+        for (let i = 0; i < 7; i++) band(d, 1.8 + i, 1.9 + i, 28, 46);
+        for (const z of [34, 67]) band(d, 1.8, 8.3, z, 2);
+        for (const i of [2.3, 3.3, 4.3, 5.3, 6.3, 7.3]) {
+          for (const z of [31, 71]) band(d, i, i + 0.07, z - 3, 6);
+        }
+        band(d, 1.35, 8.8, 24, 4);
+        band(l, 1.35, 8.8, 27, 1);
+      } else {
+        for (const t of [2.95, 4.95, 6.95]) {
+          band("#bdd4c0", t - 0.78, t + 0.78, 28, 46);
+          band("#fffae9", t - 0.66, t + 0.66, 33, 36);
+          for (const z of [28, 74]) band(ink, t - 0.93, t + 0.93, z, 2);
+          for (let i = -5; i <= 5; i++) {
+            const u = t + i * 0.12;
+            band(
+              "#9fb9aa",
+              u,
+              u + 0.12,
+              33,
+              10 + Math.floor(5 * Math.sin(i * 0.55 + t)),
+            );
+            band(
+              "#527b77",
+              u,
+              u + 0.12,
+              33,
+              5 + Math.floor(4 * Math.cos(i * 0.6 - t)),
+            );
+          }
+          band("#be5848", t + 0.36, t + 0.54, 61, 4);
+          line(d, P(t - 0.7, 75), P(t, 81));
+          line(d, P(t, 81), P(t + 0.7, 75));
+        }
+      }
+      for (const t of [0.8, 9.4]) {
+        const [x, y] = P(t, 62);
+        line(ink, P(t, 83), P(t, 44));
+        discAt(g, x, y, 6, 9, "#b44738");
+        discAt(g, x, y, 4, 9, "#ee8054");
+        rect("#ffcb73", x - 1, y - 7, 2, 14);
+        for (const v of [-10, 9]) rect(d, x - 4, y + v, 9, 2);
+        rect("#bd4335", x - 1, y + 11, 3, 6);
+      }
+    } else if (!flip) {
       band(ink, 2.1, 7.5, 28, 48);
       band(l, 2.25, 7.35, 29, 45);
       band("#77c4e9", 2.43, 7.17, 32, 40);
@@ -346,10 +435,32 @@ function room(base, wall, floor) {
     quad(d, xy(...a, -2), xy(...b, -2), xy(...b, -9), xy(...a, -9));
     line(l, xy(...a, -2), xy(...b, -2), 2);
   }
-  const [, , fd, fm, fl, fc] = themes[[0, 1, 2, 0, 1, 2, 0][floor]];
+  const [, , fd, fm, fl, fc] = themes[[0, 1, 2, 0, 1, 2, 0, 3][floor]];
   tile(fd, 0, 0, 10, 10);
   for (let i = 0; i < 10; i++)
     for (let j = 0; j < 10; j++) {
+      if (floor === 7) {
+        const edge = i === 0 || i === 9 || j === 0 || j === 9;
+        tile(
+          edge ? "#3d7169" : (i + j) % 2 ? "#e5c699" : "#efd7af",
+          i,
+          j,
+          0.98,
+          0.98,
+        );
+        if (edge) {
+          for (const v of [0.16, 0.79]) {
+            if (i === 0 || i === 9)
+              line("#e9c17e", xy(i + v, j), xy(i + v, j + 1));
+            if (j === 0 || j === 9)
+              line("#e9c17e", xy(i, j + v), xy(i + 1, j + v));
+          }
+          tile("#fdd892", i + 0.4, j + 0.4, 0.2, 0.2);
+        } else
+          for (const v of [0.33, 0.66])
+            line("#d6b485", xy(i, j + v), xy(i + 1, j + v));
+        continue;
+      }
       if (floor >= 3) {
         const [, , a, b] = finishes.floor[floor - 3];
         const [x, y] = xy(i + 0.5, j + 0.5);
@@ -732,6 +843,132 @@ function piece(g, f, lit = false, phase = 0) {
       for (let i = 0; i < 4; i++)
         box(1.18 + 0.19 * i, 0.22, 0.12, 0.6, 22, 2, i % 2 ? a : w, d, d);
       break;
+    case 27: {
+      // Lacquered guqin on a narrow table
+      for (const u of [0.32, 2.45]) {
+        for (const v of [0.19, 0.92]) box(u, v, 0.2, 0.16, 0, 14, d, d, k);
+        wood(u - 0.09, 0.08, 0.4, 1.12, 0, 3);
+      }
+      box(0.04, 0.05, 2.92, 1.25, 13, 4, m, d, k);
+      box(0.17, 0.32, 2.64, 0.6, 17, 3, k, d, k);
+      for (const u of [0.27, 2.43]) box(u, 0.24, 0.24, 0.75, 19, 1, k, d, k);
+      for (let i = 0; i < 4; i++)
+        line(
+          i % 2 ? "#dfab67" : "#f9ead1",
+          P(0.28, 0.37 + i * 0.14, 21),
+          P(2.67, 0.37 + i * 0.14, 21),
+        );
+      for (let i = 0; i < 8; i++)
+        rect(w, ...P(0.54 + i * 0.24, 0.93, 21), 1, 1);
+      for (const u of [0.36, 2.61]) {
+        const [x, y] = P(u, 1.23, 16);
+        rect("#bd3c34", x - 1, y, 3, 9);
+        rect("#fbd178", x - 1, y + 3, 3, 2);
+      }
+      soft(0.86, 1.46, 1.28, 0.46, 0, 6);
+      break;
+    }
+    case 28: {
+      // Go board
+      for (const u of [0.16, 1.56])
+        for (const v of [0.18, 1.56]) wood(u, v, 0.25, 0.25, 0, 6);
+      box(0.1, 0.1, 1.8, 1.8, 5, 6, "#edbf79", "#c18345", "#99603b");
+      for (let i = 0; i < 9; i++) {
+        const u = 0.25 + i * 0.1875;
+        line("#986138", P(u, 0.25, 12), P(u, 1.75, 12));
+        line("#986138", P(0.25, u, 12), P(1.75, u, 12));
+      }
+      for (const [i, v] of [
+        [2, 2],
+        [4, 6],
+        [3, 4],
+        [6, 2],
+        [6, 5],
+        [5, 4],
+        [1, 4],
+        [3, 6],
+      ]) {
+        const [x, y] = P(0.25 + i * 0.1875, 0.25 + v * 0.1875, 13);
+        disc(x, y, 2, 1, i % 2 ? w : "#2e303c");
+      }
+      for (const i of [0, 1]) {
+        const [x, y] = P(0.24 + 1.5 * i, 1.75 - 1.5 * i, 15);
+        disc(x, y, 5, 4, d);
+        disc(x, y - 2, 4, 2, i ? k : w);
+      }
+      break;
+    }
+    case 29: {
+      // Celadon teapot and charcoal stove
+      wood(0.05, 0.08, 1.9, 0.84, 0, 6);
+      const [x, y] = P(0.63, 0.5, 7);
+      disc(x, y - 3, 10, 5, k);
+      rect(d, x - 9, y - 13, 19, 10);
+      disc(x, y - 13, 10, 4, k);
+      disc(x, y - 13, 8, 3, "#ff9a4a");
+      rect("#ffcb59", x - 4, y - 7, 8, 4);
+      disc(x, y - 22, 8, 9, k);
+      disc(x, y - 22, 6, 7, w);
+      disc(x, y - 20, 9, 7, "#508684");
+      disc(x - 1, y - 21, 7, 5, "#98d8bd");
+      line("#508684", [x - 6, y - 19], [x - 14, y - 26], 3);
+      disc(x, y - 26, 6, 2, a);
+      rect(k, x - 1, y - 30, 3, 3);
+      for (const u of [1.32, 1.72]) {
+        const [tx, ty] = P(u, 0.52, 10);
+        disc(tx, ty, 4, 3, a);
+        disc(tx, ty - 2, 4, 2, w);
+        disc(tx, ty - 2, 3, 1, "#b77b3d");
+      }
+      break;
+    }
+    case 30: {
+      disc(cx, cy - 3, 12, 5, d);
+      disc(cx, cy - 5, 10, 4, "#bc904c");
+      rect(k, cx - 2, cy - 30, 5, 25);
+      rect("#e1b469", cx, cy - 30, 2, 25);
+      for (const z of [10, 24]) disc(cx, cy - z, 5, 3, a);
+      disc(cx, cy - 30, 14, 5, a);
+      for (const i of [-2, 2, -1, 1, 0]) {
+        const x = cx + i * 6,
+          y = cy - 34 - Math.abs(i) * 2;
+        disc(x, y, 5, 8, "#af4c5d");
+        disc(x, y - 1, 4, 7, lit ? "#ffab77" : "#f58f95");
+        disc(x, y - 3, 2, 4, lit ? "#fff7bb" : "#ffe0ba");
+      }
+      for (const dx of [-11, 11]) {
+        rect("#dd914c", cx + dx, cy - 30, 1, 12);
+        rect("#c0343f", cx + dx - 1, cy - 19, 3, 6);
+      }
+      break;
+    }
+    case 31: {
+      // Three hinged silk landscape panels
+      for (let i = 0; i < 3; i++) {
+        const pt = (u, z) => P(i + u, 0.25 + 0.5 * (i % 2 ? 1 - u : u), z);
+        for (const u of [0.08, 0.91]) line(d, pt(u, 0), pt(u, 10), 2);
+        quad(k, pt(0, 5), pt(1, 5), pt(1, 47), pt(0, 47));
+        quad("#fff3cf", pt(0.09, 10), pt(0.91, 10), pt(0.91, 43), pt(0.09, 43));
+        for (let j = 1; j < 10; j++) {
+          const u = j / 11;
+          line(
+            "#96bda8",
+            pt(u, 11),
+            pt(u, 23 + Math.round(Math.sin((i + u) * 5) * 6)),
+            2,
+          );
+          line(
+            "#407474",
+            pt(u, 11),
+            pt(u, 16 + Math.round(Math.cos((i + u) * 6) * 4)),
+            2,
+          );
+        }
+        line("#d59f5a", pt(0.06, 45), pt(0.94, 45));
+        if (i === 1) disc(...pt(0.55, 35), 3, 3, "#d76549");
+      }
+      break;
+    }
     case 0:
       wood(0.1, 0.12, 2.8, 3.8, 1, 8);
       linen(0.14, 0.2, 2.72, 3.6, 9, 6);
@@ -1125,6 +1362,7 @@ export function mountHouse({
     ["待机", 15, "自己待在小家，随口碎碎念，不限定动作，不假设有人碰你"],
   ];
   const bankPrompt = [
+    "烟雨江南的五种古风家具请分别写出拨琴弦、落棋子、煮茶、挑灯、持团扇扑蝶的现场反应。保持角色原本的时代和语气，古代人物不要提现代器物或网络用语。",
     "一次写完整套像素小家台词。每句都由你对互动对象说出，必须回应对应情境，家具台词要体现具体使用动作，不要只改称呼。同组各句语义和情绪各异。",
     "只输出一个合法 JSON 对象，每个键严格使用下列名称，值为指定数量的字符串数组。不要序号、解释、Markdown 或其他字段。每句1至20字。",
     ...scenes.map(
@@ -1180,6 +1418,11 @@ export function mountHouse({
   function speak(key) {
     if (!ready() || !allowed()) return;
     const rows = config().bank[key];
+    if (!rows?.length && goods.some(([name]) => name === key)) {
+      window.toastr?.info(
+        "旧台词未包含这件家具，请在入住 → 小家气泡手动重新生成。",
+      );
+    }
     if (!rows?.length) return;
     postpone();
     const pool = rows.filter((line) => !recent.includes(line));
@@ -1291,6 +1534,8 @@ export function mountHouse({
         ? "已有 " + existing + " 句 · 待机 " + old.bank["待机"].length + " 句"
         : "尚未生成台词",
     );
+    if (existing && goods.some(([name]) => !old.bank[name]?.length))
+      summary.textContent += " · 新家具需重新生成";
     function options() {
       const rel = [
         ...new Set(
@@ -1657,7 +1902,7 @@ export function mountHouse({
       }
       return;
     }
-    const seated = [1, 7, 8, 12, 13, 17, 18].includes(id);
+    const seated = [1, 7, 8, 12, 13, 17, 18, 27, 28, 29].includes(id);
     const running = id === 23;
     let [x, y] = held || xy(guest.x + 0.5, guest.y + 0.5);
     // The seated sprite ends six pixels below the hips.
@@ -1672,6 +1917,11 @@ export function mountHouse({
       y = cy - 6 + dy;
     }
     if ([1, 7, 8].includes(id)) discAt(pg, x, y - 5, 10, 3, "#56382f44");
+    if (id === 27) [x, y] = P(1.5, 1.68, 0);
+    if (id === 28 || id === 29 || id === 30 || id === 31) {
+      x = cx + (x < cx ? -1 : 1) * { 28: 25, 29: 26, 30: 23, 31: 29 }[id];
+      y = cy + 10;
+    }
     if (id === 13) [x, y] = P(1.5, 1.88, 5);
     if (id === 4 || id === 11 || id === 3 || id === 21) {
       x = cx + (x < cx ? -20 : 20);
@@ -1728,6 +1978,60 @@ export function mountHouse({
         bob - 2,
       );
     switch (id) {
+      case 27:
+        for (const dir of [-1, 1]) {
+          at(x + dir * 7 - 2, y - 14 + dir * bob, [".kkk.", "ksssk", ".kkk."]);
+          note(cx + dir * 17, cy - 35 - ((t + (dir + 1) * 4) % 16));
+        }
+        break;
+      case 28: {
+        const [tx, ty] = P(0.625 + (t < 8 ? 0 : 0.75), 1, 13);
+        discAt(pg, tx, ty - Math.max(0, 5 - (t % 8)), 3, 2, t < 8 ? k : w);
+        at(x - 4, y - 16, ["..wwww..", "wkkkkkkw", ".wwwwww."]);
+        break;
+      }
+      case 29: {
+        mug();
+        grasp(5, bob - 2);
+        const [tx, ty] = P(0.63, 0.5, 37);
+        for (let i = 0; i < 3; i++)
+          rect(
+            w,
+            tx + Math.round(Math.sin(t + i) * 2),
+            ty - ((t + i * 5) % 16),
+            2,
+            3,
+          );
+        break;
+      }
+      case 30:
+        for (let i = 0; i < 4; i++)
+          spark(cx - 21 + 13 * i, cy - 33 - ((t + i * 4) % 16));
+        at(x - 5, y - 17, [
+          "..a...a..",
+          ".rar.rar.",
+          "rrrayarrr",
+          ".rrryrrr.",
+          "...yyy...",
+        ]);
+        break;
+      case 31: {
+        const dir = x < cx ? 1 : -1;
+        const u = x + dir * 15,
+          v = y - 26 + bob * 4;
+        line(k, [x + dir * 6, y - 12], [u, v], 2);
+        discAt(pg, u, v, 6, 6, k);
+        discAt(pg, u, v, 5, 5, w);
+        at(u - 3, v - 2, ["..r.r..", ".rrarr.", "..rar..", "...j..."]);
+        at(
+          u - 4 + dir * (t % 9),
+          v - 13 - bob,
+          t % 4 < 2
+            ? ["a..k..a", "rrrkrrr", ".aakaa."]
+            : ["..aka..", "..rkr..", "...k..."],
+        );
+        break;
+      }
       case 1:
         heart(x + 9, y - 46 - bob);
         mark([".aa..aa.", "arrrrrra", ".rrrrrr.", "..rrrr..", "...rr..."], 2);
@@ -2192,7 +2496,14 @@ export function mountHouse({
         [8.5, 1],
         [2, 5],
         [9, 1],
-      ][f.kind] ?? [5, 5];
+      ][f.kind] ??
+        {
+          27: [7.5, 2],
+          28: [7, 7],
+          29: [3, 7.5],
+          30: [1.5, 5.5],
+          31: [5.5, 0.5],
+        }[f.kind] ?? [5, 5];
       for (let y = 0; y < 10; y++)
         for (let x = 0; x < 10; x++) {
           const o = { ...edit, x, y };
@@ -2394,7 +2705,12 @@ export function mountHouse({
         for (const key of ["wall", "floor"]) {
           panel.append(el("strong", "", key === "wall" ? "墙纸" : "地板"));
           const grid = el("div", "ph-grid");
-          const styles = [...themes.map((t) => [t[0], 0]), ...finishes[key]];
+          // Preserve the original finish IDs 0–6 in existing homes.
+          const styles = [
+            ...themes.slice(0, 3).map((t) => [t[0], 0]),
+            ...finishes[key],
+            [key === "wall" ? "江南花窗" : "青玉镶木", 0],
+          ];
           styles.forEach(([label, price], i) => {
             const owned = !price || state.finishes?.[key]?.includes(i);
             const cost = trial || owned ? 0 : price;
