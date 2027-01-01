@@ -6540,3 +6540,49 @@ body.bd-dark #blue-home .ph-home {
   font-size: 11px;
   color: inherit;
 }
+
+#blue-home .ph-home .ph-config {
+  width: 100%;
+  color: var(--ph-selected);
+  background: var(--ph-soft);
+}
+#blue-home .ph-stage .ph-say {
+  position: absolute;
+  width: max-content;
+  max-width: min(170px, 65%);
+  box-sizing: border-box;
+  pointer-events: none;
+  padding: 7px 10px;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: center;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--ph-ink);
+  background: var(--ph-paper);
+  border: 2px solid var(--ph-ink);
+  border-radius: 10px;
+  box-shadow: 0 3px #62382a38;
+}
+#blue-home .ph-stage .ph-say[hidden] { display:none; }
+#blue-home .ph-stage .ph-say::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--tip) - 5px);
+  bottom: -6px;
+  width: 8px;
+  height: 8px;
+  background: var(--ph-paper);
+  border: solid var(--ph-ink);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+#blue-home .ph-stage .ph-say.under::after {
+  top: -6px;
+  bottom: auto;
+  transform: rotate(225deg);
+}
+dialog.ph-voice .bx-body { gap:8px; font-size:14px; }
+dialog.ph-voice .bx-body small { line-height:1.55; }
+dialog.ph-voice .bx-body small:empty { display:none; }
