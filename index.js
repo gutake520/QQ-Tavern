@@ -3601,11 +3601,11 @@
       return h;
     }
     // One household per account, independent of persona and farm wallets.
-    const homeTrial = true;
+    const homeTrial = false;
     let houseView = null;
     const readHouse = () =>
       read("pixelHome1", {
-        coins: 500,
+        coins: 1000,
         items: [],
         wall: 0,
         floor: 0,
@@ -6702,7 +6702,7 @@
         splash,
         hint,
         btn("个性装扮", () => appearance("global"), "", "b-action"),
-        el("small", "", "蓝信 3.20.0-beta.7 · QQ-Tavern"),
+        el("small", "", "蓝信 3.20.0 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
