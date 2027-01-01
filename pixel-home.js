@@ -954,9 +954,7 @@ export function mountHouse({
   bubble.hidden = true;
   bubble.setAttribute("role", "status");
   frame.append(bubble);
-  let busy = null,
-    nextIdle = 0,
-    lastCall = 0,
+  let nextIdle = 0,
     hideTimer,
     liftTimer,
     settingsDialog;
@@ -968,8 +966,6 @@ export function mountHouse({
       : Infinity;
   }
   function clearVoice() {
-    busy?.abort();
-    busy = null;
     clearTimeout(hideTimer);
     clearTimeout(liftTimer);
     bubble.hidden = true;
@@ -1009,72 +1005,97 @@ export function mountHouse({
       ) + "px";
     bubble.style.setProperty("--tip", clamp(px - left, 12, width - 12) + "px");
   }
-  async function speak(event, idle = false) {
-    if (!allowed()) return;
-    postpone();
-    if (busy || Date.now() - lastCall < 2500) return;
-    const key = guest.key,
-      controller = new AbortController();
-    busy = controller;
-    lastCall = Date.now();
-    const deadline = setTimeout(() => controller.abort(), 45000);
+  const scenes = [
+    ["戳戳", 5, "被对方轻轻戳了一下"],
+    ["拎起", 5, "被对方拎起来，悬在半空"],
+    ["放下", 5, "被对方放回空地"],
+    ...goods.map(([label, , , , action]) => [
+      label,
+      3,
+      "对方把你放到这里或请你互动：" + action,
+    ]),
+    ["待机", 15, "自己待在小家，随口碎碎念，不限定动作，不假设有人碰你"],
+  ];
+  const bankPrompt = [
+    "一次写完整套像素小家台词。每句都由你对互动对象说出，必须回应对应情境，家具台词要体现具体使用动作，不要只改称呼。同组各句语义和情绪各异。",
+    "只输出一个合法 JSON 对象，每个键严格使用下列名称，值为指定数量的字符串数组。不要序号、解释、Markdown 或其他字段。每句1至20字。",
+    ...scenes.map(
+      ([key, count, desc]) =>
+        JSON.stringify(key) + "：" + count + "句，" + desc,
+    ),
+  ].join("\n");
+  const generationError = (homeNotice) =>
+    Object.assign(new Error(homeNotice), { homeNotice });
+  function parseBank(raw) {
+    const text = raw.replace(/<think\b[^>]*>[\s\S]*?<\/think>/gi, "").trim();
+    let data;
     try {
-      const raw = await voice.reply(key, config(), event, controller.signal);
-      if (
-        busy !== controller ||
-        controller.signal.aborted ||
-        !allowed() ||
-        guest.key !== key
-      )
-        return;
-      const line = raw
-        .replace(/<think\b[^>]*>[\s\S]*?<\/think>/gi, "")
-        .trim()
-        .split(/\r?\n/)[0]
-        .replace(/^[「“『"]|[」”』"]$/g, "")
-        .trim();
-      if (!line || /[<>]/.test(line)) throw Error();
-      const chars =
-        typeof Intl.Segmenter === "function"
-          ? Array.from(new Intl.Segmenter("zh").segment(line), (v) => v.segment)
-          : Array.from(line);
-      const words = chars.slice(0, 20).join("");
-      if (recent.includes(words)) {
-        if (!idle) status.textContent = "刚说过这句啦，稍后再戳戳";
-        return;
-      }
-      recent.push(words);
-      if (recent.length > 6) recent.shift();
-      bubble.textContent = words;
-      bubble.hidden = false;
-      positionVoice();
-      clearTimeout(hideTimer);
-      hideTimer = setTimeout(() => (bubble.hidden = true), 5500);
-    } catch (e) {
-      if (busy === controller && allowed()) {
-        status.textContent =
-          e.homeNotice || "小家气泡生成失败，请检查 API 和预设";
-        if (idle) nextIdle = Infinity;
-      }
-    } finally {
-      clearTimeout(deadline);
-      if (busy === controller) busy = null;
+      data = JSON.parse(
+        text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1),
+      );
+    } catch {
+      throw generationError("返回格式不完整，请检查预设或提高最大回复长度。");
     }
+    const segmenter =
+      typeof Intl.Segmenter === "function" ? new Intl.Segmenter("zh") : null;
+    const bank = {},
+      missing = [];
+    for (const [key, count] of scenes) {
+      const rows = Array.isArray(data?.[key]) ? data[key] : [];
+      const lines = new Set();
+      for (const value of rows) {
+        if (typeof value !== "string") continue;
+        const text = value
+          .trim()
+          .replace(/^[「“『"]|[」”』"]$/g, "")
+          .trim();
+        if (!text || /[<>\r\n]/.test(text)) continue;
+        const chars = segmenter
+          ? Array.from(segmenter.segment(text), (v) => v.segment)
+          : Array.from(text);
+        if (chars.length <= 20) lines.add(text);
+      }
+      bank[key] = [...lines].slice(0, count);
+      if (bank[key].length < (key === "待机" ? 12 : 1)) missing.push(key);
+    }
+    if (missing.length)
+      throw generationError(
+        "缺少合格台词：" + missing.join("、") + "。每句限20字，待机至少12句。",
+      );
+    return bank;
+  }
+  const countLines = (bank) =>
+    Object.values(bank || {}).reduce((sum, a) => sum + a.length, 0);
+  function ready() {
+    return !!(config()?.enabled && config()?.bank);
+  }
+  function speak(key) {
+    if (!ready() || !allowed()) return;
+    const rows = config().bank[key];
+    if (!rows?.length) return;
+    postpone();
+    const pool = rows.filter((line) => !recent.includes(line));
+    const choices = pool.length
+      ? pool
+      : rows.filter((line) => line !== recent.at(-1));
+    const words = choices.length
+      ? choices[Math.floor(Math.random() * choices.length)]
+      : rows[0];
+    recent.push(words);
+    if (recent.length > 6) recent.shift();
+    bubble.textContent = words;
+    bubble.hidden = false;
+    positionVoice();
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => (bubble.hidden = true), 5500);
   }
   function watchVoice() {
-    if (!voice || !config()?.enabled) return;
+    if (!ready()) return;
     if (!allowed()) {
-      if (busy || !bubble.hidden) clearVoice();
+      if (!bubble.hidden) clearVoice();
       return;
     }
-    if (!held && !drag && Date.now() >= nextIdle) {
-      const activity = action
-        ? "正在使用" + name(action) + "，动作是" + goods[action.kind][4]
-        : route.length
-          ? "在屋子里散步"
-          : "独自在屋里发呆";
-      speak(activity + "，没人打扰你，随口冒一句自己的小心思", true);
-    }
+    if (!held && !drag && Date.now() >= nextIdle) speak("待机");
   }
   async function voiceEditor() {
     if (!guest) return;
@@ -1089,7 +1110,7 @@ export function mountHouse({
     d.addEventListener(
       "close",
       () => {
-        settingsDialog = null;
+        if (settingsDialog === d) settingsDialog = null;
         postpone();
       },
       { once: true },
@@ -1106,9 +1127,9 @@ export function mountHouse({
       "气泡开关",
       [
         ["off", "关闭"],
-        ["on", "开启 · 使用当前 API"],
+        ["on", "开启 · 使用本地台词"],
       ],
-      old.enabled ? "on" : "off",
+      ready() ? "on" : "off",
     );
     const identity = choices("我的酒馆身份", [["", "请选择身份"]]);
     const relation = el("input");
@@ -1129,58 +1150,145 @@ export function mountHouse({
     const help = el(
       "small",
       "",
-      "每次生成会单独调用聊天补全 API，可能产生费用。仅使用入住角色设定、关联世界书启用条目、当前预设、所选身份、关系与小家动作。不读写聊天记录。",
+      "只有点生成才会调用一次当前聊天补全 API。生成成功后自动保存并开启，互动和待机均从本地抽取。",
     );
-    const notice = el("small");
-    const submit = btn(
-      "保存",
-      () => {
-        const enabled = mode.value === "on";
-        const rel = [
-          ...new Set(
-            relation.value
-              .split(/[/／、,，\n]+/)
-              .map((s) => s.trim())
-              .filter(Boolean),
-          ),
-        ].join(" / ");
-        if (enabled && (!identity.value || !rel)) {
+    const notice = el("small", "", "");
+    notice.setAttribute("role", "status");
+    const existing = countLines(old.bank);
+    const summary = el(
+      "strong",
+      "",
+      existing
+        ? "已有 " + existing + " 句 · 待机 " + old.bank["待机"].length + " 句"
+        : "尚未生成台词",
+    );
+    function options() {
+      const rel = [
+        ...new Set(
+          relation.value
+            .split(/[/／、,，\n]+/)
+            .map((s) => s.trim())
+            .filter(Boolean),
+        ),
+      ].join(" / ");
+      return {
+        enabled: mode.value === "on",
+        identity: identity.value,
+        relation: rel,
+        idle: Number(idle.value),
+      };
+    }
+    function persist(value) {
+      const current = read();
+      const next = { ...current, voices: { ...current.voices, [key]: value } };
+      if (!commit(next))
+        throw generationError("本地保存失败，请检查存储空间。");
+      state = next;
+      recent.length = 0;
+      d.close();
+      refresh();
+      postpone();
+    }
+    const submit = btn("保存设置", () => {
+      const value = options();
+      if (
+        value.enabled &&
+        (!existing ||
+          value.identity !== old.identity ||
+          value.relation !== old.relation)
+      ) {
+        notice.textContent =
+          "请为当前身份与关系生成台词，保存设置不会调用 API。";
+        return;
+      }
+      try {
+        persist({ ...old, enabled: value.enabled, idle: value.idle });
+      } catch (e) {
+        notice.textContent = e.homeNotice;
+      }
+    });
+    let pending = null;
+    d.addEventListener("close", () => pending?.abort(), { once: true });
+    function report(title, message) {
+      const { d: popup, box: content } = voice.modal(title, "ph-result");
+      content.append(
+        el("div", "", message),
+        btn("知道了", () => popup.close(), "", "bx-ok"),
+      );
+      settingsDialog = popup;
+      popup.addEventListener(
+        "close",
+        () => {
+          settingsDialog = d.open ? d : null;
+        },
+        { once: true },
+      );
+    }
+    const generate = btn(
+      existing ? "重新生成整套台词" : "生成整套台词",
+      async () => {
+        if (pending || stopped || guest?.key !== key) return;
+        const value = options();
+        if (!value.identity || !value.relation) {
           notice.textContent = "请选择身份并填写关系";
           return;
         }
-        if (guest?.key !== key || stopped) return;
-        const current = read();
-        const next = {
-          ...current,
-          voices: {
-            ...current.voices,
-            [key]: {
-              enabled,
-              identity: identity.value || old.identity || "",
-              relation: rel,
-              idle: Number(idle.value),
-            },
-          },
-        };
-        if (!commit(next)) {
-          notice.textContent = "保存失败";
-          return;
+        const controller = new AbortController();
+        pending = controller;
+        const controls = [mode, identity, relation, idle, generate, submit];
+        controls.forEach((n) => (n.disabled = true));
+        notice.textContent =
+          "正在一次生成全部台词，请稍候。关闭此窗口会取消生成。";
+        const timer = setTimeout(() => controller.abort(), 180000);
+        try {
+          const raw = await Promise.race([
+            voice.generate(key, value, bankPrompt, controller.signal),
+            new Promise((_, reject) =>
+              controller.signal.addEventListener(
+                "abort",
+                () => reject(generationError("生成超时，请检查连接后重试。")),
+                { once: true },
+              ),
+            ),
+          ]);
+          if (
+            !d.open ||
+            stopped ||
+            guest?.key !== key ||
+            controller.signal.aborted
+          )
+            return;
+          const bank = parseBank(raw);
+          persist({ ...value, enabled: true, bank });
+          report(
+            "台词生成成功",
+            "已保存 " +
+              countLines(bank) +
+              " 句，覆盖 " +
+              goods.length +
+              " 种家具和戳戳、拎起、放下，含 " +
+              bank["待机"].length +
+              " 句待机台词。气泡已开启。",
+          );
+        } catch (e) {
+          if (!d.open || stopped) return;
+          notice.textContent = "生成失败，可修改后重新生成。";
+          report(
+            "台词生成失败",
+            (e.homeNotice || "请检查聊天补全 API、预设和网络连接。") +
+              (existing ? " 已保留原台词。" : " 没有保存不完整的台词。"),
+          );
+        } finally {
+          clearTimeout(timer);
+          pending = null;
+          controls.forEach((n) => (n.disabled = false));
         }
-        state = next;
-        recent.length = 0;
-        lastCall = 0;
-        d.close();
-        refresh();
-        postpone();
-        status.textContent = enabled
-          ? "气泡已开启 · 戳戳或拎起小人试试"
-          : "小家气泡已关闭";
       },
       "",
       "bx-ok",
     );
     form.oninput = () => (notice.textContent = "");
-    form.append(help, notice, submit);
+    form.append(summary, help, notice, generate, submit);
     try {
       const identities = await voice.identities();
       for (const i of identities) identity.add(new Option(i.name, i.id));
@@ -1201,7 +1309,6 @@ export function mountHouse({
     guest = member ? { ...member, x: 5, y: 6 } : null;
     if (previous !== guest?.key) {
       recent.length = 0;
-      lastCall = 0;
     }
     postpone();
     resetAction();
@@ -1837,16 +1944,15 @@ export function mountHouse({
     const move = edit && contains(edit, u, v);
     drag = { q, panX, panY, grab, move, id: e.pointerId };
     if (grab) {
-      drag.activity = action ? "正在" + goods[action.kind][4] : "在屋里";
-      if (config()?.enabled) {
+      if (ready()) {
         postpone();
         liftTimer = setTimeout(() => {
           if (!drag?.grab) return;
-          drag.lifted = true;
+
           resetAction();
           held ??= [p[0], p[1] + 18];
           draw();
-          speak(drag.activity + "，被对方拎起来悬在半空");
+          speak("拎起");
         }, 650);
         return;
       }
@@ -1875,6 +1981,8 @@ export function mountHouse({
     if (!drag.moved) return;
     const p = world(q);
     if (drag.grab && !held) {
+      clearTimeout(liftTimer);
+      speak("拎起");
       resetAction();
       held = [p[0], p[1] + 10];
     }
@@ -1891,18 +1999,10 @@ export function mountHouse({
     const p = world(point(e)),
       [x, y] = cell(...p);
     if (drag && !pinch) {
-      if (drag.grab && !held && guest)
-        speak(drag.activity + "，被对方轻轻戳了一下");
+      if (drag.grab && !held && guest) speak("戳戳");
       if (held && guest) {
         const f = hit(p);
-        if (!drag.lifted)
-          speak(
-            drag.activity +
-              "，被对方拎起来" +
-              (f
-                ? "放到" + name(f) + "上，准备" + goods[f.kind][4]
-                : "又放到地上"),
-          );
+        speak(f ? name(f) : "放下");
         if (f) startUse(f, [x, y]);
         else if (inside(x, y)) {
           guest.x = Math.floor(x);
@@ -2036,7 +2136,7 @@ export function mountHouse({
               edit = null;
               startUse(f);
               refresh();
-              speak("对方让你使用" + name(f) + "，动作是" + goods[f.kind][4]);
+              speak(name(f));
             },
             "active",
           ),
@@ -2193,8 +2293,7 @@ export function mountHouse({
         panel.append(el("strong", "", "邀请 QQ 秀入住 · 当前限一位"));
         if (guest && voice) {
           const button = B("小家气泡", voiceEditor, "ph-config");
-          button.textContent =
-            "小家气泡 · " + (config()?.enabled ? "已开启" : "设置");
+          button.textContent = "小家气泡 · " + (ready() ? "已开启" : "设置");
           panel.append(button);
         }
         const list = people();
