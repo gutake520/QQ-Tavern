@@ -629,16 +629,18 @@ export function photo(trip, index, phase=null) {
     }
   }
   const pat=pose==="摸摸头";
-  const span=pose==="贴贴"&&moving?15+Math.round((1+Math.cos(angle))*2):pat||close?15:22;
+  const span=pose==="贴贴"&&moving?15+Math.round((1+Math.cos(angle))*2):pat?12:close?15:22;
   if(pat){
-    r("#542f42",x-30,121,30,6);
-    r("#e5a977",x-30,121,30,2);
+    r("#542f42",x-27,126,30,6);
+    r("#e5a977",x-27,126,30,2);
     stamp(g,"心形",x-29,61-rise,2);
   }
-  for(let j=0;j<2;j++){
-    const a=x+(j?span:-span),wear=trip.wear[j],h=y+(pat&&!j?6:0)-(jump?Math.round((j?9:14)*(moving?4*t*(1-t):1)):0),sprite=sheet(40,56);
+  // The seated partner sits in front, with the other shoulder just behind.
+  for(const j of pat?[1,0]:[0,1]){
+    const a=x+(j?span:-span),wear=trip.wear[j],h=y+(pat?(j?-6:11):0)-(jump?Math.round((j?9:14)*(moving?4*t*(1-t):1)):0),sprite=sheet(40,56);
     drawShow(sprite,wear,(moving?Math.abs(t-(j ? .7 : .25))<.035:shot.blink===j)||(pat&&!j),"",false,(sit||(pat&&!j))?"sit":jump?"lift":pose==="散步"?"walk":"",moving?Math.floor(t*8)+j*4:j?2:6);
-    r("#362b4c44",a-14,y-1,28,3);r("#362b4c33",a-10,y+2,20);
+    const ground=pat?h:y;
+    r("#362b4c44",a-14,ground-1,28,3);r("#362b4c33",a-10,ground+2,20);
     if(pat&&j)sprite.getContext("2d").clearRect(6,33,6,12);
     const breath=moving&&!jump&&!sit&&pose!=="散步"&&!(pat&&!j)?Math.round(Math.sin(angle+j)):0;
     if(breath){
@@ -654,18 +656,19 @@ export function photo(trip, index, phase=null) {
   if(pat){
     const w=trip.wear[1], sleeve=w.上衣[1], skin=w.肤色[1];
     // Bent elbow and palm resting on the crown of the seated companion.
-    const top=y-38-Math.round(2*(1-Math.cos(2*angle))), rub=Math.round(wave*2);
+    const top=y-33-Math.round(1-Math.cos(2*angle)), rub=Math.round(wave*2);
+    const elbow=x-2+Math.round(wave), wrist=x-1+rub;
     for(const [color,width,offset] of [[ink,8,4],[sleeve,6,3]]){
-      line(color,x+8-offset,y-20-offset,x-offset,y-26-offset,width);
-      line(color,x-offset,y-26-offset,x-7+rub-offset,top+3-offset,width);
+      line(color,x+5-offset,y-26-offset,elbow-offset,y-25-offset,width);
+      line(color,elbow-offset,y-25-offset,wrist-offset,top+3-offset,width);
     }
-    g.save();g.translate(rub,0);
+    g.save();g.translate(6+rub,0);
     line(cream,x-11,top+5,x-5,top+2,2);
     r(ink,x-20,top-3,12,6);r(ink,x-21,top-2,13,4);
     r(skin,x-19,top-2,10,4);r(skin,x-20,top-1,2,2);
     r(ink,x-16,top+2,5,2);r(skin,x-15,top+1,3,2);
-    line(cream,x-8,top-6,x-6,top-10,2);
-    line(cream,x-4,top-4,x,top-7,2);g.restore();
+    line(cream,x-22,top-5,x-25,top-8,2);
+    line(cream,x-18,top-6,x-19,top-10,2);g.restore();
   }
   const hand=(side,dx,dy)=>{
     if(pose==="牵手"){dx+=Math.round(3*wave);dy-=Math.round(2*(1-Math.cos(angle)))}

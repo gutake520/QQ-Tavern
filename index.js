@@ -6685,7 +6685,7 @@
           },
           discard: (id) => record("readwrite", (s) => s.delete(id)),
         }),
-        el("small", "", "蓝信 3.22.0 · QQ-Tavern"),
+        el("small", "", "蓝信 3.22.1 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
