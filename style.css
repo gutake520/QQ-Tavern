@@ -6704,3 +6704,13 @@ dialog.vt .vt-note p{white-space:pre-wrap;line-height:1.95;user-select:text;marg
 dialog.vt .vt-remove{background:transparent;color:#b34458;border-color:var(--line);font-size:12px}
 body.bd-dark dialog.vt .vt-remove{color:#ffb3bc}
 dialog.vt .vt-story{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+
+dialog.vt .vt-trip{min-width:0;border:1px solid var(--line);border-radius:14px;background:var(--tile)}
+dialog.vt .vt-cover{display:grid;grid-template-columns:min(26%,82px) minmax(0,1fr) 10px;gap:10px;align-items:center;padding:10px 12px 10px 9px;cursor:pointer;list-style:none;touch-action:manipulation}
+dialog.vt .vt-cover::-webkit-details-marker{display:none}
+dialog.vt .vt-cover::after{content:"";width:7px;height:7px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
+dialog.vt .vt-trip[open]>.vt-cover::after{transform:rotate(225deg)}
+dialog.vt .vt-preview-shot canvas{width:100%;height:auto;border:3px solid #fff;border-bottom-width:8px;box-shadow:0 2px 5px #48283820}
+dialog.vt .vt-info{font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+dialog.vt .vt-info small:last-child{color:var(--ink)}
+dialog.vt .vt-trip>.vt-story{padding:10px;border-top:1px solid var(--line);background:var(--paper);border-radius:0 0 14px 14px}

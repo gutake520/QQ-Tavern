@@ -161,6 +161,7 @@ export function setupTravel(api) {
     document.body.append(d);
     d.showModal();
     d.onclick=e=>{if(e.target===d && e.clientY<d.getBoundingClientRect().top)d.close()};
+    const expanded=new Set();
     let loc=0, rel="朋友", custom="", bag=[], countTimer, request, limit=6;
     function close(){
       clearInterval(countTimer);
@@ -312,7 +313,7 @@ export function setupTravel(api) {
         else latest.photos[event.i]={when:event.when,deleted:true};
       }else trips.splice(pos,1);
       if(!commit(home))return;
-      if(!event)seen.delete(trip.id);
+      if(!event){seen.delete(trip.id);expanded.delete(trip.id)}
       sync();
       album();
     }
@@ -362,20 +363,54 @@ export function setupTravel(api) {
       reset(album,"我的旅行册");
       const trips=(read().travel?.trips||[]).filter(t=>t.key===key);
       if(!trips.length)page.append(hint("旅行后，这里会留下你们的故事和合影。"));
+      const refresh=[];
       for(const trip of trips.slice(0,limit)){
-        const card=el("div","vt-story");
-        card.append(el("strong","",places[trip.place][0]+" · "+day(trip.at)),
-          hint(trip.names.join(" × ")+" · "+trip.relation),el("p","",trip.arrival));
-        let rendered=0;
-        function update(){
+        const card=el("details","vt-trip"), cover=el("summary","vt-cover");
+        const info=el("span","vt-info"), counts=hint(""), body=el("div","vt-story"), events=el("div","vt-story");
+        const preview=el("span","vt-preview-shot");
+        info.append(el("strong","",places[trip.place][0]+" · "+day(trip.at)),
+          hint(trip.names.join(" × ")+" · "+trip.relation),counts);
+        cover.append(preview,info);
+        card.append(cover,body);
+        card.open=expanded.has(trip.id);
+        let first, rendered=0;
+        function showContents(){
+          if(!card.open)return;
+          if(!body.children.length){
+            body.append(el("p","",trip.arrival),events,
+              b("删除整趟旅行",()=>remove(trip),"vt-remove"));
+          }
           const visible=dueEvents(trip,Date.now());
-          while(rendered<visible.length)renderEvent(card,trip,visible[rendered++]);
-          const next=timeline(trip).find(e=>!e.deleted&&trip.at+e.when*minute>Date.now());
-          if(next)countTimer=setTimeout(update,Math.max(50,trip.at+next.when*minute-Date.now()+50));
+          while(rendered<visible.length)renderEvent(events,trip,visible[rendered++]);
         }
-        update();
-        page.append(card,b("删除整趟旅行",()=>remove(trip),"vt-remove"));
+        card.ontoggle=()=>{
+          if(card.open){
+            expanded.add(trip.id);
+            showContents();
+          }else expanded.delete(trip.id);
+        };
+        refresh.push(now=>{
+          const visible=dueEvents(trip,now), photos=visible.filter(e=>e.kind==="photo");
+          const stories=visible.filter(e=>e.kind==="story").length;
+          counts.textContent=photos.length+" 张合影 · "+stories+" 篇趣闻";
+          const index=photos[0]?.i ?? -1;
+          if(first!==index){
+            first=index;
+            const pic=index<0?canvas(192,144):photo(trip,index);
+            if(index<0)landscape(pic.getContext("2d"),trip.place,7);
+            preview.replaceChildren(pic);
+          }
+          showContents();
+          const next=timeline(trip).find(e=>!e.deleted&&trip.at+e.when*minute>now);
+          return next?trip.at+next.when*minute:Infinity;
+        });
+        page.append(card);
       }
+      function update(){
+        const now=Date.now(), next=Math.min(...refresh.map(fn=>fn(now)));
+        if(Number.isFinite(next))countTimer=setTimeout(update,Math.max(50,next-now+50));
+      }
+      update();
       if(trips.length>limit)page.append(b("更多旅行",()=>{const y=page.scrollTop;limit+=6;album();page.scrollTop=y}));
     }
     function edit(trip,i){
