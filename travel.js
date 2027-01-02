@@ -44,15 +44,24 @@ function travelWear(wear,list,accessories,choice){
     accessory==="毛球针织帽"?"#914959":accessory==="毛绒耳罩"?"#ef91b0":wear.装饰[1]];
   return result;
 }
+function couple(relation){
+  return relation.split(/[、,，/／+＆&;；|和兼]/).some(label=>{
+    const text=label.replace(/\s/g,"");
+    return !/(不是|并非|非|不算|未成|假扮|前任|前情侣|前恋人|前男友|前女友|分手|已离婚|解除|拒绝|不要|普通朋友而已)/.test(text)
+      && /(情侣|恋人|夫妻|夫妇|爱人|男女朋友|男朋友|女朋友|男友|女友|伴侣|恋爱中|已婚|未婚夫|未婚妻)/.test(text);
+  });
+}
 export function plan(bag, relation, count, place, classic=false, accessories=["无"], userWear=null) {
   const list=packingList(classic,place);
-  const poses = [...bag.map(i=>items[i][2]), ...(relation==="情侣"?["贴贴","牵手"]:[]),"一起跳","散步","并肩合影"];
-  const options = poses.slice(0, Math.max(count,bag.length));
-  if(!bag.length) {
-    const all=poses.slice();
-    for(let i=0;i<count;i++)options[i]=all.splice(Math.floor(Math.random()*all.length),1)[0];
-  }
-  const shots = options.slice(0,count);
+  // Each packed item gets a photo. Reserve an independent slot for a shared pose.
+  const shots=bag.map(i=>items[i][2]);
+  const shared=["一起跳","散步","并肩合影"];
+  const close=couple(relation)?["贴贴","牵手","摸摸头"]:[];
+  const pick=pool=>pool.splice(Math.floor(Math.random()*pool.length),1)[0];
+  shots.push(pick(close.length?close:shared));
+  const rest=[...close,...shared];
+  while(shots.length<count && rest.length)shots.push(pick(rest));
+  count=shots.length;
   const luggage = bag.map(i=>items[i][0]).join("、") || "轻装出门";
   const [name,desc,souvenir] = places[place];
   return {shots,list,instructions:[
@@ -62,7 +71,7 @@ export function plan(bag, relation, count, place, classic=false, accessories=["�
       (classic?"":"奶油雪兔是奶白棉服、粉围巾和加绒格裙，冬日可可是棕色牛角扣大衣、格纹围巾和长裤。")+
       (userWear?"同行者已经选好："+["上衣","下装","鞋子","装饰"].map(k=>userWear[k][0]).join("、")+"，不要替对方换装。":""),
     "stories 必须是五篇不同且连贯的中文旅行趣闻，按初到此地、当地见闻、意外插曲、两人互动、归途的顺序。每篇约500个汉字，分自然段，写具体的当地生活、气味、声音、小动作和可爱的对话。允许依照互动对象的性格替对方说话和行动，亲密程度符合关系。每段都有独立的小事件，不写提纲。",
-    "合影单独写配文，不能代替五篇故事。动作顺序："+shots.join("、")+"。带回的纪念品是"+souvenir+"，在返程留言里写为什么选它。不要提前剧透后续内容。",
+    "合影单独写配文，不能代替五篇故事。动作顺序："+shots.join("、")+"。"+(shots.includes("摸摸头")?"摸摸头是你轻轻摸同行者的头。":"")+"带回的纪念品是"+souvenir+"，在返程留言里写为什么选它。不要提前剧透后续内容。",
     '严格只输出一个 JSON 对象 {"suit":"套装名","accessory":"配饰名","arrival":"抵达短讯","stories":["第一篇","第二篇","第三篇","第四篇","第五篇"],"captions":["每张配文"],"letter":"返程留言"}。captions 正好'+count+'句，每句不超过24字。短讯和留言各不超过80字。字符串内部用转义换行，人物说话用中文引号，不要代码块或其他指令。'
   ].join("\n")};
 }
@@ -83,7 +92,7 @@ export function parseTrip(raw, shots) {
     choice:{suit:data.suit,accessory:data.accessory},
     stories,
     arrival:line(data.arrival,100),letter:line(data.letter,100),
-    photos:shots.map((pose,i)=>({pose,when:[1,20,40][i],caption:line(data.captions[i],32),
+    photos:shots.map((pose,i)=>({pose,when:[1,20,40,48][i],caption:line(data.captions[i],32),
       blink:Math.random()<.07?Math.floor(Math.random()*2):-1}))
   };
 }
@@ -257,7 +266,7 @@ export function setupTravel(api) {
         n.append(hint(cost?cost+" 金币":"免费"));n.title=pose;goods.append(n);
       });
       refresh();
-      page.append(bill,goods,hint("角色出发时自行选装。按酒馆当前上下文发送聊天，一次生成五篇约 500 字的趣闻和合影配文。物品仅本次使用，成功才扣款，55 分钟返程。"),msg,go);
+      page.append(bill,goods,hint("每件行李一张照片，另有互动照，共 1～4 张。角色出发时自行选装。按酒馆当前上下文发送聊天，一次生成五篇约 500 字的趣闻和合影配文。物品仅本次使用，成功才扣款，55 分钟返程。"),msg,go);
       async function start(){
         const relation=(rel==="自定义"?custom:rel).trim();
         if(!relation){msg.textContent="请填写关系";return}
