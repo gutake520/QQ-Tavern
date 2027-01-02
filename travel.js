@@ -1,5 +1,5 @@
 import { places, items, landscape, photo, marks, printCard, stamp } from "./travel-art.js";
-import { drawShow } from "./pixel-art.js";
+import { drawShow, modernSets, classicSets } from "./pixel-art.js";
 
 const minute = 60000;
 const profiles = ["朋友","情侣","家人","自定义"];
@@ -24,7 +24,28 @@ const day = at => new Date(at).toLocaleDateString("zh-CN");
 const price = bag => bag.reduce((v,i) => v + items[i][1], 0);
 const currentTrip = (home,key) => home.travel?.trips?.find(t => t.key === key);
 const away = t => t && Date.now() < t.at + end*minute;
-export function plan(bag, relation, count, place) {
+// Only dress a new photo snapshot. The resident and previous trips stay untouched.
+function dress(wear, sets, name){
+  const [,bottom,shoes,topTone,pantsTone,shoeTone]=sets[name];
+  return {...wear,上衣:[name,topTone],下装:[bottom,pantsTone],鞋子:[shoes,shoeTone]};
+}
+function packingList(classic,place){
+  const sets=classic?classicSets:modernSets;
+  const cold=places[place][1].includes("冬夜");
+  const suits=cold?(classic?["踏雪斗篷","狐裘披风"]:["冬日可可","奶油雪兔","围巾针织衫"])
+    :Object.keys(sets).filter(n=>!/(睡衣|浴袍|浴衣|婚服)/.test(n));
+  return {sets,suits};
+}
+function travelWear(wear,list,accessories,choice){
+  const name=list.suits.includes(choice.suit)?choice.suit:list.suits[0];
+  const result=dress(wear,list.sets,name);
+  const accessory=accessories.includes(choice.accessory)?choice.accessory:wear.装饰[0];
+  result.装饰=[accessory,accessory===wear.装饰[0]?wear.装饰[1]:
+    accessory==="毛球针织帽"?"#914959":accessory==="毛绒耳罩"?"#ef91b0":wear.装饰[1]];
+  return result;
+}
+export function plan(bag, relation, count, place, classic=false, accessories=["无"], userWear=null) {
+  const list=packingList(classic,place);
   const poses = [...bag.map(i=>items[i][2]), ...(relation==="情侣"?["贴贴","牵手"]:[]),"一起跳","散步","并肩合影"];
   const options = poses.slice(0, Math.max(count,bag.length));
   if(!bag.length) {
@@ -34,12 +55,15 @@ export function plan(bag, relation, count, place) {
   const shots = options.slice(0,count);
   const luggage = bag.map(i=>items[i][0]).join("、") || "轻装出门";
   const [name,desc,souvenir] = places[place];
-  return {shots, instructions:[
+  return {shots,list,instructions:[
     "你和互动对象在"+name+"（"+desc+"）旅行。关系："+relation+"。行李："+luggage+"。",
     "本次只输出旅行手记 JSON，不继续聊天正文。参考当前可见聊天的关系、共同经历、未完的话题和彼此的口癖，把细节自然地带入旅程，不复述聊天，不捏造既往记忆。没有可用上下文时从眼前场景写起。",
+    "只为你自己选一套旅行穿搭。按人物性格、目的地、气温和活动选择，整趟照片和趣闻穿着一致。suit 从以下套装中选一个准确名称："+list.suits.join("、")+"。accessory 从以下配饰中选一个："+accessories.join("、")+"。"+
+      (classic?"":"奶油雪兔是奶白棉服、粉围巾和加绒格裙，冬日可可是棕色牛角扣大衣、格纹围巾和长裤。")+
+      (userWear?"同行者已经选好："+["上衣","下装","鞋子","装饰"].map(k=>userWear[k][0]).join("、")+"，不要替对方换装。":""),
     "stories 必须是五篇不同且连贯的中文旅行趣闻，按初到此地、当地见闻、意外插曲、两人互动、归途的顺序。每篇约500个汉字，分自然段，写具体的当地生活、气味、声音、小动作和可爱的对话。允许依照互动对象的性格替对方说话和行动，亲密程度符合关系。每段都有独立的小事件，不写提纲。",
     "合影单独写配文，不能代替五篇故事。动作顺序："+shots.join("、")+"。带回的纪念品是"+souvenir+"，在返程留言里写为什么选它。不要提前剧透后续内容。",
-    '严格只输出一个 JSON 对象 {"arrival":"抵达短讯","stories":["第一篇","第二篇","第三篇","第四篇","第五篇"],"captions":["每张配文"],"letter":"返程留言"}。captions 正好'+count+'句，每句不超过24字。短讯和留言各不超过80字。字符串内部用转义换行，人物说话用中文引号，不要代码块或其他指令。'
+    '严格只输出一个 JSON 对象 {"suit":"套装名","accessory":"配饰名","arrival":"抵达短讯","stories":["第一篇","第二篇","第三篇","第四篇","第五篇"],"captions":["每张配文"],"letter":"返程留言"}。captions 正好'+count+'句，每句不超过24字。短讯和留言各不超过80字。字符串内部用转义换行，人物说话用中文引号，不要代码块或其他指令。'
   ].join("\n")};
 }
 export function parseTrip(raw, shots) {
@@ -56,6 +80,7 @@ export function parseTrip(raw, shots) {
   if(new Set(stories).size!==5 || stories.some(v=>v.replace(/\s/g,"").length<220 || v.length>1800))
     invalid("趣闻过短、过长或重复，请检查回复长度后重试");
   return {
+    choice:{suit:data.suit,accessory:data.accessory},
     stories,
     arrival:line(data.arrival,100),letter:line(data.letter,100),
     photos:shots.map((pose,i)=>({pose,when:[1,20,40][i],caption:line(data.captions[i],32),
@@ -178,12 +203,18 @@ export function setupTravel(api) {
       const side=el("div","vt-preview");
       side.append(preview,b(self.classic?"换现代":"换古风",()=>{self.classic=!self.classic;dresser()}));
       const form=el("div","vt-fields");
+      const sets=self.classic?classicSets:modernSets;
+      form.append(group(el("span","","套装"),select(["一键搭配",...Object.keys(sets)],"一键搭配",name=>{
+        if(!Object.hasOwn(sets,name))return;
+        self[field]=dress(wear,sets,name);
+        dresser();
+      })));
       for(const [k,choices] of Object.entries(wardrobe(self))){
         const tone=input(wear[k][1],7,()=>{wear[k][1]=tone.value;drawShow(preview,wear)});
         tone.type="color";tone.setAttribute("aria-label",k+"颜色");
         form.append(group(el("span","",k),select(choices,wear[k][0],v=>{wear[k][0]=v;drawShow(preview,wear)}),tone));
       }
-      page.append(hint("只改变你在旅行中的形象，角色沿用出发时的 QQ 秀。"),group(side,form),
+      page.append(hint("你可以一键搭配后再调色。同行角色出发时自己选衣服，不影响聊天里的 QQ 秀。"),group(side,form),
         b("保存形象并返回",()=>{
           const h=read(); h.travel??={trips:[]}; h.travel.looks??={};
           h.travel.looks[person.id]={classic:self.classic,wear};
@@ -225,7 +256,7 @@ export function setupTravel(api) {
         n.append(hint(cost?cost+" 金币":"免费"));n.title=pose;goods.append(n);
       });
       refresh();
-      page.append(bill,goods,hint("出发时按酒馆当前上下文发送聊天，一次生成五篇约 500 字的趣闻和合影配文。物品仅本次使用，成功才扣款，55 分钟返程。"),msg,go);
+      page.append(bill,goods,hint("角色出发时自行选装。按酒馆当前上下文发送聊天，一次生成五篇约 500 字的趣闻和合影配文。物品仅本次使用，成功才扣款，55 分钟返程。"),msg,go);
       async function start(){
         const relation=(rel==="自定义"?custom:rel).trim();
         if(!relation){msg.textContent="请填写关系";return}
@@ -234,9 +265,13 @@ export function setupTravel(api) {
         if(!d.open||pending.has(key)||shown()!==key)return;
         if(who?.id!==person.id){msg.textContent="身份已变化，请重新打开旅行面板";return}
         const count=1+Math.floor(Math.random()*3), luggage=bag.slice(), destination=loc;
-        const {shots,instructions}=plan(luggage,relation,count,destination);
+        const companion=resident(key);
+        if(!companion)return;
+        const classic=api.isClassic(key), accessories=wardrobe({classic}).装饰;
+        const wearer=outfit(self);
+        const {shots,list,instructions}=plan(luggage,relation,count,destination,classic,accessories,wearer);
         const trip={id:uid(),key,place:destination,bag:luggage,relation,classic:self.classic,
-          names:[person.name,api.name(key)],wear:[outfit(self),resident(key)],seed:Math.floor(Math.random()*1e8)};
+          names:[person.name,api.name(key)],wear:[wearer,companion],seed:Math.floor(Math.random()*1e8)};
         const ctrl=request=new AbortController();
         pending.set(key,ctrl);
         const timer=setTimeout(()=>ctrl.abort(),300000);
@@ -248,7 +283,9 @@ export function setupTravel(api) {
             new Promise((_,reject)=>ctrl.signal.addEventListener("abort",()=>reject(Error("已取消或超时")),{once:true}))
           ]);
           if(!d.open||ctrl.signal.aborted||shown()!==key)return;
-          Object.assign(trip,parseTrip(raw,shots),{at:Date.now()});
+          const {choice,...content}=parseTrip(raw,shots);
+          trip.wear[1]=travelWear(companion,list,accessories,choice);
+          Object.assign(trip,content,{at:Date.now()});
           if(!commit(storeTrip(read(),trip,person.id)))throw Error("保存失败");
         }catch(e){
           if(d.open){
@@ -297,6 +334,8 @@ export function setupTravel(api) {
       const clock=hint(""), section=el("div","vt-story");
       page.append(el("strong","",places[trip.place][0]+" · "+trip.names.join(" × ")),
         hint(trip.relation+" · "+(trip.bag.map(i=>items[i][0]).join("、")||"轻装出行")),clock,
+        group(dollView(trip.wear[1]),hint(trip.names[1]+" · "+trip.wear[1].上衣[0]+
+          (trip.wear[1].装饰[0]==="无"?"":" · "+trip.wear[1].装饰[0]))),
         el("p","",trip.arrival),section);
       let rendered=0;
       function update(){

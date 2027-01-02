@@ -17,6 +17,8 @@ const modernSets = {
   浴袍: ["毛衣", "浴袍下摆", "拖鞋", "#b9dae7", "#b9dae7", "#679eb8"],
   围巾针织衫: ["毛衣", "长裤", "靴子", "#e7cba3", "#5c6580", "#895542"],
   猫咪连体睡衣: ["毛衣", "睡裤", "拖鞋", "#827a9e", "#827a9e", "#584f71"],
+  奶油雪兔: ["毛衣", "加绒格裙", "雪地靴", "#fff1d9", "#bf7684", "#b97d69"],
+  冬日可可: ["西装", "保暖长裤", "系带短靴", "#a87050", "#524453", "#634339"],
 };
 const classicSets = {
   银纹玄衣: [
@@ -141,6 +143,8 @@ function drawShow(
   const shirt = (modernSets[style] || classicSets[style])?.[0] || style,
     pants =
       {
+        加绒格裙: "百褶裙",
+        保暖长裤: "长裤",
         工装裤: "长裤",
         睡裤: "长裤",
         浴袍下摆: "短裤",
@@ -655,7 +659,7 @@ function drawShow(
     g.save();
     g.translate(0, 4);
     for (const x of [12, 21]) {
-      block(skin, x + 1, 39, 5, 8);
+      block(bottom === "加绒格裙" ? "#594458" : skin, x + 1, 39, 5, 8);
       const shoePaint = {
         k: ink,
         b,
@@ -920,7 +924,36 @@ function drawShow(
         ".tppppt.pp",
         "twwwwwwwww",
       );
+    if (bottom === "加绒格裙") {
+      trim(10, 44, "btpbptpbpt","btpbptpbpt","ttwttwttwt","btpbptpbpt");
+    }
+    if (bottom === "保暖长裤") trim(12, 45, "btppppb","btppppb","bbbbbbb","tpppppb");
+    if (shoe === "雪地靴" || shoe === "系带短靴") {
+      mirror(11, 48, shoe === "雪地靴"
+        ? [".kwwwwwk.", "kwwlwwwwk", "kllbbbbdk", ".klbbbbdk", "klbbbbbdk", "kbbbbbbdk", "kdddddddk", ".kkkkkkk."]
+        : [".kkkkkkk.", ".kdbwbdk.", ".kbwbwdk.", ".kdbwbdk.", "klbwbwdk.", "kbbbbbdk.", "kddddddk.", ".kkkkkk.."],
+        {k:ink,b,l:bl,d:tint(b,-.3),w:white});
+    }
     switch (style) {
+      case "奶油雪兔":
+        trim(6, 32,
+          "....kkwwwlllll","..kkwwlwwwwwww",".klsssdssssssd","klssssdlllllld",
+          "klssssdssssssd","ksssssdssssssg","kdssssdldddddd","ksssssdssssssd",
+          "klssssdssllssg","kwwlwwdslddssd",".kwwwkdssssssd","..kkkklwwlwwww",
+          "......kkkkkkkk");
+        mirror(10, 30, ["..kkrrrrrr","kkrllrrrll","krlrrrrrrr",".kdrrrllrr","..kddddddd",
+          "....klrd..","....krrd..","....krrd..","...kwwwk..","...kwlwk..","....kkk..."],
+          {k:ink,r:"#f18ca0",l:"#ffc4cd",d:"#bb5068",w:white});
+        break;
+      case "冬日可可":
+        trim(7, 33, ".kkldssssddww","kllldslssddww","klssdsslsddss",
+          "klssdssslsdss","klssdssssdsss","ksssdsssssssd","ksssdsssdsssd",
+          "ksssdkdddsssd","kddsdksssdssd","kllldksssdsdd","kkkkkdssssssd",
+          "....kdssssssd","....kdssssssd","....kdddddddd",".....kkkkkkkk");
+        motif(17, 37,"kgwwgk","......","......","kgwwgk","......","......","kgwwgk");
+        mirror(11, 30, ["..kkwwwww",".kvvavvav","kvvvaavav","kwwwwwwww",".kavvvavv","..kkkkkkk"],cloth);
+        motif(13,35,"vavv","vavv","wwww","vavv","vavv","w.w.");
+        break;
       case "宽松连帽卫衣":
         trim(
           7,
@@ -1634,6 +1667,21 @@ function drawShow(
       ],
       { ...detail, h: a },
     );
+  if (acc === "毛绒耳罩") {
+    r(ink,12,2,16); r(a,11,3,18,2); r(detail.l,14,3,12);
+    mirror(2, 3, ["........kkk","......kklaa",".....klakkk","....klak...",
+      "...klak....","...kak.....","..klak.....","..kak......","..kak......",
+      "..kak......","..kak......","..kak......",".kkwkk.....","kwlllwk....",
+      "kwlaaawk...","kwalaladk..","kwlaaadk...","kwllladk...","kwlaaadk...",
+      ".kwlldk....","..kkwk....."],detail);
+  }
+  if (acc === "毛球针织帽") {
+    mirror(4, 0, [".............kkk","............kwww","...........kwlww","........kkkkwwlw",
+      ".....kkkaladkwww","....kalaaaladkkk","...kalaadlaadlaa","..kalaaadlaadlaa",
+      "..klaaaadlaadlaa",".klaaaadlaaadlaa",".kdddddddddddddd","klllllllllllllll",
+      "kalaalaalaalaala","kadaadaadaadaada","kddddddddddddddd",".kkkkkkkkkkkkkkk"],detail);
+    stamp(26,11,[".www.","wwgww",".www."],detail);
+  }
   if (acc === "耳机") {
     r(ink, 12, 3, 16);
     r(a, 11, 4, 18, 2);
@@ -1894,8 +1942,8 @@ function drawShow(
     };
     const robe = han && pants !== "束脚裤";
     const skirt = robe || pants.includes("裙") || bottom === "浴袍下摆";
-    const short = pants === "短裤" || skirt;
-    const high = shoe === "靴子" || shoe === "皂靴";
+    const short = pants === "短裤" || (skirt && bottom !== "加绒格裙");
+    const high = ["靴子","皂靴","雪地靴","系带短靴"].includes(shoe);
     const sole = shoe === "运动鞋" ? white : cloth.v;
     if (resting) {
       // Knees bend forward, soles face the viewer, hands rest on the lap.
@@ -1997,7 +2045,7 @@ function drawShow(
                 Math.round(
                   (outward * Math.max(0, y - j)) / Math.max(1, y - cut + 1),
                 );
-            const tone = high && j >= y - 3 ? b : short ? skin : p;
+            const tone = high && j >= y - 3 ? b : bottom === "加绒格裙" ? "#594458" : short ? skin : p;
             r(ink, left - 1, j, 9);
             r(tone, left, j, 7);
             r(tone === b ? cloth.v : short ? shadow : pd, left + 5, j, 2);
@@ -2011,9 +2059,11 @@ function drawShow(
           "kwwwwwwwk",
           ".kkkkkkk.",
         ];
+        if (shoe === "雪地靴") shoeRows[0] = "kzzzzzzzk";
+        if (shoe === "系带短靴") shoeRows[1] = "kbbzczbbk";
         if (shoe === "拖鞋") shoeRows[1] = "kffffffhk";
         if (shoe === "绣鞋") shoeRows[2] = "kbbgwgbvk";
-        stamp(x - 1, y, shoeRows, { ...cloth, w: sole });
+        stamp(x - 1, y, shoeRows, { ...cloth, w: sole, z: white });
         g.save();
         if (side > 0) {
           g.translate(40, 0);

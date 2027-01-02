@@ -6685,7 +6685,7 @@
           },
           discard: (id) => record("readwrite", (s) => s.delete(id)),
         }),
-        el("small", "", "蓝信 3.22.0-beta.3 · QQ-Tavern"),
+        el("small", "", "蓝信 3.22.0-beta.4 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -6779,7 +6779,7 @@
         发型: ["碎发", "狼尾", "马尾", "双马尾", "长直发", "短卷发", "侧编发", "双丸子头", "人鱼波浪卷", "偏分短发"],
         眼睛: ["圆眼", "星星眼", "下垂眼", "豆豆眼", "眯眯眼", "桃花眼", "丹凤眼"],
         嘴巴: ["微笑", "猫猫嘴", "撇嘴", "露虎牙", "惊讶", "嘟嘟嘴", "勾唇笑"],
-        装饰: ["无", "猫耳", "耳机", "蝴蝶结", "眼镜", "腮红"],
+        装饰: ["无", "猫耳", "耳机", "蝴蝶结", "眼镜", "腮红", "毛绒耳罩", "毛球针织帽"],
         上衣: ["卫衣", "衬衫", "毛衣", "西装", ...Object.keys(modernSets)],
         下装: [
           "短裤",
@@ -6791,8 +6791,9 @@
           "睡裤",
           "浴袍下摆",
           "吊带裙摆",
+          "加绒格裙", "保暖长裤",
         ],
-        鞋子: ["运动鞋", "皮鞋", "靴子", "拖鞋"],
+        鞋子: ["运动鞋", "皮鞋", "靴子", "拖鞋", "雪地靴", "系带短靴"],
         肤色: ["肤色"],
       };
       const classicOptions = {
@@ -6934,10 +6935,10 @@
             : "【现代专用】当前为现代衣柜。禁止古风造型，不因提到古装、历史等内容切换时代。",
           "可在块内第一行写「套装：款名」自动搭配上衣、下装和鞋子，后续可分部位调整。套装可选上衣列表从" +
             (state.classic ? "银纹玄衣" : "宽松连帽卫衣") +
-            "起的九款。按性格、天气和情境挑选，" +
+            "起的所有款式。按性格、天气和情境挑选，" +
             (state.classic
               ? "汤泉浴衣限沐浴、踏雪斗篷适合寒天、凤冠婚服限婚仪。"
-              : "浴袍限洗浴、围巾针织衫适合寒天、猫咪连体睡衣适合睡前。"),
+              : "浴袍限洗浴、奶油雪兔、冬日可可和围巾针织衫适合寒天、猫咪连体睡衣适合睡前。"),
           "只可使用下列准确名称，禁止跨衣柜混搭。可选：" +
             names
               .slice(0, -1)
@@ -6970,6 +6971,7 @@
       const travel = setupTravel({
         el, btn, uid, notice, doll, wardrobe, outfit, generate: (...args) => nativeTrip({ctx, current, zoneId, child, uid}, ...args), read: readHouse,
         shown: () => shown,
+        isClassic: key => !!states[key]?.classic,
         name: key => data.profiles[key]?.alias || entries().find(i => i.key === key)?.name || "好友",
         resident: key => states[key]?.on ? outfit(states[key]) : null,
         identity: async () => {
