@@ -284,7 +284,7 @@ export function setupTravel(api) {
           names:[person.name,api.name(key)],wear:[wearer,companion],seed:Math.floor(Math.random()*1e8)};
         const ctrl=request=new AbortController();
         pending.set(key,ctrl);
-        const timer=setTimeout(()=>ctrl.abort(),300000);
+        const timer=setTimeout(()=>ctrl.abort(),600000);
         const progress=hint("正在生成五篇旅行趣闻和合影配文…请等待出发成功，关闭面板将取消。本次尚未扣款。");
         tabs.hidden=true;page.replaceChildren(progress);
         try{

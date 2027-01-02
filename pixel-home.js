@@ -1613,7 +1613,7 @@ export function mountHouse({
         controls.forEach((n) => (n.disabled = true));
         notice.textContent =
           "正在一次生成全部台词，请稍候。关闭此窗口会取消生成。";
-        const timer = setTimeout(() => controller.abort(), 180000);
+        const timer = setTimeout(() => controller.abort(), 600000);
         try {
           const raw = await Promise.race([
             voice.generate(key, value, bankPrompt, controller.signal),
