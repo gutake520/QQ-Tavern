@@ -6697,3 +6697,10 @@ body #sheld .b-pixel-show .vt-bubble{
 .vt-bubble:after{content:"";position:absolute;bottom:-6px;left:46%;width:7px;height:7px;transform:rotate(45deg);background:#fff8e7;border:solid #603a4a;border-width:0 2px 2px 0}
 body #sheld .b-pixel-show .vt-bubble.vt-below{bottom:auto;top:100%}
 .vt-bubble.vt-below:after{top:-6px;bottom:auto;transform:rotate(225deg)}
+
+dialog.vt .vt-note{border:1px solid var(--line);background:var(--tile);border-radius:12px;padding:10px 12px}
+dialog.vt .vt-note summary{font-size:14px;font-weight:600;cursor:pointer;color:var(--ink)}
+dialog.vt .vt-note p{white-space:pre-wrap;line-height:1.95;user-select:text;margin:10px 0}
+dialog.vt .vt-remove{background:transparent;color:#b34458;border-color:var(--line);font-size:12px}
+body.bd-dark dialog.vt .vt-remove{color:#ffb3bc}
+dialog.vt .vt-story{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}

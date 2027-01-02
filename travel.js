@@ -4,7 +4,22 @@ import { drawShow } from "./pixel-art.js";
 const minute = 60000;
 const profiles = ["朋友","情侣","家人","自定义"];
 const end = 55;
-const unlocked = (trip, now) => trip.photos.filter(p => now >= trip.at + p.when * minute);
+const times = [5,15,25,35,50];
+const headings = ["初到此地","街巷见闻","意外插曲","两人时光","归途"];
+export function timeline(t) {
+  const events = t.photos.map((p,i)=>({kind:"photo",i,when:p.when,
+    deleted:!!p.deleted,msg:"新合影 · "+p.pose}));
+  (t.stories||[]).forEach((story,i)=>events.push({kind:"story",i,when:times[i],
+    deleted:!story,msg:"新趣闻 · "+headings[i]}));
+  events.push({kind:"end",when:end,msg:"带回了"+places[t.place][2]+"！"});
+  return events.sort((a,b)=>a.when-b.when);
+}
+function dueEvents(trip,now){
+  return timeline(trip).filter(e=>!e.deleted && trip.at+e.when*minute<=now);
+}
+function invalid(message){
+  throw Object.assign(Error(message), {homeNotice:message});
+}
 const day = at => new Date(at).toLocaleDateString("zh-CN");
 const price = bag => bag.reduce((v,i) => v + items[i][1], 0);
 const currentTrip = (home,key) => home.travel?.trips?.find(t => t.key === key);
@@ -21,20 +36,27 @@ export function plan(bag, relation, count, place) {
   const [name,desc,souvenir] = places[place];
   return {shots, instructions:[
     "你和互动对象在"+name+"（"+desc+"）旅行。关系："+relation+"。行李："+luggage+"。",
-    "按行李和关系写一段你们独有的小插曲，以你的口吻写给对方，亲密程度符合关系。每张照片按顺序写一句有现场细节的配文。",
-    "照片动作顺序："+shots.join("、")+"。带回的纪念品是"+souvenir+"，在返程留言里写为什么选它。",
-    '严格只输出 JSON，格式 {"arrival":"抵达见闻","captions":["每张配文"],"letter":"返程留言"}。captions 正好'+count+'句，每句不超过24字。见闻和留言各不超过80字，不要代码块。'
+    "本次只输出旅行手记 JSON，不继续聊天正文。参考当前可见聊天的关系、共同经历、未完的话题和彼此的口癖，把细节自然地带入旅程，不复述聊天，不捏造既往记忆。没有可用上下文时从眼前场景写起。",
+    "stories 必须是五篇不同且连贯的中文旅行趣闻，按初到此地、当地见闻、意外插曲、两人互动、归途的顺序。每篇约500个汉字，分自然段，写具体的当地生活、气味、声音、小动作和可爱的对话。允许依照互动对象的性格替对方说话和行动，亲密程度符合关系。每段都有独立的小事件，不写提纲。",
+    "合影单独写配文，不能代替五篇故事。动作顺序："+shots.join("、")+"。带回的纪念品是"+souvenir+"，在返程留言里写为什么选它。不要提前剧透后续内容。",
+    '严格只输出一个 JSON 对象 {"arrival":"抵达短讯","stories":["第一篇","第二篇","第三篇","第四篇","第五篇"],"captions":["每张配文"],"letter":"返程留言"}。captions 正好'+count+'句，每句不超过24字。短讯和留言各不超过80字。字符串内部用转义换行，人物说话用中文引号，不要代码块或其他指令。'
   ].join("\n")};
 }
 export function parseTrip(raw, shots) {
   const text=raw.replace(/<think>[\s\S]*?<\/think>/gi,"");
   const data=JSON.parse(text.slice(text.indexOf("{"),text.lastIndexOf("}")+1));
   function line(v,n){
-    if(typeof v!=="string"||!v.trim()) throw Error("旅行内容不完整，请重试");
+    if(typeof v!=="string"||!v.trim()) invalid("旅行内容不完整，请重试");
     return [...v.trim().replace(/\s+/g," ")].slice(0,n).join("");
   }
-  if(!Array.isArray(data?.captions)||data.captions.length!==shots.length)throw Error("照片配文数量不对，请重试");
+  if(!Array.isArray(data?.captions)||data.captions.length!==shots.length)invalid("照片配文数量不对，请重试");
+  if(!Array.isArray(data.stories) || data.stories.length!==5)
+    invalid("没收到完整的五篇趣闻，请检查酒馆回复长度");
+  const stories=data.stories.map(v=>typeof v==="string"?v.trim():"");
+  if(new Set(stories).size!==5 || stories.some(v=>v.replace(/\s/g,"").length<220 || v.length>1800))
+    invalid("趣闻过短、过长或重复，请检查回复长度后重试");
   return {
+    stories,
     arrival:line(data.arrival,100),letter:line(data.letter,100),
     photos:shots.map((pose,i)=>({pose,when:[1,20,40][i],caption:line(data.captions[i],32),
       blink:Math.random()<.07?Math.floor(Math.random()*2):-1}))
@@ -76,19 +98,20 @@ export function setupTravel(api) {
     if(!key || document.hidden)return;
     const t=currentTrip(read(),key);
     if(!t)return;
-    const events=[{when:0,msg:"出发啦！"+places[t.place][0]},
-      ...t.photos.map((p,i)=>({when:p.when,msg:"新合影 "+(i+1)+" · "+p.pose})),
-      {when:end,msg:"带回了"+places[t.place][2]+"！"}];
+    const events=[{when:0,msg:"出发啦！"+places[t.place][0]}, ...timeline(t)];
     const now=Date.now(), due=events.filter(e=>t.at+e.when*minute<=now);
     const last=seen.get(t.id)??t.seen??0;
     if(due.length>last){
-      const fresh=due.slice(last);
-      seen.set(t.id,due.length);
-      const msg=fresh.length===1?fresh[0].msg:
-        "合影 ×"+unlocked(t,now).length+(away(t)?" 已寄到":" · "+places[t.place][2]);
-      say(msg);
+      const fresh=due.slice(last).filter(e=>!e.deleted);
+      const photos=fresh.filter(e=>e.kind==="photo").length;
+      const notes=fresh.filter(e=>e.kind==="story").length;
+      const summary=[photos?"合影 ×"+photos:"",notes?"趣闻 ×"+notes:"",!away(t)?places[t.place][2]:""].filter(Boolean);
+      if(fresh.length)say(fresh.length===1?fresh[0].msg:summary.join(" · "));
       const h=read(), latest=currentTrip(h,key);
-      if(latest?.id===t.id){latest.seen=due.length;commit(h)}
+      if(latest?.id===t.id){
+        latest.seen=due.length;
+        if(commit(h))seen.set(t.id,due.length);
+      }
     }
     if(due.length<events.length)
       pulse=setTimeout(sync,Math.max(20,t.at+events[due.length].when*minute-now+20));
@@ -124,7 +147,7 @@ export function setupTravel(api) {
     function tab(label,fn){
       tabs.append(b(label,fn));
     }
-    tab("出发",depart);tab("捏形象",dresser);tab("旅程",journal);tab("相册",album);
+    tab("出发",depart);tab("捏形象",dresser);tab("旅程",journal);tab("旅行册",album);
     function reset(fn,label="双人旅行"){
       title.textContent=label;
       clearInterval(countTimer);
@@ -202,7 +225,7 @@ export function setupTravel(api) {
         n.append(hint(cost?cost+" 金币":"免费"));n.title=pose;goods.append(n);
       });
       refresh();
-      page.append(bill,goods,hint("物品仅本次使用，影响故事与动作。出发时请求一次，成功才扣款，55 分钟返程。"),msg,go);
+      page.append(bill,goods,hint("出发时按酒馆当前上下文发送聊天，一次生成五篇约 500 字的趣闻和合影配文。物品仅本次使用，成功才扣款，55 分钟返程。"),msg,go);
       async function start(){
         const relation=(rel==="自定义"?custom:rel).trim();
         if(!relation){msg.textContent="请填写关系";return}
@@ -216,8 +239,8 @@ export function setupTravel(api) {
           names:[person.name,api.name(key)],wear:[outfit(self),resident(key)],seed:Math.floor(Math.random()*1e8)};
         const ctrl=request=new AbortController();
         pending.set(key,ctrl);
-        const timer=setTimeout(()=>ctrl.abort(),120000);
-        const progress=hint("正在生成旅行见闻和合影配文…请等待出发成功，关闭面板将取消。本次尚未扣款。");
+        const timer=setTimeout(()=>ctrl.abort(),300000);
+        const progress=hint("正在生成五篇旅行趣闻和合影配文…请等待出发成功，关闭面板将取消。本次尚未扣款。");
         tabs.hidden=true;page.replaceChildren(progress);
         try{
           const raw=await Promise.race([
@@ -229,7 +252,7 @@ export function setupTravel(api) {
           if(!commit(storeTrip(read(),trip,person.id)))throw Error("保存失败");
         }catch(e){
           if(d.open){
-            const reason=e instanceof SyntaxError?"返回格式不完整":e?.homeNotice||"旅行请求失败，请检查连接或重试";
+            const reason=e instanceof SyntaxError?"返回格式不完整，若被截断请调高酒馆回复长度":e?.homeNotice||"旅行请求失败，请检查连接或重试";
             progress.textContent=reason+"，未扣款。";
             page.append(b("返回行李单",depart,"vt-go"));
           }
@@ -240,6 +263,33 @@ export function setupTravel(api) {
         journal();sync();
       }
     }
+    function remove(trip,event=null){
+      const label=event?(event.kind==="story"?"这篇趣闻":"这张合影"):"整趟旅行的趣闻、合影和纪念品";
+      if(!confirm("确定删除"+label+"？"+(!event&&away(trip)?"将结束本次旅行，物品不退款。":"")+"已下载的图片不受影响。"))return;
+      const home=read(), trips=home.travel?.trips||[];
+      const pos=trips.findIndex(t=>t.id===trip.id&&t.key===key);
+      if(pos<0)return album();
+      const latest=trips[pos];
+      if(event){
+        if(event.kind==="story")latest.stories[event.i]=null;
+        else latest.photos[event.i]={when:event.when,deleted:true};
+      }else trips.splice(pos,1);
+      if(!commit(home))return;
+      if(!event)seen.delete(trip.id);
+      sync();
+      album();
+    }
+    function renderEvent(section,trip,event){
+      if(event.kind==="photo")section.append(thumbnail(trip,event.i));
+      if(event.kind==="story"){
+        const story=el("details","vt-note");
+        const text=trip.stories[event.i];
+        story.append(el("summary","",headings[event.i]+" · 第 "+event.when+" 分钟"),
+          el("p","",text),b("删除这篇趣闻",()=>remove(trip,event),"vt-remove"));
+        section.append(story);
+      }
+      if(event.kind==="end")section.append(el("strong","","带回了"+places[trip.place][2]),el("p","",trip.letter));
+    }
     function journal(){
       reset(journal,"旅行手记");
       const trip=currentTrip(read(),key);
@@ -248,40 +298,44 @@ export function setupTravel(api) {
       page.append(el("strong","",places[trip.place][0]+" · "+trip.names.join(" × ")),
         hint(trip.relation+" · "+(trip.bag.map(i=>items[i][0]).join("、")||"轻装出行")),clock,
         el("p","",trip.arrival),section);
-      let status="";
+      let rendered=0;
       function update(){
-        const now=Date.now(), received=unlocked(trip,now);
-        const next=trip.photos[received.length]?.when??end;
-        const seconds=Math.max(0,Math.ceil((trip.at+next*minute-now)/1000));
-        clock.textContent=away(trip)?(next===end?"距离返程 ":"下一张合影 ")+Math.floor(seconds/60)+"分"+seconds%60+"秒 · 可以关闭酒馆":"已返程";
-        const tag=received.length+"-"+away(trip);
-        if(tag===status)return;
-        status=tag;section.replaceChildren();
-        received.forEach((p,i)=>section.append(thumbnail(trip,i)));
-        if(!away(trip))section.append(el("strong","","带回了"+places[trip.place][2]),el("p","",trip.letter),b("再去旅行",depart,"vt-go"));
+        const now=Date.now(), received=dueEvents(trip,now);
+        const next=timeline(trip).find(e=>!e.deleted&&trip.at+e.when*minute>now);
+        if(next){
+          const seconds=Math.ceil((trip.at+next.when*minute-now)/1000);
+          clock.textContent=({photo:"下一张合影",story:"下一篇趣闻",end:"距离返程"})[next.kind]+
+            " "+Math.floor(seconds/60)+"分"+seconds%60+"秒 · 可以关闭酒馆";
+        }else clock.textContent="已返程";
+        while(rendered<received.length)renderEvent(section,trip,received[rendered++]);
+        if(!next){
+          section.append(b("再去旅行",depart,"vt-go"));
+          clearInterval(countTimer);
+        }
       }
-      update();countTimer=setInterval(update,1000);
+      countTimer=setInterval(update,1000);update();
     }
     function thumbnail(trip,i){
       const p=trip.photos[i],n=b(p.pose,()=>edit(trip,i),"vt-shot");
       n.replaceChildren(photo(trip,i),el("span","",p.caption),hint("装饰 ›"));return n;
     }
     function album(){
-      reset(album,"拍立得相册");
+      reset(album,"我的旅行册");
       const trips=(read().travel?.trips||[]).filter(t=>t.key===key);
-      const now=Date.now();
-      if(!trips.length)page.append(hint("旅行后，这里会留下你们的合影。"));
-      const live=trips[0];
-      if(away(live)){
-        const next=live.photos[unlocked(live,now).length]?.when??end;
-        countTimer=setTimeout(()=>{const y=page.scrollTop;album();page.scrollTop=y},Math.max(50,live.at+next*minute-now+50));
-      }
+      if(!trips.length)page.append(hint("旅行后，这里会留下你们的故事和合影。"));
       for(const trip of trips.slice(0,limit)){
-        page.append(el("strong","",places[trip.place][0]+" · "+day(trip.at)),hint(trip.names.join(" × ")+" · "+trip.relation));
-        const pics=unlocked(trip,now);
-        pics.forEach((_,i)=>page.append(thumbnail(trip,i)));
-        if(!pics.length)page.append(hint("照片冲洗中…"));
-        if(!away(trip))page.append(hint("纪念品 · "+places[trip.place][2]+"　"+trip.letter));
+        const card=el("div","vt-story");
+        card.append(el("strong","",places[trip.place][0]+" · "+day(trip.at)),
+          hint(trip.names.join(" × ")+" · "+trip.relation),el("p","",trip.arrival));
+        let rendered=0;
+        function update(){
+          const visible=dueEvents(trip,Date.now());
+          while(rendered<visible.length)renderEvent(card,trip,visible[rendered++]);
+          const next=timeline(trip).find(e=>!e.deleted&&trip.at+e.when*minute>Date.now());
+          if(next)countTimer=setTimeout(update,Math.max(50,trip.at+next.when*minute-Date.now()+50));
+        }
+        update();
+        page.append(card,b("删除整趟旅行",()=>remove(trip),"vt-remove"));
       }
       if(trips.length>limit)page.append(b("更多旅行",()=>{const y=page.scrollTop;limit+=6;album();page.scrollTop=y}));
     }
@@ -303,13 +357,14 @@ export function setupTravel(api) {
       const tip=hint("装饰只用于本次导出，原片会保留。");
       page.append(pic,group(...fields),group(el("span","","日期"),date,paper),group(el("span","","寄语"),note),
         group(el("span","","贴纸位置"),select(locations,locations[0],v=>corner=locations.indexOf(v))),stickers,tip,
-        group(b("返回相册",album),b("保存图片",()=>{
+        group(b("返回旅行册",album),b("保存图片",()=>{
           const a=el("a");a.href=pic.toDataURL("image/png");a.download="双人旅行-"+trip.at+"-"+(i+1)+".png";
           document.body.append(a);a.click();a.remove();
           const img=el("img");img.src=a.href;img.className="vt-print";img.alt="长按保存拍立得";
           tip.replaceChildren("已请求下载。若没有弹出下载，可长按下图保存。",img);
           img.scrollIntoView?.({block:"nearest"});
         },"vt-main")));
+      page.append(b("删除这张合影",()=>remove(trip,{kind:"photo",i,when:trip.photos[i].when}),"vt-remove"));
       paint();
     }
     if(currentTrip(h,key))journal();else depart();
