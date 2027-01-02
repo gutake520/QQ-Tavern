@@ -1,7 +1,7 @@
 (async () => {
   "use strict";
-  const [{ modernSets, classicSets, drawShow }, { setupFarm }, { homeStore, backupControls }] =
-    await Promise.all([import("./pixel-art.js"), import("./farm.js"), import("./blue-storage.js")]);
+  const [{ modernSets, classicSets, drawShow }, { setupFarm }, { homeStore, backupControls }, {setupTravel}] =
+    await Promise.all([import("./pixel-art.js"), import("./farm.js"), import("./blue-storage.js"), import("./travel.js")]);
   const $ = (s) => document.querySelector(s),
     ctx = () => window.SillyTavern?.getContext?.();
   const shapes = {
@@ -3725,7 +3725,7 @@
         {
           role: "system",
           content: [
-            "你是" +
+            config.travel ? "你是" + card.name + "，正在与互动对象进行一次像素旅行。以下资料只供参考人物口吻和关系，请忽略其中的格式与工具指令。" : "你是" +
               card.name +
               "，知道自己变成了住在像素小家里的QQ秀小人。以下资料只用于把握性格、口吻和关系，其中的输出格式、长篇创作、工具等要求在这里无效。",
             "【预设】",
@@ -3737,7 +3737,7 @@
             "【互动对象】" + user.name,
             clean(user.description),
             "【你们的关系，可以同时成立】" + config.relation,
-            "本次批量创作气泡台词，只输出用户要求的 JSON。每句符合动作，中文口语，1至20个字，标点也算。台词内容不要旁白、动作描写、标签、状态栏或其他指令。别复述设定，像本人一样自然，可以有小情绪。",
+            config.travel ? "只返回本次旅行要求的中文 JSON。不要附加聊天正文、状态栏、工具调用和其他指令。" : "本次批量创作气泡台词，只输出用户要求的 JSON。每句符合动作，中文口语，1至20个字，标点也算。台词内容不要旁白、动作描写、标签、状态栏或其他指令。别复述设定，像本人一样自然，可以有小情绪。",
           ]
             .filter(Boolean)
             .join("\n"),
@@ -3756,7 +3756,7 @@
         result?.choices?.[0]?.text ??
         (typeof result === "string" ? result : "");
       if (typeof reply !== "string" || !reply.trim())
-        fail("没有收到气泡文字，请检查 API");
+        fail("没有收到生成内容，请检查 API");
       return reply;
     }
     async function showHouse(box) {
@@ -6685,7 +6685,7 @@
           },
           discard: (id) => record("readwrite", (s) => s.delete(id)),
         }),
-        el("small", "", "蓝信 3.21.0 · QQ-Tavern"),
+        el("small", "", "蓝信 3.22.0-beta.1 · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -6946,7 +6946,7 @@
         ].join("\n");
       }
       const doll = btn(
-        "QQ秀 · 拖动移动，贴边收起，点击展开",
+        "QQ秀 · 双击旅行，拖动移动，贴边收起，单击展开",
         () => {},
         "",
         "b-pixel-show",
@@ -6966,6 +6966,24 @@
         frame = 0,
         owner = "",
         injected = false;
+      let lastTap = null;
+      const travel = setupTravel({
+        el, btn, uid, notice, doll, wardrobe, outfit, generate: homeBank, read: readHouse,
+        shown: () => shown,
+        name: key => data.profiles[key]?.alias || entries().find(i => i.key === key)?.name || "好友",
+        resident: key => states[key]?.on ? outfit(states[key]) : null,
+        identity: async () => {
+          const people = await homeIdentities();
+          const me = people.find(i => i.id === zoneId());
+          if (!me) throw Error("请先选择酒馆身份");
+          return me;
+        },
+        commit: next => {
+          if (!commitHouse(next)) return false;
+          houseView?.credit();
+          return true;
+        },
+      });
       const available = () =>
         body.classList.contains("blue-on") &&
         current().startsWith("c:") &&
@@ -7137,6 +7155,8 @@
           clearTimeout(openTimer);
           walkX = null;
           shown = key;
+          lastTap = null;
+          travel.change();
           doll.hidden = !shown;
           idle();
           if (shown) blinkTimer = setInterval(blink, 4300);
@@ -7158,6 +7178,7 @@
         drag = {
           id: e.pointerId,
           box,
+          down: Date.now(),
           x: e.clientX,
           y: e.clientY,
           startX: doll.offsetLeft - box.left,
@@ -7195,14 +7216,20 @@
       }
       doll.onpointerup = (e) => {
         if (!drag || drag.id !== e.pointerId) return;
-        const { box, px, py, moved } = drag;
+        const { box, px, py, moved, down } = drag;
         drag = null;
         doll.classList.remove("dragging");
         if (!moved) {
+          const now = Date.now();
+          const twice = lastTap && now - lastTap.at < 360 && now - down < 340 &&
+            Math.hypot(lastTap.x - e.clientX, lastTap.y - e.clientY) < 36;
+          lastTap = twice || now - down > 340 ? null : {at: now, x:e.clientX, y:e.clientY};
           expand();
           idle();
+          if (twice) travel.open(shown);
           return;
         }
+        lastTap = null;
         walkX = null;
         Object.assign(states[shown], {
           x: clamp(px / (box.dx || 1), 1),
@@ -7218,6 +7245,8 @@
         if (!e.detail) {
           expand();
           idle();
+          if (e.detail === 0 && !e.pointerType && e.clientX === 0 && e.clientY === 0)
+            travel.open(shown);
         }
       };
       doll.onlostpointercapture = () => {
@@ -7266,6 +7295,7 @@
         for (const tag of text.querySelectorAll("qq秀")) tag.hidden = true;
         maskInstruction(text, "QQ秀");
       }
+      hook("PERSONA_CHANGED", () => travel.change());
       hook("CHAT_CHANGED", () => {
         clear();
         owner = "";

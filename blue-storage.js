@@ -108,7 +108,7 @@ function download(file) {
 }
 export function backupControls({el, btn, storage, houseStore, farm, ctx, uid, skin, stage, discard}) {
   const grid = el("div", "bc-grid"), file = el("input");
-  const hint = el("small", "", "含所有身份的蓝信设置、装扮、QQ秀、空间、农场和小家。不含酒馆聊天、角色卡和密钥。请妥善保管文件。");
+  const hint = el("small", "", "含所有身份的蓝信设置、装扮、QQ秀、旅行相册、空间、农场和小家。不含酒馆聊天、角色卡和密钥。请妥善保管文件。");
   file.type = "file";
   file.accept = ".json,application/json";
   file.hidden = true;
