@@ -3603,7 +3603,9 @@
       return h;
     }
     // One household per account, independent of persona and farm wallets.
-    const homeTrial = false;
+    // Release check: disable the temporary wallet before merging into main.
+    const buildVersion = "3.22.0-beta.7";
+    const homeTrial = buildVersion === "3.22.0-beta.7";
     let houseView = null;
     const houseStore = homeStore(storage, () => keyspace, (message) => notice(message));
     const readHouse = houseStore.read, commitHouse = houseStore.commit;
@@ -6685,7 +6687,7 @@
           },
           discard: (id) => record("readwrite", (s) => s.delete(id)),
         }),
-        el("small", "", "蓝信 3.22.0-beta.6 · QQ-Tavern"),
+        el("small", "", "蓝信 " + buildVersion + " · QQ-Tavern"),
       );
       if (inline) return;
       dlg.onclose = () => dlg.remove();
@@ -6969,6 +6971,7 @@
         injected = false;
       let lastTap = null;
       const travel = setupTravel({
+        trial: homeTrial,
         el, btn, uid, notice, doll, wardrobe, outfit, generate: (...args) => nativeTrip({ctx, current, zoneId, child, uid}, ...args), read: readHouse,
         shown: () => shown,
         isClassic: key => !!states[key]?.classic,

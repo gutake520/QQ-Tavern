@@ -21,7 +21,7 @@ function invalid(message){
   throw Object.assign(Error(message), {homeNotice:message});
 }
 const day = at => new Date(at).toLocaleDateString("zh-CN");
-const price = bag => bag.reduce((v,i) => v + items[i][1], 0);
+const price = (bag,trial) => trial ? 0 : bag.reduce((v,i) => v + items[i][1], 0);
 const currentTrip = (home,key) => home.travel?.trips?.find(t => t.key === key);
 const away = t => t && Date.now() < t.at + end*minute;
 // Only dress a new photo snapshot. The resident and previous trips stay untouched.
@@ -96,8 +96,8 @@ export function parseTrip(raw, shots) {
       blink:Math.random()<.07?Math.floor(Math.random()*2):-1}))
   };
 }
-export function storeTrip(home,trip,identity) {
-  const cost=price(trip.bag);
+export function storeTrip(home,trip,identity,trial=false) {
+  const cost=price(trip.bag,trial);
   if(home.damaged)throw Error("请先恢复小家存档");
   if(away(currentTrip(home,trip.key)))throw Error("这个角色已在旅行中");
   if(home.coins<cost)throw Error("小家金币不足");
@@ -253,8 +253,8 @@ export function setupTravel(api) {
       const balance=read().coins;
       const msg=hint("");
       function refresh(){
-        const cost=price(bag);
-        bill.textContent="行李 "+bag.length+"/3 · 小家余额 "+balance+" 金币";
+        const cost=price(bag,api.trial);
+        bill.textContent="行李 "+bag.length+"/3 · 小家余额 "+(api.trial?"∞":balance)+" 金币";
         go.textContent=balance<cost?"小家金币不足":cost?"花 "+cost+" 金币出发":"免费出发";
         go.disabled=cost>balance||pending.has(key);
         [...goods.children].forEach((node,i)=>{
@@ -263,7 +263,7 @@ export function setupTravel(api) {
       }
       items.forEach(([label,cost,pose],i)=>{
         const n=b(label,()=>{bag=bag.includes(i)?bag.filter(k=>k!==i):bag.concat(i);refresh()});
-        n.append(hint(cost?cost+" 金币":"免费"));n.title=pose;goods.append(n);
+        n.append(hint(!api.trial&&cost?cost+" 金币":"免费"));n.title=pose;goods.append(n);
       });
       refresh();
       page.append(bill,goods,hint("每件行李一张照片，另有互动照，共 1～4 张。角色出发时自行选装。按酒馆当前上下文发送聊天，一次生成五篇约 500 字的趣闻和合影配文。物品仅本次使用，成功才扣款，55 分钟返程。"),msg,go);
@@ -296,7 +296,7 @@ export function setupTravel(api) {
           const {choice,...content}=parseTrip(raw,shots);
           trip.wear[1]=travelWear(companion,list,accessories,choice);
           Object.assign(trip,content,{at:Date.now()});
-          if(!commit(storeTrip(read(),trip,person.id)))throw Error("保存失败");
+          if(!commit(storeTrip(read(),trip,person.id,api.trial)))throw Error("保存失败");
         }catch(e){
           if(d.open){
             const reason=e instanceof SyntaxError?"返回格式不完整，若被截断请调高酒馆回复长度":e?.homeNotice||"旅行请求失败，请检查连接或重试";
