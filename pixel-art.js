@@ -174,6 +174,18 @@ function drawShow(
       palette,
     );
   }
+  if (hair === "人鱼波浪卷") {
+    mirror(2, 11, [
+      "......kkkkk",".....khhhhd","....khllhhd","....khhhhdv",
+      "....khhhdvv","...khhhdvvv","..khhhdvvvd",".khllhdvvdd",
+      ".klghhhdvdd",".khhlhhdddd",".kdhhlhhddd","..kddhhhdvd",
+      "...kddhhdvd","...khhhhdvv","..khllhhddv",".khglhhdvvd",
+      "khllhhdvvdd","khhhhdvvddd","kdhhhhdvddd",".kdhhlhhddd",
+      "..kddhlhhdd","...kdhhhhdv","...khhhlhdv","..khhlghhdv",
+      ".khhllhhdvd",".khhhhdvddk",".kdhhhdvdk.","..kdhhhdvk.",
+      "...kkdhhhk.",".....kkdhhk",".......kkk.",
+    ]);
+  }
   if (hair === "狼尾") {
     // Short crown, layered nape, outward flicks behind the ears.
     r(hd, 10, 18, 20, 12);
@@ -1216,6 +1228,9 @@ function drawShow(
   r(h, 8, 10, 24, 5);
   // Lower contour of the fringe, one entry per pixel column.
   const fringe = {
+    双丸子头: [9,6,3,1,2,3,3,2,1,3,3,3,3,3,3,1,2,3,3,2,1,3,6,9],
+    人鱼波浪卷: [10,7,4,3,3,2,2,1,1,0,0,0,0,0,1,1,2,2,3,3,3,4,7,10],
+    偏分短发: [6,4,2,1,0,0,0,1,2,3,4,2,3,4,3,2,1,3,3,2,1,2,4,6],
     玉冠束发: [
       8, 5, 3, 2, 2, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 5,
       8,
@@ -1288,6 +1303,27 @@ function drawShow(
     hairPaint,
   );
   stamp(24, 8, [".ll...", "..hgl.", "....ll"], hairPaint);
+  if (hair === "双丸子头") {
+    mirror(1, 0, [
+      "...kkkkkk...",".kkhhllhhkk.","khhlgghhhddk","khlghhhddhdk",
+      "khhhhddhhldk","kdhddhhllhhk","kddhhhllhhd.","kdhhhhhdppp.",
+      ".kdhddppwp..","..kkppwpp...","...p.p......","..p..p......",
+    ], { ...hairPaint, p: "#f2829e" });
+  }
+  if (hair === "偏分短发") {
+    stamp(9, 1, [
+      "........kkkkkk.....",".....kkkhhllhhkk...","..kkkhhhlghhhhhdkk.",
+      ".khhhdhhhhhhllhhhhh","khhhdvhhllghhhhhhhd","hhhdvdhlghhhhhhddhh",
+      "hldvdhlhhhhhdddhhhh","ldvdhhhhhhhhhhhlghh","dvdhhhhhhllghhhhlhh",
+      "vdhhhhllhhhhhhhhhhh",
+    ], hairPaint);
+  }
+  if (hair === "人鱼波浪卷") {
+    mirror(6, 6, [".........hhhd",".....hhllhhdv","...hlgghhhdvh",
+      "..hlhhhhhhdhh",".hhhhllhhdhhh",".hhlghhddhhhh","hhlhhddhhhhhh",
+      "hhhddhh......","hhdhh........","lhh..........","ghh..........",
+      "hhd..........","dhh..........","kdhh.........",".kdhk........"], hairPaint);
+  }
   if (hair === "狼尾" || hair === "碎发") {
     stamp(
       12,
@@ -1408,6 +1444,13 @@ function drawShow(
       r(ink, x === 13 ? x - 1 : x + 4, 20);
       continue;
     }
+    if (eye === "桃花眼" || eye === "丹凤眼") {
+      if (x === 13) mirror(11, 17, eye === "桃花眼"
+        ? [".k.....","k.kkkk.",".kkdddk",".kwwdek",".deewlk",".delll.","..ddd.."]
+        : [".......","k......",".kkk...","..kkkkk","..dwedk","...del.","....k.."],
+        { k: ink, e, w: white, d: tint(e, -0.35), l: tint(e, 0.5) });
+      continue;
+    }
     if (eye === "豆豆眼") {
       block(e, x + 1, 20, 2, 2);
       r(white, x + 1, 20);
@@ -1439,6 +1482,8 @@ function drawShow(
     17,
     24,
     {
+      嘟嘟嘴: [".k.k.", "..dmk", ".kmk."],
+      勾唇笑: ["....k", "...k.", "kkk.."],
       微笑: ["k...k", ".kkk."],
       猫猫嘴: ["k.k.k", ".k.k."],
       撇嘴: [".kkk.", "k...k"],
@@ -1447,7 +1492,7 @@ function drawShow(
     }[mouth],
     { k: ink, w: white, m, d: tint(m, -0.35) },
   );
-  if (mouth !== "惊讶" && mouth !== "露虎牙")
+  if (["微笑", "猫猫嘴", "撇嘴"].includes(mouth))
     r(m, 19, mouth === "撇嘴" ? 24 : 25);
   const detail = {
     k: ink,

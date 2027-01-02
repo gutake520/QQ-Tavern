@@ -6,6 +6,11 @@ export const places = [
   ["萤火森林","夏夜 · 溪畔露营","发光松果"],
   ["极光木屋","冬夜 · 雪原","雪花玻璃球"],
   ["烟雨水巷","黄昏 · 乌篷小船","荷花灯"],
+  ["紫藤花廊","暮春 · 花下石径","藤花书签"],
+  ["热气球峡谷","黎明 · 红岩观景台","彩虹气球徽章"],
+  ["珊瑚水族馆","午后 · 鲸鲨展窗","水母夜灯"],
+  ["向日葵风车田","盛夏 · 金色花海","向日葵草帽"],
+  ["蜜桃摩天轮","晚霞 · 游乐园","双人票根"],
 ];
 export const items = [
   ["纸飞机",0,"放飞纸飞机"],["野餐布",0,"并肩野餐"],
@@ -43,6 +48,175 @@ export function landscape(g,id,seed=1){
   function line(c,x,y,a,b){
     const m=Math.max(Math.abs(a-x),Math.abs(b-y),1);
     for(let i=0;i<=m;i++)r(c,x+i*(a-x)/m,y+i*(b-y)/m);
+  }
+  if(id>=5){
+    function bands(colors,height=110){
+      colors.forEach((c,i)=>r(c,0,i*height/colors.length,192,Math.ceil(height/colors.length)));
+    }
+    function hills(c,y,amp){
+      for(let x=0;x<192;x++){
+        const start=Math.round(y+amp*Math.sin(x/28+y)+3*Math.sin(x/11));
+        r(c,x,start,1,144-start);
+      }
+    }
+    function deck(c,d){
+      r(c,0,108,192,36);
+      for(let y=108;y<144;y+=8){
+        r(d,0,y,192);
+        for(let x=y%16*3;x<192;x+=48)r(d,x,y,1,8);
+      }
+    }
+    if(id===5){
+      bands(["#989cdc","#bfb8ec","#e1d5fc","#fff2ed"]);
+      hills("#8bc2b3",63,9);
+      hills("#508980",74,5);
+      hills("#75ae78",94,5);
+      for(let j=0;j<240;j++)r(["#bde28d","#538b68","#ffe9a7"][rand(3)],rand(192),88+rand(56),2,2);
+      for(let j=0;j<58;j++){
+        const u=8+j*1.55;
+        r("#ceb6b4",96-u,86+j,Math.round(2*u));
+        if(j%8!==0)for(let x=96-u;x<96+u-2;x+=23)r("#f5dfce",x,86+j,Math.min(21,Math.floor(96+u-x)));
+      }
+      for(const offset of [56,39,13]){
+        const y=offset-12;
+        for(const x of [offset,185-offset]){
+          r("#63465a",x,y,7,129-offset*1.48|0);
+          r("#af7472",x+1,y,2,126-offset*1.48|0);
+          r("#493c56",x-2,y+6,11,4);
+        }
+        r("#62425a",offset-7,y,206-offset*2,7);
+        r("#be8781",offset-7,y,206-offset*2,2);
+        for(let x=offset-5;x<198-offset;x+=4){
+          dot(rand(2)?"#436961":"#669570",x,y,7,5);
+          const length=5+rand(offset===13?33:16);
+          for(let j=0;j<length;j+=2){
+            const u=x+rand(3)-1;
+            dot(["#75529e","#9867c3","#b988db","#eabfff"][Math.floor(4*j/length)],u,y+4+j,3-Math.floor(3*j/length),2);
+            r("#ffe3ff",u-1,y+3+j,2);
+          }
+        }
+      }
+      for(let i=0;i<95;i++)r("#f6ceff",rand(192),rand(144),2,1);
+    }else if(id===6){
+      bands(["#a68ac5","#d995b2","#ffa994","#ffc285","#ffe2a1"]);
+      dot("#fff3bb",124,51,21);
+      for(let i=0;i<28;i++)r("#ffd7ac",rand(192),30+rand(40),rand(28)+4);
+      hills("#d88777",73,10);
+      for(let i=0;i<16;i++){
+        const x=rand(192), y=52+rand(37),w=6+rand(12);
+        r("#ae5961",x,y,w,48);r("#eb855f",x,y,Math.ceil(w*.4),48);
+        r("#ffae73",x-2,y,w+4,3);
+        for(let j=0;j<4;j++)r("#913f57",x+w-2,y+6+j*9,2,6);
+      }
+      hills("#934867",92,8);
+      hills("#703952",103,6);
+      function balloon(x,y,a,c,d){
+        for(const side of [-1,1])line("#693c58",x+side*a/2,y+a,x+side*2,y+a*1.6);
+        r("#673c51",x-3,y+a*1.6,7,5);r("#cd7554",x-3,y+a*1.6,6,2);
+        for(let j=-a;j<=a*1.4;j++){
+          const w=Math.max(2,Math.round(a*Math.sqrt(1-Math.pow(j/(j<0?a:a*1.5),2))));
+          r(d,x-w,y+j,2*w+1);
+          const b=Math.round(w*.74),k=Math.round(w*.34);
+          r("#ffda94",x-b,y+j,2*b+1);
+          r(c,x-k,y+j,2*k+1);
+          if(j>=0&&j<3)r("#fff2c2",x-w,y+j,2*w+1);
+        }
+        dot("#fff9e1",x-a*.55,y-a*.5,1,3);
+      }
+      balloon(35,29,19,"#ff6260","#b63b5b");
+      balloon(86,20,8,"#849bc6","#59467d");
+      balloon(159,39,12,"#5fc2bb","#44778d");
+      deck("#ca7763","#965062");
+      for(let x=4;x<192;x+=24)r("#562e48",x,90,4,20);
+      r("#71334b",0,91,192,4);r("#ffbf82",0,91,192);
+    }else if(id===7){
+      bands(["#68ddd9","#32bed0","#229ec5","#1a80b1","#205f9a","#224782"]);
+      for(let x=12;x<210;x+=46)for(let j=0;j<12;j++)line("#c1fff520",x+j,0,x-33+j*2,96);
+      for(let i=0;i<90;i++)r("#99e8ed",rand(192),rand(93));
+      // A whale shark gliding across the glass.
+      for(let j=-17;j<=17;j++)r("#244879",137+Math.abs(j),36+j,Math.max(1,16-Math.abs(j)*.8|0));
+      dot("#244879",106,36,38,6);
+      dot("#bde8e8",83,37,32,11);dot("#285989",85,34,34,11);
+      for(let j=0;j<15;j++){
+        r("#285989",92+j,24-j,15-j);
+        r("#214c7b",78+j,41+j,18-j);
+      }
+      dot("#142b55",59,36,2);r("#fff",58,35);
+      for(let i=0;i<46;i++)r("#85bfd4",66+rand(42),27+rand(11),2);
+      for(let i=0;i<18;i++){
+        const x=rand(186),y=55+rand(29);
+        dot("#ffc582",x,y,3,2);r("#f98a7a",x+3,y-1,2,3);r("#fff",x,y-2,1,4);
+      }
+      for(const x of [21,43,167]){
+        const y=15+rand(32);
+        for(let j=-6;j<=6;j+=4)for(let t=0;t<16;t++)r("#ffd1ea",x+j+Math.sin(t*.6),y+t);
+        dot("#e595cf",x,y,8,6);r("#ffe1ef",x-8,y,17,3);r("#fff",x-4,y-4,4);
+      }
+      for(let i=0;i<32;i++){
+        const x=rand(2)?rand(42):149+rand(44),y=74+rand(30);
+        const c=["#fb849e","#b981e4","#44cabf"][rand(3)];
+        r(c,x,y,3,109-y);r(c,x-4,y+6,10,3);r(c,x-4,y+2,2,5);r("#fff9cf",x,y,2);
+      }
+      deck("#334674","#222d5d");
+      r("#162552",0,104,192,6);r("#86cad6",0,110,192,2);
+    }else if(id===8){
+      bands(["#68b9ea","#80d0ee","#a3e6f4","#d8f6f6"]);
+      for(const x of [14,79,179]){
+        for(let j=0;j<7;j++)dot("#fffdf1",x+rand(40)-20,32+rand(9),13,5+rand(11));
+        r("#dcf6fb",x-25,42,52,3);
+      }
+      hills("#69afa3",68,9);hills("#91c85d",81,8);hills("#cecc54",95,7);
+      for(let j=0;j<47;j++){
+        const w=10+Math.floor(j/9);
+        r("#bb8870",139-w,40+j,2*w);r("#fff3cc",139-w,40+j,w+6);
+      }
+      for(let j=0;j<19;j++)r("#c44f47",139-j,26+j,2*j+1);
+      r("#633b46",134,72,9,15);
+      for(let i=0;i<4;i++){
+        const a=i*Math.PI/2+.55,c=Math.cos(a),s=Math.sin(a);
+        for(let j=-3;j<=3;j+=0.5)line(j===3?"#8d4f42":"#ffe8b4",139+c*9-s*j,42+s*9+c*j,139+c*38-s*j,42+s*38+c*j);
+        line("#82473c",139,42,139+c*40,42+s*40);
+      }
+      dot("#783947",139,42,4);dot("#ffc060",139,42,2);
+      for(let j=0;j<43;j++)r("#f8d688",96-j*1.6,101+j,Math.round(j*3.2));
+      for(let j=0;j<110;j++){
+        const x=rand(192),y=81+Math.floor(j/2),a=2+Math.floor(j/23);
+        if(y>95&&Math.abs(x-96)<(y-92)*1.65+12)continue;
+        r("#498347",x,y,2,16);dot("#739c32",x-3,y+8,4,2);
+        dot("#ec890f",x,y,a+1);dot("#ffda2f",x,y-1,a);
+        dot("#85432c",x,y-1,Math.ceil(a*.56));r("#c97935",x-1,y-2,2);
+      }
+    }else{
+      bands(["#594584","#855796","#bc699d","#f38b9d","#ffbb9b"]);
+      for(let i=0;i<50;i++)star(rand(192),rand(80));
+      for(let x=0;x<192;x+=9)r("#68416d",x,68+rand(23),8,41);
+      for(const dx of [-23,23])for(let i=0;i<5;i++)line("#633461",121+i,50,121+i+dx,106);
+      for(const a of [26,38,42])for(let i=0;i<360;i++){
+        const t=i*Math.PI/180;
+        r(a===26?"#ffa5ac":"#ffe3ab",123+a*Math.cos(t),50+a*Math.sin(t),2,2);
+      }
+      for(let i=0;i<12;i++){
+        const t=i*Math.PI/6,x=123+40*Math.cos(t),y=50+40*Math.sin(t);
+        line("#ffd9ad",123,50,x,y);
+        dot(["#ff7298","#73dace","#f8b258"][i%3],x,y+4,5,5);
+        r("#fff3c4",x-4,y+2,9,4);r("#af4d72",x,y+2,1,4);
+      }
+      dot("#d44a78",123,50,10);stamp(g,"心形",116,44,2);
+      for(const x of [23,63,175]){
+        r("#a64b70",x-15,83,31,27);r("#ffe2a0",x-12,83,25,16);
+        for(let j=0;j<25;j++){
+          r("#ec507e",x-j,59+j,j*2+1);
+          for(const d of [-1,1])r("#fff0c4",x+d*j*.55-j*.12,59+j,1+Math.floor(j*.24));
+        }
+        for(let i=-20;i<=20;i+=5)dot("#ffeeb8",x+i,84,2);
+      }
+      for(let x=0;x<96;x++){
+        const y=12+21*Math.sin(x/34);
+        r("#5e3d64",x,y);if(x%9===0)dot(x%2?"#ffdf70":"#fff6d4",x,y+3,2,3);
+      }
+      deck("#b35e88","#934872");
+    }
+    return;
   }
   const sky=[
     ["#86bedb","#c5e5eb","#ffe0de"],["#9b78ac","#f9a578","#ffde91"],

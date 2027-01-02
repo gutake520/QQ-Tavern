@@ -198,7 +198,7 @@ export function setupTravel(api) {
       function place(i){
         loc=(i+places.length)%places.length;
         landscape(view.getContext("2d"),loc,7);
-        caption.replaceChildren(el("strong","",places[loc][0]),hint(places[loc][1]),
+        caption.replaceChildren(select(places.map(p=>p[0]),places[loc][0],name=>place(places.findIndex(p=>p[0]===name))),hint(places[loc][1]),
           hint("地点免费 · "+(loc+1)+" / "+places.length),
           group(b("上一站",()=>place(loc-1)),b("下一站",()=>place(loc+1))));
       }
